@@ -351,7 +351,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     screen = screen,
                     middle = if (revealed) (36.dp + screen - gradeBarClearance()) / 2 else screen / 2,
                     top = 36.dp,
-                    bottom = if (revealed) gradeBarClearance() + 14.dp else 60.dp,
+                    // The finished deck has no toast at the bottom, so it may use more of the screen.
+                    bottom = if (revealed) gradeBarClearance() + 14.dp else if (current == null) 16.dp else 60.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -493,17 +494,20 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
     val c = LocalAnkiColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+        // Compact, so that button and undo fit on small watches too.
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 28.sp)
-        Text(
-            if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
-            color = c.text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp)
+            Text(
+                if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
+                color = c.text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            )
+        }
         Text(
             if (studied > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.done_count, studied, studied, deckName)
             else deckName,
@@ -517,7 +521,7 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier
-                .padding(top = 6.dp)
+                .padding(top = 4.dp)
                 .clip(RoundedCornerShape(50))
                 .background(c.accent)
                 .clickable(onClick = onBack)
