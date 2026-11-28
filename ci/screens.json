@@ -368,6 +368,26 @@
       ]
     },
     {
+      "name": "deck finished with undo",
+      "group": "study",
+      "deck": "Flags",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ],
+        [
+          "tap_text",
+          "^Easy"
+        ],
+        [
+          "sleep",
+          0.6
+        ]
+      ]
+    },
+    {
       "name": "cloze",
       "group": "cards",
       "deck": "Biology",

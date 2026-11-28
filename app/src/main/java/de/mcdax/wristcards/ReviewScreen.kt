@@ -351,7 +351,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     screen = screen,
                     middle = if (revealed) (36.dp + screen - gradeBarClearance()) / 2 else screen / 2,
                     top = 36.dp,
-                    bottom = if (revealed) gradeBarClearance() + 14.dp else 60.dp,
+                    // The finished deck has no toast at the bottom, so it may use more of the screen.
+                    bottom = if (revealed) gradeBarClearance() + 14.dp else if (current == null) 16.dp else 60.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -364,7 +365,11 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         onRetry = session::retryLoad,
                         onBack = { leave() },
                     )
-                    null -> DoneNote(deck?.name.orEmpty(), session.studied, onBack = { leave() })
+                    // Undo of the last rating sits below the button here; the toast would cover it.
+                    null -> DoneNote(
+                        deck?.name.orEmpty(), session.studied, onBack = { leave() },
+                        rated = ratedNote, onUndo = ::undo,
+                    )
                     else -> Unit
                 }
                 else -> {
@@ -427,7 +432,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         }
         zoomed?.let { ZoomOverlay(it) { zoomed = null } }
         androidx.compose.animation.AnimatedVisibility(
-            visible = ratedNote != null,
+            visible = ratedNote != null && current != null,
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
             // Low on the screen, below the card text: after rating, the next card is hidden, so there are no
@@ -483,24 +488,33 @@ private data class RatedNote(val text: String, val color: Color, val cardId: Lon
 
 
 
+/**
+ * The line "N cards studied in <deck>" on the finished screen. With a large system font it is left out, so that the
+ * button and the undo below it still fit on small round watches.
+ */
+internal fun showsDoneCount(fontScale: Float) = fontScale < 1.15f
+
 /** End of a deck: what has been done and a clear way back. */
 @Composable
-private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit) {
+private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
     val c = LocalAnkiColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+        // Compact, so that button and undo fit on small watches too.
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 28.sp)
-        Text(
-            if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
-            color = c.text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        )
-        Text(
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp)
+            Text(
+                if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
+                color = c.text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (showsDoneCount(androidx.compose.ui.platform.LocalDensity.current.fontScale)) Text(
             if (studied > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.done_count, studied, studied, deckName)
             else deckName,
             color = c.textDim,
@@ -513,12 +527,40 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit) {
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier
-                .padding(top = 6.dp)
+                .padding(top = 4.dp)
                 .clip(RoundedCornerShape(50))
                 .background(c.accent)
                 .clickable(onClick = onBack)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         )
+        // Undo for the last card, as long as the toast would have been shown.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = rated != null,
+            enter = androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.fadeOut(),
+        ) {
+            // Keeps the last note while fading out.
+            val note = remember { mutableStateOf(rated) }.apply { if (rated != null) value = rated }.value
+            if (note != null) {
+                val undoLabel = stringResource(R.string.undo)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClickLabel = undoLabel) { onUndo(note) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_undo),
+                        contentDescription = undoLabel,
+                        tint = c.accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(note.text, color = note.color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
     }
 }
 

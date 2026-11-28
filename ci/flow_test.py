@@ -245,6 +245,30 @@ def toast_ends_on_next_answer():
         time.sleep(1)
 
 
+def rate_last_card():
+    """Shows and grades the only card of the Flags deck, so the deck is finished afterwards."""
+    start("Flags")
+    wait_for(r"Which country")
+    sh("input tap 227 180")
+    # Easy: a new card graded Good stays in learning and comes right back, so the deck would not be finished.
+    tap(wait_for(r"^Easy"))
+    return wait_for(r"^Back to decks$", timeout=10)
+
+
+def done_back_reachable():
+    # The rating toast used to cover the button of the finished deck; the tap then hit the toast.
+    tap(rate_last_card())
+    wait_for(r"Languages", timeout=10)
+
+
+def done_undo():
+    rate_last_card()
+    tap(wait_for(r"^Undo$", timeout=5, desc=True))
+    # The card comes back with its answer and the rating buttons, as after any undo.
+    wait_for(r"^Japan$", timeout=10)
+    wait_for(r"^Again")
+
+
 def conflict():
     # Local change that is not synced yet: rate, then stop the app before it leaves the deck.
     start("Spanish")
@@ -281,6 +305,10 @@ step("rating lands in the collection and on the server", rate_and_sync)
 step("undo removes the rating", undo)
 step("rating toast ends when the next answer is shown", toast_ends_on_next_answer)
 step("conflict asks which version wins", conflict)
+# After the conflict: these ratings may reach the server, which the conflict step counts.
+# Undo first: it brings the card back for the second step.
+step("undo of the last card works on the finished screen", done_undo)
+step("back to decks is reachable after the last card", done_back_reachable)
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"SUMMARY {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
