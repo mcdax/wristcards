@@ -55,7 +55,7 @@ data class AppSettings(
     val confirmExit: Boolean = false,
     val hideEmptyDecks: Boolean = false,
     // "New · Learning · Due" row above the decks
-    val showLegend: Boolean = true,
+    val showLegend: Boolean = false,
     val pinnedDecks: Set<Long> = emptySet(),
     val hiddenDecks: Set<Long> = emptySet(),
     val collapseSubdecks: Boolean = false,
