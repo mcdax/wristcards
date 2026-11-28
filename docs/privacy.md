@@ -49,4 +49,4 @@ Changes to this policy are published on this page and in the app's
 
 ## Contact
 
-Philipp Smoluk, [mcdax@smoluk.com](mailto:mcdax@smoluk.com)
+[mcdax@smoluk.com](mailto:mcdax@smoluk.com)
