@@ -38,6 +38,7 @@ Requires the Android SDK (compileSdk 37.1, build tools 37.0.0) and JDK 17+.
 ./gradlew assembleDebug          # debug build (armeabi-v7a + x86_64 for the emulator)
 ./gradlew assembleRelease        # R8-optimized release (armeabi-v7a + arm64-v8a; add -Pemulator for x86_64)
 ./gradlew bundleRelease          # app bundle for Google Play
+./gradlew assembleRelease -PabiSplits   # one APK per ABI, as attached to GitHub releases
 ./gradlew testDebugUnitTest      # JVM unit tests
 ```
 

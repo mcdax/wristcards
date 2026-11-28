@@ -28,7 +28,8 @@ android {
         // Google Play requires 64-bit (arm64-v8a); some watches like the Galaxy Watch Ultra 2 run a 32-bit
         // userspace (armeabi-v7a). x86_64 only for the emulator (debug build or -Pemulator). The app bundle
         // gives every watch only its own ABI.
-        ndk {
+        // With -PabiSplits the splits below choose the ABIs instead (both at once are not allowed).
+        if (!project.hasProperty("abiSplits")) ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             if (project.hasProperty("emulator")) abiFilters += "x86_64"
         }
@@ -38,23 +39,34 @@ android {
         buildConfigField("String", "SYNC_PASSWORD", "\"\"")
     }
 
-    // Upload key for Google Play, from local.properties (upload.storeFile, upload.storePassword, upload.keyAlias,
-    // upload.keyPassword) or the environment (UPLOAD_STORE_FILE, ...). Never in the repo.
-    fun upload(key: String) = local.getProperty("upload.$key")
-        ?: System.getenv("UPLOAD_" + key.replace(Regex("([A-Z])"), "_$1").uppercase())
-    val uploadStore = upload("storeFile")?.let { file(it) }
-    if (uploadStore != null) {
-        signingConfigs.create("upload") {
-            storeFile = uploadStore
-            storePassword = upload("storePassword")
-            keyAlias = upload("keyAlias")
-            keyPassword = upload("keyPassword")
+    // Release key, from local.properties (signing.storeFile, signing.storePassword, signing.keyAlias,
+    // signing.keyPassword) or the environment (SIGNING_STORE_FILE, ...). Never in the repo. The upload key for an
+    // app bundle for Google Play, the app signing key for the APKs of GitHub releases.
+    fun signing(key: String) = local.getProperty("signing.$key")
+        ?: System.getenv("SIGNING_" + key.replace(Regex("([A-Z])"), "_$1").uppercase())
+    val signingStore = signing("storeFile")?.let { file(it) }
+    if (signingStore != null) {
+        signingConfigs.create("release") {
+            storeFile = signingStore
+            storePassword = signing("storePassword")
+            keyAlias = signing("keyAlias")
+            keyPassword = signing("keyPassword")
+        }
+    }
+
+    // GitHub releases: one APK per ABI (./gradlew assembleRelease -PabiSplits) instead of one with both.
+    splits {
+        abi {
+            isEnable = project.hasProperty("abiSplits")
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = false
         }
     }
 
     buildTypes {
         debug {
-            ndk { abiFilters += "x86_64" }
+            if (!project.hasProperty("abiSplits")) ndk { abiFilters += "x86_64" }
             buildConfigField("String", "SYNC_ENDPOINT", "\"${local.getProperty("sync.endpoint", "")}\"")
             buildConfigField("String", "SYNC_USER", "\"${local.getProperty("sync.user", "")}\"")
             buildConfigField("String", "SYNC_PASSWORD", "\"${local.getProperty("sync.password", "")}\"")
@@ -65,9 +77,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // With the upload key for Google Play if it is configured, otherwise with the debug key, so that a
-            // locally built release can still update a debug install without losing sign-in and collection.
-            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
+            // With the release key if one is configured, otherwise with the debug key, so that a locally built
+            // release can still update a debug install without losing sign-in and collection.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
