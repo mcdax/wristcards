@@ -30,7 +30,8 @@ The binding rules (core access, sync, rating, undo, masks, file access, swipe lo
 ## Build and test
 
 - Debug (emulator + watch, with the built-in test account from `local.properties`): `./gradlew assembleDebug`
-- Release (R8, armeabi-v7a only; `-Pemulator` adds x86_64): `./gradlew assembleRelease`
+- Release (R8, armeabi-v7a + arm64-v8a; `-Pemulator` adds x86_64): `./gradlew assembleRelease`; app bundle for
+  Google Play: `./gradlew bundleRelease`
 - JVM tests: `./gradlew testDebugUnitTest`
 - Emulator tests live in `ci/` (`flow_test.py`, `swipe_test.py`) and run on GitHub via `/test`. Which test a change
   needs: [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -22,18 +22,34 @@ android {
         applicationId = "de.mcdax.wristcards"
         minSdk = 30
         targetSdk = 36
+        // Raise versionCode for every upload to Google Play.
         versionCode = 1
-        versionName = "0.1-poc"
-        // Galaxy Watch Ultra 2 runs a 32-bit userspace (armeabi-v7a); x86_64 only for the emulator
-        // (debug build or -Pemulator), otherwise every APK would be needlessly large.
+        versionName = "1.0.0"
+        // Google Play requires 64-bit (arm64-v8a); some watches like the Galaxy Watch Ultra 2 run a 32-bit
+        // userspace (armeabi-v7a). x86_64 only for the emulator (debug build or -Pemulator). The app bundle
+        // gives every watch only its own ABI.
         ndk {
-            abiFilters += "armeabi-v7a"
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
             if (project.hasProperty("emulator")) abiFilters += "x86_64"
         }
         // The built-in test account exists only in the debug build; release always signs in via the settings.
         buildConfigField("String", "SYNC_ENDPOINT", "\"\"")
         buildConfigField("String", "SYNC_USER", "\"\"")
         buildConfigField("String", "SYNC_PASSWORD", "\"\"")
+    }
+
+    // Upload key for Google Play, from local.properties (upload.storeFile, upload.storePassword, upload.keyAlias,
+    // upload.keyPassword) or the environment (UPLOAD_STORE_FILE, ...). Never in the repo.
+    fun upload(key: String) = local.getProperty("upload.$key")
+        ?: System.getenv("UPLOAD_" + key.replace(Regex("([A-Z])"), "_$1").uppercase())
+    val uploadStore = upload("storeFile")?.let { file(it) }
+    if (uploadStore != null) {
+        signingConfigs.create("upload") {
+            storeFile = uploadStore
+            storePassword = upload("storePassword")
+            keyAlias = upload("keyAlias")
+            keyPassword = upload("keyPassword")
+        }
     }
 
     buildTypes {
@@ -49,10 +65,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key for now: this way the version on the watch can be updated without
-            // reinstalling (and without losing sign-in and collection).
-            // A release needs its own key.
-            signingConfig = signingConfigs.getByName("debug")
+            // With the upload key for Google Play if it is configured, otherwise with the debug key, so that a
+            // locally built release can still update a debug install without losing sign-in and collection.
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
 
