@@ -264,7 +264,9 @@ def done_back_reachable():
 def done_undo():
     rate_last_card()
     tap(wait_for(r"^Undo$", timeout=5, desc=True))
-    wait_for(r"Which country", timeout=10)
+    # The card comes back with its answer and the rating buttons, as after any undo.
+    wait_for(r"^Japan$", timeout=10)
+    wait_for(r"^Again")
 
 
 def conflict():
