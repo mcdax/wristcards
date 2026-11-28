@@ -22,6 +22,7 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
+os.makedirs(OUT, exist_ok=True)
 count = 0
 for screen in CONFIG["screens"]:
     key = slug(screen["name"])

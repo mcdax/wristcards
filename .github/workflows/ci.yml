@@ -16,6 +16,8 @@ jobs:
           distribution: temurin
           java-version: 21
       # Cache platform and build tools; setup-android would otherwise download them on every run.
+      # The runner image's SDK belongs to root; without this the cache cannot be restored into it.
+      - run: sudo chown -R "$USER" /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
       - uses: actions/cache@v6
         with:
           path: |
