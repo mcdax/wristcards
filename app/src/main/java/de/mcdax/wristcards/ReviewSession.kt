@@ -58,7 +58,7 @@ internal class ReviewSession(
 
     private var revealsSeen by mutableStateOf(hints.getInt(KEY_REVEALS, 0))
     /** Hint "Tap for the answer" for the very first reveals. */
-    val showRevealHint get() = !revealed && revealsSeen < REVEAL_HINT_COUNT
+    val showRevealHint get() = showsRevealHint(revealed, revealsSeen)
 
     /** Loads the first (or after an error the next) card. */
     suspend fun load() {
@@ -178,3 +178,6 @@ private val GRADES = listOf(CardAnswer.Rating.AGAIN, CardAnswer.Rating.HARD, Car
 
 /** For up to this many reveals, the question shows the hint "Tap to reveal". */
 private const val REVEAL_HINT_COUNT = 3
+
+/** Whether the question shows the hint "Tap to reveal" after [revealsSeen] reveals in total. */
+internal fun showsRevealHint(revealed: Boolean, revealsSeen: Int) = !revealed && revealsSeen < REVEAL_HINT_COUNT
