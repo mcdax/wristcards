@@ -96,6 +96,10 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             ratedNote = null
         }
     }
+    // At the latest when the next card's answer is shown: undo then refers to a card no longer in view.
+    LaunchedEffect(session.revealed) {
+        if (session.revealed) ratedNote = null
+    }
     val errorText = when (val e = session.error) {
         ReviewError.RateFailed -> stringResource(R.string.rating_failed)
         ReviewError.UndoFailed -> stringResource(R.string.undo_failed)
