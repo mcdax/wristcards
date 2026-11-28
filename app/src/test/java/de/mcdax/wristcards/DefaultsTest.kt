@@ -15,6 +15,12 @@ class DefaultsTest {
         assertFalse(showsRevealHint(revealed = true, revealsSeen = 0))
     }
 
+    @Test fun `the finished screen leaves out the count with a large system font`() {
+        assertTrue(showsDoneCount(1.0f))
+        assertTrue(showsDoneCount(1.1f))
+        assertFalse(showsDoneCount(1.3f))
+    }
+
     @Test fun `the colour legend above the deck list is off by default`() {
         assertFalse(AppSettings().showLegend)
     }

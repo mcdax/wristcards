@@ -488,6 +488,12 @@ private data class RatedNote(val text: String, val color: Color, val cardId: Lon
 
 
 
+/**
+ * The line "N cards studied in <deck>" on the finished screen. With a large system font it is left out, so that the
+ * button and the undo below it still fit on small round watches.
+ */
+internal fun showsDoneCount(fontScale: Float) = fontScale < 1.15f
+
 /** End of a deck: what has been done and a clear way back. */
 @Composable
 private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
@@ -508,7 +514,7 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
                 textAlign = TextAlign.Center,
             )
         }
-        Text(
+        if (showsDoneCount(androidx.compose.ui.platform.LocalDensity.current.fontScale)) Text(
             if (studied > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.done_count, studied, studied, deckName)
             else deckName,
             color = c.textDim,
