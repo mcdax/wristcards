@@ -154,9 +154,11 @@ def first_sync():
     sh(f"pm clear {PKG} >/dev/null")
     sh(f"cmd locale set-app-locales {PKG} --locales en-US")
     # Some emulator images have no Wi-Fi network, only a cellular-like one; the app syncs there only if allowed.
+    # The rating toast stays 30 s, so a test sees it go away only for the reason it checks.
     adb("shell", "cat > /data/local/tmp/flow-settings.xml; chmod 644 /data/local/tmp/flow-settings.xml",
         input_text="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
-                   "<map><boolean name=\"cellularSync\" value=\"true\" /></map>")
+                   "<map><boolean name=\"cellularSync\" value=\"true\" />"
+                   "<int name=\"ratedNoteSeconds\" value=\"30\" /></map>")
     sh(f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/flow-settings.xml shared_prefs/settings.xml'")
     start()
     wait_for(r"Languages", timeout=120)
@@ -228,6 +230,21 @@ def undo():
         raise Failure(f"device review log has {count} entries after undo, want 1")
 
 
+def toast_ends_on_next_answer():
+    start("Spanish")
+    wait_for(r".")
+    sh("input tap 227 180")
+    tap(wait_for(r"^Good"))
+    wait_for(r"^Undo$", timeout=5, desc=True)
+    sh("input tap 227 180")  # show the next card's answer
+    wait_for(r"^Again")  # rating buttons, not the toast ("Good")
+    end = time.time() + 5
+    while any(n[1] == "Undo" for n in ui()):
+        if time.time() > end:
+            raise Failure("the undo toast of the previous card is still shown with the next answer")
+        time.sleep(1)
+
+
 def conflict():
     # Local change that is not synced yet: rate, then stop the app before it leaves the deck.
     start("Spanish")
@@ -262,6 +279,7 @@ step("inline lists are stacked", lists)
 step("image arrives via media sync and is shown", image)
 step("rating lands in the collection and on the server", rate_and_sync)
 step("undo removes the rating", undo)
+step("rating toast ends when the next answer is shown", toast_ends_on_next_answer)
 step("conflict asks which version wins", conflict)
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"SUMMARY {passed} passed, {failed} failed")
