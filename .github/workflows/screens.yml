@@ -73,7 +73,14 @@ jobs:
         id: plan
         env:
           SELECTION: ${{ github.event.comment.body || inputs.only }}
-        run: echo "matrix=$(python3 ci/screens_plan.py "$(echo "$SELECTION" | head -1)")" >> "$GITHUB_OUTPUT"
+        run: |
+          # The pull request's list of screens, so it can choose screens it adds itself (data only; the scripts
+          # stay those of main).
+          gh api "repos/${{ github.repository }}/contents/ci/screens.json?ref=${{ steps.pr.outputs.head }}" \
+            -H "Accept: application/vnd.github.raw" > ci/screens.json
+          # Separate assignment: inside echo "$(...)" a failing plan (unknown screen) would go unnoticed.
+          matrix=$(python3 ci/screens_plan.py "$(echo "$SELECTION" | head -1)")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   apks:
     needs: plan
@@ -94,6 +101,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # The runner image's SDK belongs to root; without this the cache cannot be restored into it.
+      - run: sudo chown -R "$USER" /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
       - uses: actions/cache@v6
         with:
           path: |
@@ -141,6 +150,10 @@ jobs:
     name: shots (${{ matrix.group }})
     steps:
       - uses: actions/checkout@v7
+      - name: Screens of the pull request
+        run: |
+          gh api "repos/${{ github.repository }}/contents/ci/screens.json?ref=${{ needs.plan.outputs.head }}" \
+            -H "Accept: application/vnd.github.raw" > ci/screens.json
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
@@ -204,6 +217,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Screens of the pull request
+        run: |
+          gh api "repos/${{ github.repository }}/contents/ci/screens.json?ref=${{ needs.plan.outputs.head }}" \
+            -H "Accept: application/vnd.github.raw" > ci/screens.json
       - uses: actions/download-artifact@v8
         with:
           pattern: shots-*
