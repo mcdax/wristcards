@@ -22,26 +22,18 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `SettingsScreen.kt`, `CommonUi.kt`, `Theme.kt` | Settings pages, shared building blocks, colors. |
 | | `DueComplication.kt` | Watch-face complication (stored numbers, fresh only while the app is running or after 2 h). |
 
-## Rules you need to know
+## Rules
 
-- **Core only via `AnkiRepository`** and only under `lock`. Waiting for Wi-Fi and the media sync deliberately run
-  outside the lock (`networkLock`) so you can keep studying meanwhile.
-- **No full upload on its own.** On a conflict (`FULL_SYNC`) the deck list asks: download the server version,
-  upload the watch version (with a second warning) or decide later. `FULL_DOWNLOAD` (watch empty) runs automatically.
-- **Rating:** saving and removing the card run together in `NonCancellable`. If only the reload fails afterwards,
-  the view shows "Try again" (only reloads, doesn't rate again).
-- **Undo** only reverts its own last rating (`lastAnswerStep` against the core's undo status).
-- **Swipe logic** (`dispatchTouchEvent`, `swipedRight`, `BACK_ZONE`, `RATE_LOCK_MS`, `PredictiveBackHandler`) is tuned
-  on real hardware. Change only with `swipe-test.py` before and after.
-- **Masks:** if an IOE mask is missing, no image is shown (otherwise the answer would be on the question).
-- **File access** (e.g. `mediaFile`) only on IO; audio files are already resolved during rendering.
+The binding rules (core access, sync, rating, undo, masks, file access, swipe logic) are in
+[AGENTS.md](AGENTS.md#architecture-rules).
 
 ## Build and test
 
 - Debug (emulator + watch, with the built-in test account from `local.properties`): `./gradlew assembleDebug`
 - Release (R8, armeabi-v7a only; `-Pemulator` adds x86_64): `./gradlew assembleRelease`
-- JVM tests (deck list, watch-face numbers, text processing): `./gradlew testDebugUnitTest`
-- Swipe test in the emulator: `swipe-test.py` (outside the repo, see project notes).
+- JVM tests: `./gradlew testDebugUnitTest`
+- Emulator tests live in `ci/` (`flow_test.py`, `swipe_test.py`) and run on GitHub via `/test`. Which test a change
+  needs: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Open
 
