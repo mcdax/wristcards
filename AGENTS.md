@@ -51,8 +51,8 @@ These are binding.
 - If an IOE mask is missing, show no image (otherwise the answer would be on the question).
 - File access (e.g. `mediaFile`) only on the IO dispatcher; audio files are already resolved during rendering.
 - The swipe logic (`dispatchTouchEvent`, `swipedRight`, `BACK_ZONE`, `RATE_LOCK_MS`, `PredictiveBackHandler` in
-  `MainActivity.kt`, `Gestures.kt` and `ReviewScreen.kt`) is tuned on real hardware. Change it only if the task asks for it. Then run
-  `GesturesTest` before and after your change, get a green `/test` on the pull request (it includes
+  `MainActivity.kt`, `Gestures.kt` and `ReviewScreen.kt`) is tuned on real hardware. Change it only if the task asks
+  for it. Then run `GesturesTest` before and after your change, get a green `/test` on the pull request (it includes
   `ci/swipe_test.py`; `main` is the baseline), and say in the pull request that the swipe logic changed.
 
 ## Working rules
