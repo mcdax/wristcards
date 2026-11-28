@@ -5,10 +5,14 @@ import org.junit.Test
 
 /** Card text placement on a 200 high screen with 36 at the top and 60 kept free at the bottom. */
 class CenteringTest {
-    private fun place(content: Float) = centeredContent(content, 200f, 36f, 60f)
+    private fun place(content: Float, middle: Float = 100f) = centeredContent(content, 200f, middle, 36f, 60f)
 
     @Test fun `short content sits in the middle of the screen`() {
         assertEquals(90f to 200f, place(20f))
+    }
+
+    @Test fun `short content can be centered on another line, e g above the rating buttons`() {
+        assertEquals(78f to 200f, place(20f, middle = 88f))
     }
 
     @Test fun `growing content moves up to keep the bottom free`() {
