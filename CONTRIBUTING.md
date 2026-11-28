@@ -1,22 +1,31 @@
 # Contributing
 
+Coding agents: read [AGENTS.md](AGENTS.md) as well.
+
 ## Every change comes with a test
 
 Pick the cheapest test that would fail without the change:
 
 | Change | Test | Where |
 |---|---|---|
-| Logic: calculations, decisions, defaults, parsing | JVM unit test | `app/src/test/…` |
-| Behaviour on the watch: gestures, sync, what appears or disappears | Step in the emulator tests | `ci/flow_test.py` or `ci/swipe_test.py` |
-| Appearance only: layout, spacing, colours, text | Screen in the screenshot run | `ci/screens.json` |
+| Logic: calculations, decisions, defaults, parsing | JVM unit test (JUnit 4, no Robolectric) | `app/src/test/…` |
+| Behaviour on the watch: gestures, sync, whether something appears or disappears | Step in the emulator tests | `ci/flow_test.py` or `ci/swipe_test.py` |
+| Appearance only: layout, spacing, colours, wording | Screen in the screenshot run | `ci/screens.json` |
 
+- If a change fits more than one row, use the first row that fits.
 - Move logic out of composables and classes with Android dependencies into plain functions so it can be unit
   tested (see `Gestures.kt`, `gradeButtonWidth`, `centeredContent`, `showsRevealHint`).
 - Bug fixes: first a test that reproduces the bug, then the fix.
+- Changes to docs, comments or CI only need no new test. Say so in the pull request.
+- Never weaken or delete a test to make a change pass. If a test is wrong, say why in the pull request.
 - If a change really cannot be tested, say why in the pull request.
 
 ## Pull requests
 
-- Comment `/test` to run the required check (unit + emulator tests, Wear OS 7 and 5).
+- Run `./gradlew testDebugUnitTest` before you push.
+- Comment `/test` to run the required check (unit + emulator tests, Wear OS 7 and 5). It sets the `tests` status on
+  the latest commit, so run it again after every push.
 - Comment `/screens` for before/after collages when anything visible changes.
+- New or changed strings go into every `app/src/main/res/values*/strings.xml`.
+- Pull requests are squash-merged.
 - Commits and code comments in English.

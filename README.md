@@ -58,7 +58,7 @@ The debug build can contain a built-in test account from `local.properties` (`sy
   every run; `/screens study cards` or `/screens answer` takes only those groups or screens, one runner per group in
   parallel). Adding a screen is one entry in that file.
 
-Architecture notes: [architecture.md](architecture.md).
+Which test a change needs: [CONTRIBUTING.md](CONTRIBUTING.md). Architecture notes: [architecture.md](architecture.md).
 
 ## License
 
