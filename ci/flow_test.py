@@ -250,7 +250,8 @@ def rate_last_card():
     start("Flags")
     wait_for(r"Which country")
     sh("input tap 227 180")
-    tap(wait_for(r"^Good"))
+    # Easy: a new card graded Good stays in learning and comes right back, so the deck would not be finished.
+    tap(wait_for(r"^Easy"))
     return wait_for(r"^Back to decks$", timeout=10)
 
 
