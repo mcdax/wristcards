@@ -10,6 +10,9 @@ It runs the official Anki
 scheduler (Anki's Rust core via [anki-backend-android](https://github.com/ankidroid/Anki-Android-Backend)),
 keeps the collection on the watch and syncs directly with a self-hosted Anki sync server or AnkiWeb.
 
+**AnkiWeb:** AnkiWeb's terms of service only allow approved clients to sync, and Wristcards is not approved yet;
+permission is being requested. Until then, please use a [self-hosted sync server](https://docs.ankiweb.net/sync-server.html).
+
 Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects Pty Ltd.
 
 ## Screenshots
