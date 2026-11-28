@@ -364,7 +364,11 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         onRetry = session::retryLoad,
                         onBack = { leave() },
                     )
-                    null -> DoneNote(deck?.name.orEmpty(), session.studied, onBack = { leave() })
+                    // Undo of the last rating sits below the button here; the toast would cover it.
+                    null -> DoneNote(
+                        deck?.name.orEmpty(), session.studied, onBack = { leave() },
+                        rated = ratedNote, onUndo = ::undo,
+                    )
                     else -> Unit
                 }
                 else -> {
@@ -427,7 +431,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         }
         zoomed?.let { ZoomOverlay(it) { zoomed = null } }
         androidx.compose.animation.AnimatedVisibility(
-            visible = ratedNote != null,
+            visible = ratedNote != null && current != null,
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
             // Low on the screen, below the card text: after rating, the next card is hidden, so there are no
@@ -485,7 +489,7 @@ private data class RatedNote(val text: String, val color: Color, val cardId: Lon
 
 /** End of a deck: what has been done and a clear way back. */
 @Composable
-private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit) {
+private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
     val c = LocalAnkiColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -519,6 +523,34 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit) {
                 .clickable(onClick = onBack)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         )
+        // Undo for the last card, as long as the toast would have been shown.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = rated != null,
+            enter = androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.fadeOut(),
+        ) {
+            // Keeps the last note while fading out.
+            val note = remember { mutableStateOf(rated) }.apply { if (rated != null) value = rated }.value
+            if (note != null) {
+                val undoLabel = stringResource(R.string.undo)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClickLabel = undoLabel) { onUndo(note) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_undo),
+                        contentDescription = undoLabel,
+                        tint = c.accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(note.text, color = note.color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
