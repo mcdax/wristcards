@@ -296,6 +296,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             throw e
         }
     }
+    val screen = LocalConfiguration.current.screenHeightDp.dp
     Box(Modifier.fillMaxSize().background(c.background)) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
         if (session.loaded) Column(
@@ -336,12 +337,15 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         }
                     } else Modifier,
                 )
-                .padding(start = 30.dp, end = 26.dp)
-                // Short question and answer in the middle of the screen, longer ones start at the top and scroll.
-                // With the answer shown, the text runs faded behind the rating buttons (so you see that it
-                // continues) and can be scrolled until its last line is fully above them.
+                .padding(horizontal = 28.dp)
+                // Short text centered, longer text starts at the top and scrolls. The question sits in the
+                // middle of the screen; the answer in the middle of the free space between the top margin and
+                // the rating buttons, so it does not look pushed onto them. With the answer shown, the text
+                // runs faded behind the buttons (so you see that it continues) and can be scrolled until its
+                // last line is fully above them.
                 .centeredOnScreen(
-                    screen = LocalConfiguration.current.screenHeightDp.dp,
+                    screen = screen,
+                    middle = if (revealed) (36.dp + screen - gradeBarClearance()) / 2 else screen / 2,
                     top = 36.dp,
                     bottom = if (revealed) gradeBarClearance() + 14.dp else 60.dp,
                 ),
@@ -605,18 +609,18 @@ internal fun gradeBarRaise(screenDp: Int): Float = 10f + 8f * ((screenDp - 192) 
 
 /** Height of the rating row from the bottom edge (padding, raised outer buttons, button height, gap). */
 /**
- * Places the content in the middle of a [screen]-high area. Growing content moves up just enough to keep
+ * Centers the content on [middle] within a [screen]-high area. Growing content moves up just enough to keep
  * [bottom] free; once it no longer fits, it starts at [top] and the height covers both margins (scrolling).
  */
-private fun Modifier.centeredOnScreen(screen: Dp, top: Dp, bottom: Dp) = layout { measurable, constraints ->
+private fun Modifier.centeredOnScreen(screen: Dp, middle: Dp, top: Dp, bottom: Dp) = layout { measurable, constraints ->
     val content = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-    val (y, height) = centeredContent(content.height.toFloat(), screen.toPx(), top.toPx(), bottom.toPx())
+    val (y, height) = centeredContent(content.height.toFloat(), screen.toPx(), middle.toPx(), top.toPx(), bottom.toPx())
     layout(content.width, height.roundToInt()) { content.place(0, y.roundToInt()) }
 }
 
 /** Top offset and total height for content of height [content], see [centeredOnScreen]. */
-internal fun centeredContent(content: Float, screen: Float, top: Float, bottom: Float): Pair<Float, Float> {
-    val y = maxOf(top, minOf((screen - content) / 2, screen - bottom - content))
+internal fun centeredContent(content: Float, screen: Float, middle: Float, top: Float, bottom: Float): Pair<Float, Float> {
+    val y = maxOf(top, minOf(middle - content / 2, screen - bottom - content))
     return y to maxOf(screen, y + content + bottom)
 }
 
