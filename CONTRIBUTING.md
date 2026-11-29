@@ -29,3 +29,4 @@ Pick the cheapest test that would fail without the change:
 - New or changed strings go into every `app/src/main/res/values*/strings.xml`.
 - Pull requests are squash-merged.
 - Commits and code comments in English.
+
