@@ -23,8 +23,8 @@ Pick the cheapest test that would fail without the change:
 ## Pull requests
 
 - Run `./gradlew testDebugUnitTest` before you push.
-- Comment `/test` to run the required check (unit + emulator tests, Wear OS 7 and 5). It sets the `tests` status on
-  the latest commit, so run it again after every push.
+- Every push to a pull request runs the required check `tests` (unit + emulator tests, Wear OS 7 and 5) on the latest
+  commit; docs-only changes pass right away. Comment `/test` to run it again.
 - Comment `/screens` for before/after collages when anything visible changes.
 - New or changed strings go into every `app/src/main/res/values*/strings.xml`.
 - Pull requests are squash-merged.
