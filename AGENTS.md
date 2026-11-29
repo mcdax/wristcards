@@ -29,11 +29,12 @@ Every change that alters behaviour or appearance comes with a test that would fa
 
 The emulator tests and screenshots run on GitHub only. Do not try to run `ci/*.py` locally.
 
-- A pull request comment `/test` runs unit and emulator tests (Wear OS 7 and 5) and sets the commit status `tests`
-  on the latest commit. Merging requires it. After every push it has to run again.
+- Every push to a pull request runs unit and emulator tests (Wear OS 7 and 5) and sets the commit status `tests` on
+  the latest commit; a push that only changes docs gets the status right away. Merging requires it. A comment `/test`
+  runs the tests again.
 - A comment `/screens` produces before/after collages on three watch sizes.
-- If you are allowed to comment on the pull request, comment `/test` after your last push (and `/screens` if
-  anything visible changed) and report the result. Otherwise state in the pull request that these checks have not run.
+- After your last push, wait for `tests` and report the result. If anything visible changed and you are allowed to
+  comment on the pull request, comment `/screens`; otherwise state in the pull request that it has not run.
 - Never report a check as passed unless you have seen it pass.
 
 ## Architecture rules
@@ -52,7 +53,7 @@ These are binding.
 - File access (e.g. `mediaFile`) only on the IO dispatcher; audio files are already resolved during rendering.
 - The swipe logic (`dispatchTouchEvent`, `swipedRight`, `BACK_ZONE`, `RATE_LOCK_MS`, `PredictiveBackHandler` in
   `MainActivity.kt`, `Gestures.kt` and `ReviewScreen.kt`) is tuned on real hardware. Change it only if the task asks
-  for it. Then run `GesturesTest` before and after your change, get a green `/test` on the pull request (it includes
+  for it. Then run `GesturesTest` before and after your change, get a green `tests` status on the pull request (it includes
   `ci/swipe_test.py`; `main` is the baseline), and say in the pull request that the swipe logic changed.
 
 ## Working rules

@@ -10,7 +10,7 @@
 ## Checks
 
 - [ ] `./gradlew testDebugUnitTest` passes locally
-- [ ] `/test` is green on the latest commit (if not run yet, say so here)
+- [ ] `tests` is green on the latest commit
 - [ ] `/screens` was run, if anything visible changed
 - [ ] New or changed strings are in every `values*/strings.xml`
 - [ ] No test was weakened, skipped or deleted (or it is explained above)
