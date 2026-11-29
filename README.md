@@ -18,8 +18,8 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 ## Screenshots
 
 <table>
-<tr><td align="center"><img src="docs/screenshots/01-decks.png" width="170" alt="Deck list"><br><sub>Deck list</sub></td><td align="center"><img src="docs/screenshots/02-question.png" width="170" alt="Question"><br><sub>Question</sub></td><td align="center"><img src="docs/screenshots/03-answer.png" width="170" alt="Answer with grade buttons"><br><sub>Answer with grade buttons</sub></td></tr>
-<tr><td align="center"><img src="docs/screenshots/04-undo.png" width="170" alt="After grading, with undo"><br><sub>After grading, with undo</sub></td><td align="center"><img src="docs/screenshots/05-cloze-q.png" width="170" alt="Cloze"><br><sub>Cloze</sub></td><td align="center"><img src="docs/screenshots/11-complication.png" width="170" alt="Watch face complication"><br><sub>Watch face complication</sub></td></tr>
+<tr><td align="center" width="33%"><img src="docs/screenshots/01-decks.png" width="170" alt="Deck list"><br><sub>Deck list</sub></td><td align="center" width="33%"><img src="docs/screenshots/02-question.png" width="170" alt="Question"><br><sub>Question</sub></td><td align="center" width="33%"><img src="docs/screenshots/03-answer.png" width="170" alt="Answer"><br><sub>Answer</sub></td></tr>
+<tr><td align="center" width="33%"><img src="docs/screenshots/04-undo.png" width="170" alt="Undo"><br><sub>Undo</sub></td><td align="center" width="33%"><img src="docs/screenshots/05-cloze-q.png" width="170" alt="Cloze"><br><sub>Cloze</sub></td><td align="center" width="33%"><img src="docs/screenshots/11-complication.png" width="170" alt="Complication"><br><sub>Complication</sub></td></tr>
 </table>
 
 ## Features
