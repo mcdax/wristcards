@@ -5,7 +5,7 @@ title: Wristcards – Privacy policy
 # Privacy policy
 
 Wristcards for Anki ("the app") is a Wear OS app for studying Anki flashcards on a watch. This policy describes what
-happens with your data. Last updated: 28 November 2026.
+happens with your data. Last updated: 1 December 2026.
 
 ## Summary
 
@@ -15,7 +15,7 @@ advertising, no crash reporting and no tracking.
 ## What the app stores on your watch
 
 - Your Anki collection (cards, decks, review history), its media files and your settings.
-- The sync server address and your user name.
+- The address of your Anki server and your user name.
 - After you sign in, the sync key that the server returns. It is encrypted with a key from the Android Keystore.
   Your password is never stored.
 
@@ -23,14 +23,13 @@ This data stays on the watch. It is excluded from Android backups. Uninstalling 
 
 ## What the app sends, and to whom
 
-The app only connects to the sync server that you enter: AnkiWeb or a server of your choice. It sends:
+The app only connects to the Anki server that you enter. It sends:
 
 - your user name and password when you sign in,
 - your collection, media and reviews when it syncs.
 
-How that server handles your data is up to its operator. For AnkiWeb, see the
-[AnkiWeb privacy policy](https://ankiweb.net/account/privacy). The app does not send data to the developer or to
-any other party.
+How that server handles your data is up to its operator; see its privacy policy. The app does not send data to the
+developer or to any other party.
 
 ## Google Play
 
