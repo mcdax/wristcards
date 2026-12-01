@@ -1,17 +1,15 @@
 # Wristcards for Anki
 
 A standalone Wear OS app for studying Anki flashcards on your watch. It needs no phone app: cards, media and
-review progress come from your Anki sync server (self-hosted or AnkiWeb) and your reviews are synced back.
+review progress come from your Anki server and your reviews are synced back. You need an account on an Anki
+server.
 
 **Study only:** Wristcards shows and grades existing cards. Adding or editing cards and decks is not possible on
 the watch; do that in Anki on your computer or phone and sync.
 
 It runs the official Anki
 scheduler (Anki's Rust core via [anki-backend-android](https://github.com/ankidroid/Anki-Android-Backend)),
-keeps the collection on the watch and syncs directly with a self-hosted Anki sync server or AnkiWeb.
-
-**AnkiWeb:** AnkiWeb's terms of service only allow approved clients to sync, and Wristcards is not approved yet;
-permission has been requested. Until then, please use a [self-hosted sync server](https://docs.ankiweb.net/sync-server.html).
+keeps the collection on the watch and syncs directly with your Anki server.
 
 Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects Pty Ltd.
 
