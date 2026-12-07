@@ -25,7 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
@@ -72,7 +72,7 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
     val scope = rememberCoroutineScope()
     val nav = rememberSwipeDismissableNavController()
     // Lives here instead of in the deck list so the scroll position survives studying.
-    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+    val listState = rememberTransformingLazyColumnState()
     // Sync and deck list live outside the UI and survive an activity rebuild.
     val syncer = remember { SyncController.get(context) }
     val sync by syncer.state.collectAsState()
