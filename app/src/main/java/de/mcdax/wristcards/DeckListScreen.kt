@@ -132,18 +132,18 @@ internal fun DeckList(
         if (sync == SyncState.NeedsConfirmation) {
             if (!confirmUpload) {
                 item { Text(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier()) }
-                item { PillButton(stringResource(R.string.full_download_confirm), c.again, c.background, textItemModifier()) { onResolveConflict(ConflictChoice.USE_SERVER) } }
-                item { PillButton(stringResource(R.string.full_upload_offer), c.surface, c.text, textItemModifier()) { confirmUpload = true } }
-                item { PillButton(stringResource(R.string.full_download_cancel), c.surface, c.text, textItemModifier(), onDismissFullDownload) }
+                item { ListPill(stringResource(R.string.full_download_confirm), c.again, c.background) { onResolveConflict(ConflictChoice.USE_SERVER) } }
+                item { ListPill(stringResource(R.string.full_upload_offer), c.surface, c.text) { confirmUpload = true } }
+                item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text, onDismissFullDownload) }
             } else {
                 item { Text(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier()) }
                 item {
-                    PillButton(stringResource(R.string.full_upload_confirm), c.again, c.background, textItemModifier()) {
+                    ListPill(stringResource(R.string.full_upload_confirm), c.again, c.background) {
                         confirmUpload = false
                         onResolveConflict(ConflictChoice.USE_WATCH)
                     }
                 }
-                item { PillButton(stringResource(R.string.full_download_cancel), c.surface, c.text, textItemModifier()) { confirmUpload = false } }
+                item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text) { confirmUpload = false } }
             }
         }
         // Legend for the three numbers on the right of each deck.
@@ -196,6 +196,27 @@ internal fun DeckList(
         )
     }
     }
+}
+
+/** PillButton for the round list: its background narrows at the edge like the other items. */
+@Composable
+private fun TransformingLazyColumnItemScope.ListPill(label: String, background: Color, foreground: Color, onClick: () -> Unit) {
+    val t = itemTransformation()
+    val shape = RoundedCornerShape(50)
+    Text(
+        label,
+        color = foreground,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        // Long labels wrap centered inside the pill instead of running into the round edge.
+        textAlign = TextAlign.Center,
+        modifier = itemModifier()
+            .transformedBackground(t, background, shape)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .transformedContent(t)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    )
 }
 
 @Composable

@@ -46,13 +46,13 @@ internal fun ErrorNote(title: String, detail: String?, onRetry: () -> Unit, onBa
         Text("⚠", color = c.again, fontSize = 24.sp)
         Text(title, color = c.text, fontSize = 15.sp, textAlign = TextAlign.Center)
         detail?.let { Text(it, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-        PillButton(stringResource(R.string.retry), c.accent, c.background, onClick = onRetry)
-        onBack?.let { PillButton(stringResource(R.string.back_to_decks), c.surface, c.text, onClick = it) }
+        PillButton(stringResource(R.string.retry), c.accent, c.background, onRetry)
+        onBack?.let { PillButton(stringResource(R.string.back_to_decks), c.surface, c.text, it) }
     }
 }
 
 @Composable
-internal fun PillButton(label: String, background: Color, foreground: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun PillButton(label: String, background: Color, foreground: Color, onClick: () -> Unit) {
     Text(
         label,
         color = foreground,
@@ -60,7 +60,7 @@ internal fun PillButton(label: String, background: Color, foreground: Color, mod
         fontWeight = FontWeight.Medium,
         // Long labels wrap centered inside the pill instead of running into the round edge.
         textAlign = TextAlign.Center,
-        modifier = modifier
+        modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(background)
             .clickable(onClick = onClick)
