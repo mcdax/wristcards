@@ -83,11 +83,14 @@ internal fun TransformingLazyColumnItemScope.itemTransformation(): SurfaceTransf
 internal fun TransformingLazyColumnItemScope.itemModifier(): Modifier =
     Modifier.transformedHeight(this, checkNotNull(LocalListSpec.current) { "only inside RoundList" })
 
-/** Plain text items (headers, hints): shrink and fade towards the edge. */
+/**
+ * Plain text items (headers, hints): shrink and fade towards the edge. Keeps its full layout height on purpose:
+ * a transformed height would cut the text box shorter than the drawn text, which then overlaps the next item.
+ */
 @Composable
 internal fun TransformingLazyColumnItemScope.textItemModifier(): Modifier {
     val t = itemTransformation()
-    return itemModifier().graphicsLayer { with(t) { applyContentTransformation() } }
+    return Modifier.graphicsLayer { with(t) { applyContentTransformation() } }
 }
 
 /** Own background that narrows towards the round edge like the Material components do. */
