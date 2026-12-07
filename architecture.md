@@ -19,7 +19,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `DeckListScreen.kt`, `DeckListPrefs.kt` | Deck list, legend, conflict prompt; filtering/pinning/collapsing. |
 | | `ReviewScreen.kt` | Study view: gestures, rating buttons, overlay with undo, done screen. |
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
-| | `SettingsScreen.kt`, `CommonUi.kt`, `Theme.kt` | Settings pages, shared building blocks, colors. |
+| | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |
 | | `DueComplication.kt` | Watch-face complication (stored numbers, fresh only while the app is running or after 2 h). |
 
 ## Rules

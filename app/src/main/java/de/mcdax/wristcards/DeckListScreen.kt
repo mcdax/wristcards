@@ -43,17 +43,15 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListState
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
-import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 
 @Composable
 internal fun DeckList(
-    listState: ScalingLazyListState,
+    listState: TransformingLazyColumnState,
     sync: SyncState,
     decks: List<DeckTreeNode>,
     onSync: () -> Unit,
@@ -65,10 +63,8 @@ internal fun DeckList(
     onSettings: () -> Unit,
 ) {
     val c = LocalAnkiColors.current
-    val focus = remember { FocusRequester() }
     // Deck for which the long-press menu is currently open
     var menuFor by remember { mutableStateOf<DeckEntry?>(null) }
-    LaunchedEffect(Unit) { focus.requestFocus() }
 
     // Pulling down at the top of the list triggers a sync.
     val density = LocalDensity.current
@@ -99,17 +95,7 @@ internal fun DeckList(
     // Only re-sort when decks or settings change, not on every sync status or pull-down.
     val entries = remember(decks, settings) { arrangeDecks(decks, settings) }
     Box(Modifier.fillMaxSize()) {
-    ScalingLazyColumn(
-        state = listState,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(c.background)
-            .nestedScroll(pullConnection)
-            .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = listState), focus),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-        autoCentering = null,
-        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 28.dp, bottom = 40.dp),
-    ) {
+    RoundList(listState, Modifier.nestedScroll(pullConnection)) {
         item {
             val ready = pull >= threshold
             val (label, color) = when {
@@ -127,7 +113,7 @@ internal fun DeckList(
                 fontWeight = FontWeight.Normal,
                 // Wraps on small displays; centered lines stay inside the round top edge.
                 textAlign = TextAlign.Center,
-                modifier = Modifier
+                modifier = textItemModifier()
                     // Moves along visibly when pulling down.
                     .padding(top = with(density) { pull.coerceAtMost(threshold * 1.2f).toDp() } / 2)
                     .clip(RoundedCornerShape(50))
@@ -137,7 +123,7 @@ internal fun DeckList(
         }
         if (sync is SyncState.Failed) {
             item {
-                Text(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3)
+                Text(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3, modifier = textItemModifier())
             }
         }
         // Conflict: one side has to win, only on explicit request. Uploading needs a second confirmation.
@@ -145,19 +131,19 @@ internal fun DeckList(
         // so on small displays every button can be scrolled fully into view.
         if (sync == SyncState.NeedsConfirmation) {
             if (!confirmUpload) {
-                item { Text(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center) }
-                item { PillButton(stringResource(R.string.full_download_confirm), c.again, c.background) { onResolveConflict(ConflictChoice.USE_SERVER) } }
-                item { PillButton(stringResource(R.string.full_upload_offer), c.surface, c.text) { confirmUpload = true } }
-                item { PillButton(stringResource(R.string.full_download_cancel), c.surface, c.text, onDismissFullDownload) }
+                item { Text(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier()) }
+                item { ListPill(stringResource(R.string.full_download_confirm), c.again, c.background) { onResolveConflict(ConflictChoice.USE_SERVER) } }
+                item { ListPill(stringResource(R.string.full_upload_offer), c.surface, c.text) { confirmUpload = true } }
+                item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text, onDismissFullDownload) }
             } else {
-                item { Text(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center) }
+                item { Text(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier()) }
                 item {
-                    PillButton(stringResource(R.string.full_upload_confirm), c.again, c.background) {
+                    ListPill(stringResource(R.string.full_upload_confirm), c.again, c.background) {
                         confirmUpload = false
                         onResolveConflict(ConflictChoice.USE_WATCH)
                     }
                 }
-                item { PillButton(stringResource(R.string.full_download_cancel), c.surface, c.text) { confirmUpload = false } }
+                item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text) { confirmUpload = false } }
             }
         }
         // Legend for the three numbers on the right of each deck.
@@ -173,6 +159,7 @@ internal fun DeckList(
                 color = c.textDim,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
+                modifier = textItemModifier(),
             )
         }
         // arrangeDecks (DeckListPrefs.kt) applies hiding/pinning/collapsing.
@@ -189,7 +176,7 @@ internal fun DeckList(
                 stringResource(R.string.open_settings),
                 color = c.textDim,
                 fontSize = 13.sp,
-                modifier = Modifier
+                modifier = textItemModifier()
                     .padding(top = 6.dp)
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onSettings)
@@ -211,8 +198,29 @@ internal fun DeckList(
     }
 }
 
+/** PillButton for the round list: its background narrows at the edge like the other items. */
 @Composable
-private fun DeckRow(
+private fun TransformingLazyColumnItemScope.ListPill(label: String, background: Color, foreground: Color, onClick: () -> Unit) {
+    val t = itemTransformation()
+    val shape = RoundedCornerShape(50)
+    Text(
+        label,
+        color = foreground,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        // Long labels wrap centered inside the pill instead of running into the round edge.
+        textAlign = TextAlign.Center,
+        modifier = itemModifier()
+            .transformedBackground(t, background, shape)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .transformedContent(t)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+private fun TransformingLazyColumnItemScope.DeckRow(
     entry: DeckEntry,
     onOpen: (DeckTreeNode) -> Unit,
     onLongPress: () -> Unit,
@@ -222,14 +230,17 @@ private fun DeckRow(
     val deck = entry.deck
     val empty = deck.newCount + deck.learnCount + deck.reviewCount == 0
     val sub = entry.level > 1
+    val t = itemTransformation()
+    val shape = RoundedCornerShape(15.dp)
     Row(
-        modifier = Modifier
+        modifier = itemModifier()
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
             .padding(start = 10.dp * (entry.level - 1))
-            .clip(RoundedCornerShape(15.dp))
-            .background(if (sub) c.subSurface else c.surface)
-            .combinedClickable(onLongClick = onLongPress) { onOpen(deck) }, // long press opens DeckMenu
+            .transformedBackground(t, if (sub) c.subSurface else c.surface, shape)
+            .clip(shape)
+            .combinedClickable(onLongClick = onLongPress) { onOpen(deck) } // long press opens DeckMenu
+            .transformedContent(t),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (sub) {

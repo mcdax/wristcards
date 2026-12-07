@@ -35,12 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
-import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
-import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ListHeader
@@ -230,7 +228,8 @@ private fun ChoiceScreen(choice: Choice<*>, onDone: () -> Unit) {
                     onDone()
                 },
                 colors = radioColors(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = itemModifier().fillMaxWidth(),
+                transformation = itemTransformation(),
                 label = { Text(stringResource(label)) },
             )
         }
@@ -253,7 +252,8 @@ private fun DeckPickScreen(decks: List<DeckTreeNode>) {
                     store.update { it.copy(hiddenDecks = it.hiddenDecks.toggle(deck.deckId)) }
                 },
                 colors = switchColors(),
-                modifier = Modifier.fillMaxWidth().padding(start = 8.dp * (deck.level - 1)),
+                modifier = itemModifier().fillMaxWidth().padding(start = 8.dp * (deck.level - 1)),
+                transformation = itemTransformation(),
                 label = { Text(deck.name, maxLines = 2) },
             )
         }
@@ -281,12 +281,12 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 Account.BuiltIn -> stringResource(R.string.account_built_in)
                 Account.SignedOut -> stringResource(R.string.account_signed_out)
             }
-            Text(status, color = c.textDim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(status, color = c.textDim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier().fillMaxWidth())
         }
         item { Field(R.string.field_server, server, KeyboardType.Uri) { server = it } }
         item { Field(R.string.field_user, user, KeyboardType.Email) { user = it } }
         item { Field(R.string.field_password, password, KeyboardType.Password, password = true) { password = it } }
-        error?.let { msg -> item { Text(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4) } }
+        error?.let { msg -> item { Text(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4, modifier = textItemModifier()) } }
         item {
             Button(
                 onClick = {
@@ -306,8 +306,10 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 },
                 enabled = !busy && user.isNotBlank() && password.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.background),
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(if (busy) R.string.signing_in else R.string.sign_in)) },
+                // Slightly narrower than the fields above, label centered (issue #37).
+                modifier = itemModifier().fillMaxWidth(ACCOUNT_BUTTON_WIDTH),
+                transformation = itemTransformation(),
+                label = { Text(stringResource(if (busy) R.string.signing_in else R.string.sign_in), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
             )
         }
         if (account != Account.SignedOut) {
@@ -321,8 +323,9 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                     },
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.again),
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.sign_out)) },
+                    modifier = itemModifier().fillMaxWidth(ACCOUNT_BUTTON_WIDTH),
+                    transformation = itemTransformation(),
+                    label = { Text(stringResource(R.string.sign_out), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
                 )
             }
         }
@@ -331,60 +334,50 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
 
 // --- Building blocks ---
 
-/** Common frame: ScalingLazyColumn with crown, colors from the app theme. */
+/** Width of the sign-in/sign-out buttons relative to the list width. */
+private const val ACCOUNT_BUTTON_WIDTH = 0.85f
+
+/** Common frame for all settings pages: round list with crown and scroll indicator (RoundList.kt). */
 @Composable
-private fun SettingsList(content: ScalingLazyListScope.() -> Unit) {
-    val c = LocalAnkiColors.current
-    val state = rememberScalingLazyListState(initialCenterItemIndex = 0)
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    ScalingLazyColumn(
-        state = state,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(c.background)
-            .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = state), focus),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-        autoCentering = null,
-        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 28.dp, bottom = 40.dp),
-        content = content,
-    )
+private fun SettingsList(content: TransformingLazyColumnScope.() -> Unit) {
+    RoundList(rememberTransformingLazyColumnState(), content = content)
 }
 
 @Composable
-private fun Header(@StringRes title: Int) {
-    ListHeader { Text(stringResource(title), color = LocalAnkiColors.current.text) }
+private fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
+    ListHeader(modifier = itemModifier(), transformation = itemTransformation()) { Text(stringResource(title), color = LocalAnkiColors.current.text) }
 }
 
 @Composable
-private fun Group(@StringRes title: Int) {
+private fun TransformingLazyColumnItemScope.Group(@StringRes title: Int) {
     val c = LocalAnkiColors.current
     Text(
         stringResource(title),
         color = c.accent,
         fontSize = 13.sp,
-        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp),
+        modifier = textItemModifier().fillMaxWidth().padding(start = 12.dp, top = 8.dp),
     )
 }
 
 @Composable
-private fun Note(@StringRes text: Int) {
+private fun TransformingLazyColumnItemScope.Note(@StringRes text: Int) {
     Text(
         stringResource(text),
         color = LocalAnkiColors.current.textDim,
         fontSize = 11.sp,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        modifier = textItemModifier().fillMaxWidth().padding(horizontal = 8.dp),
     )
 }
 
 @Composable
-private fun Toggle(@StringRes label: Int, checked: Boolean, @StringRes hint: Int? = null, onChange: (Boolean) -> Unit) {
+private fun TransformingLazyColumnItemScope.Toggle(@StringRes label: Int, checked: Boolean, @StringRes hint: Int? = null, onChange: (Boolean) -> Unit) {
     SwitchButton(
         checked = checked,
         onCheckedChange = onChange,
         colors = switchColors(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = itemModifier().fillMaxWidth(),
+        transformation = itemTransformation(),
         // Show hints completely instead of cutting off with "…".
         secondaryLabel = hint?.let { { Text(stringResource(it), maxLines = 4) } },
         label = { Text(stringResource(label)) },
@@ -392,24 +385,25 @@ private fun Toggle(@StringRes label: Int, checked: Boolean, @StringRes hint: Int
 }
 
 @Composable
-private fun ChoiceRow(choice: Choice<*>, s: AppSettings, onNavigate: (String) -> Unit) {
+private fun TransformingLazyColumnItemScope.ChoiceRow(choice: Choice<*>, s: AppSettings, onNavigate: (String) -> Unit) {
     NavRow(choice.title, stringResource(choice.label(s))) { onNavigate("settings/choice/${choice.key}") }
 }
 
 @Composable
-private fun NavRow(@StringRes label: Int, value: String, onClick: () -> Unit) {
+private fun TransformingLazyColumnItemScope.NavRow(@StringRes label: Int, value: String, onClick: () -> Unit) {
     val c = LocalAnkiColors.current
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.text, secondaryContentColor = c.accent),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = itemModifier().fillMaxWidth(),
+        transformation = itemTransformation(),
         secondaryLabel = { Text(value, maxLines = 2) },
         label = { Text(stringResource(label)) },
     )
 }
 
 @Composable
-private fun Field(
+private fun TransformingLazyColumnItemScope.Field(
     @StringRes label: Int,
     value: String,
     type: KeyboardType,
@@ -417,8 +411,10 @@ private fun Field(
     onChange: (String) -> Unit,
 ) {
     val c = LocalAnkiColors.current
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
-        Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, bottom = 2.dp))
+    val t = itemTransformation()
+    val shape = RoundedCornerShape(15.dp)
+    androidx.compose.foundation.layout.Column(itemModifier().fillMaxWidth()) {
+        Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.transformedContent(t).padding(start = 12.dp, bottom = 2.dp))
         // Tapping opens the watch keyboard.
         BasicTextField(
             value = value,
@@ -430,8 +426,9 @@ private fun Field(
             keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false, imeAction = ImeAction.Done),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(15.dp))
-                .background(c.surface)
+                .transformedBackground(t, c.surface, shape)
+                .clip(shape)
+                .transformedContent(t)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         )
     }
