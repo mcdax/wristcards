@@ -10,6 +10,9 @@ configurations, scrolls it from top to bottom in small steps and checks every fr
 whole square, so any pixel outside the display circle that is not background is content a real round watch cuts
 off. A frame fails if such pixels lie outside the circle shrunk by MARGIN (a small safety band for watches
 whose panel is a little smaller relative to the layout than the emulator's).
+Only the band of rows within BAND of the radius around the centre counts: at the top and bottom, list content
+scrolls in and out through the edge, which every scrolling list does and the review accepts. What Play
+rejected were items cut off at the sides (an item at about half the radius above the centre poking out right).
 Failing frames are saved with the offending pixels in red.
 """
 import io
@@ -45,6 +48,7 @@ SCREENS = [
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
 ]
 MARGIN = 0.01        # fraction of the radius
+BAND = 0.6           # rows checked: |y - centre| <= BAND * radius
 TOLERANCE = 28       # max channel difference that still counts as background (JPEG-free PNG, so only AA noise)
 MIN_PIXELS = 4       # fewer offending pixels are rounding noise of an edge that just touches the band
 STEP = 0.25          # scroll step, fraction of the display
@@ -68,11 +72,10 @@ def outside(img):
     bad = []
     for y in range(h):
         dy = y - cy
-        if abs(dy) >= r:
-            xs = range(w)
-        else:
-            half = math.sqrt(r * r - dy * dy)
-            xs = [x for x in range(w) if abs(x - cx) > half]
+        if abs(dy) > BAND * r:
+            continue
+        half = math.sqrt(r * r - dy * dy)
+        xs = [x for x in range(w) if abs(x - cx) > half]
         for x in xs:
             p = px[x, y]
             if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > TOLERANCE:
@@ -81,7 +84,13 @@ def outside(img):
 
 
 def mark(img, bad):
+    """Offending pixels in red, the checked band between two grey lines."""
     img = img.convert("RGB")
+    w, h = img.size
+    r = min(w, h) / 2 * (1 - MARGIN)
+    for y in (int((h - 1) / 2 - BAND * r), int((h - 1) / 2 + BAND * r)):
+        for x in range(0, w, 4):
+            img.putpixel((x, y), (128, 128, 128))
     for x, y in bad:
         img.putpixel((x, y), (255, 0, 0))
     return img
