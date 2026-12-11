@@ -41,8 +41,9 @@ def slug(name):
 
 
 def tap_text(pattern, size):
-    """Taps the first node whose text matches; scrolls down a bit at a time until it shows up."""
-    for _ in range(10):
+    """Taps the first node whose text matches; scrolls down a bit at a time until it shows up.
+    Up to 25 steps: long settings pages with large font on a small watch need more than 10."""
+    for _ in range(25):
         sh("uiautomator dump /sdcard/screens.xml >/dev/null")
         for n in ET.fromstring(sh("cat /sdcard/screens.xml")).iter("node"):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
