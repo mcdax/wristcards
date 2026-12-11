@@ -45,7 +45,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
  * corners of items in the upper and lower third run past the round edge on small watches; Play rejected 1.0.1
  * for that. Checked by ci/round_test.py on every pull request.
  */
-private const val SIDE_PADDING = 0.10f
+private const val SIDE_PADDING = 0.12f
 
 /** Transformation of the list that is currently being composed; read by the item helpers below. */
 private val LocalListSpec = staticCompositionLocalOf<TransformationSpec?> { null }
