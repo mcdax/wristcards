@@ -46,10 +46,10 @@ import androidx.wear.compose.material3.lazy.transformedHeight
  * Side padding of every list as a share of the screen width, on each side. Wear's default (5.2 %) let the
  * corners of items in the upper and lower third run past the round edge on small watches; Play rejected 1.0.1
  * for that. A wide padding (12 %) fixed it but made texts wrap in the middle of the screen, where there is room.
- * So the padding stays moderate and the items shrink earlier and further towards the top and bottom edge
+ * So the padding stays moderate (10 %; 8 % still touched the edge at 55-60 % of the radius) and the items shrink earlier and further towards the top and bottom edge
  * (see [roundListSpec]); shrinking scales the whole item, so nothing wraps. Checked by ci/round_test.py.
  */
-private const val SIDE_PADDING = 0.08f
+private const val SIDE_PADDING = 0.10f
 
 /**
  * Wear's responsive transformation with a taller transition area (items start to shrink further away from the
