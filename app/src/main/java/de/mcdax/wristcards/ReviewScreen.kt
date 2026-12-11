@@ -685,6 +685,19 @@ internal fun gradeButtonWidth(screenDp: Int, count: Int, gap: Float, maxWidth: F
 }
 
 private fun vibrate(context: android.content.Context, effect: Int) {
-    val vibrator = context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator ?: return
+    // VibratorManager came with Android 12. On Android 11 (Wear OS 3, minSdk) a release build crashes as soon as
+    // it names that class, so there the vibrator service is asked for directly.
+    val vibrator = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        Android12.defaultVibrator(context)
+    } else {
+        context.getSystemService(android.os.Vibrator::class.java)
+    } ?: return
     runCatching { vibrator.vibrate(android.os.VibrationEffect.createPredefined(effect)) }
+}
+
+/** Calls that need Android 12, in a class of their own so that Android 11 never has to load it. */
+@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.S)
+private object Android12 {
+    fun defaultVibrator(context: android.content.Context): android.os.Vibrator? =
+        context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
 }

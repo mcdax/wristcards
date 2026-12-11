@@ -148,13 +148,13 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
             Box(Modifier.fillMaxSize()) {
             // Nothing to study without an account: show only the sign-in prompt.
             if (signedOut) WelcomeScreen(onSignIn = { nav.navigate("settings/account") }) else
-            DeckList(
-                listState, sync, decks, onSync = ::runSync, onOpen = { nav.navigate("review/${it.deckId}") },
-                onResolveConflict = { syncer.sync(resolve = it) },
-                onDismissFullDownload = syncer::dismissConfirmation,
-                // Filter/pin/collapse and access to the settings
-                settings = settings, onSettingsChange = store::update, onSettings = { nav.navigate("settings") },
-            )
+                DeckList(
+                    listState, sync, decks, onSync = ::runSync, onOpen = { nav.navigate("review/${it.deckId}") },
+                    onResolveConflict = { syncer.sync(resolve = it) },
+                    onDismissFullDownload = syncer::dismissConfirmation,
+                    // Filter/pin/collapse and access to the settings
+                    settings = settings, onSettingsChange = store::update, onSettings = { nav.navigate("settings") },
+                )
 
             if (exitArmed) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {

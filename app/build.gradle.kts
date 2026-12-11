@@ -88,6 +88,13 @@ android {
         generateLocaleConfig = true
     }
 
+    lint {
+        // Calls to APIs newer than minSdk crash on old watches, and no emulator test runs that old. Release builds
+        // only stop for fatal lint issues (lintVitalRelease), so this one is fatal. The Tests workflow runs the
+        // whole lint (lintDebug).
+        fatal += "NewApi"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
