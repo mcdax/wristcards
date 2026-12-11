@@ -4,6 +4,8 @@
          the activity directly instead of sending a back event: then neither "Confirm exit" nor the
          navigation applies. With the flag, the swipe arrives in the app as a normal back. -->
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 
     <!-- Launch theme: the system splash stays up until the collection is open (MainActivity),

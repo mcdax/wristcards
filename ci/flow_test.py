@@ -45,11 +45,15 @@ def sh(cmd, timeout=60):
     return adb("shell", cmd, timeout=timeout)
 
 
+def ui_tree():
+    sh("uiautomator dump /sdcard/flow.xml >/dev/null")
+    return ET.fromstring(sh("cat /sdcard/flow.xml"))
+
+
 def ui():
     """Visible nodes as (text, content description, center)."""
-    sh("uiautomator dump /sdcard/flow.xml >/dev/null")
     nodes = []
-    for n in ET.fromstring(sh("cat /sdcard/flow.xml")).iter("node"):
+    for n in ui_tree().iter("node"):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "[0,0][0,0]")))
         nodes.append((n.get("text", ""), n.get("content-desc", ""), ((x1 + x2) // 2, (y1 + y2) // 2)))
     return nodes
@@ -163,6 +167,17 @@ def first_sync():
     start()
     wait_for(r"Languages", timeout=120)
     wait_for(r"Synced", timeout=60)
+
+
+def native_title_bar_hidden():
+    wait_for(r"Languages")
+    title_bar_ids = ("android:id/action_bar", "android:id/action_bar_container", "android:id/action_bar_title")
+    for node in ui_tree().iter("node"):
+        if node.get("package") != PKG:
+            continue
+        view_id = node.get("resource-id")
+        if view_id in title_bar_ids or (view_id == "android:id/title" and node.get("text") == "Wristcards"):
+            raise Failure("Android's native title bar is visible above the deck list")
 
 
 def cloze():
@@ -298,6 +313,7 @@ sh("cmd wifi set-wifi-enabled enabled >/dev/null 2>&1; cmd wifi connect-network 
 print("Android", sh("getprop ro.build.version.release").strip(), "| server", ENDPOINT, flush=True)
 step("upload demo collection to the server", upload_demo)
 step("first start downloads the collection", first_sync)
+step("main activity has no native title bar", native_title_bar_hidden)
 step("cloze shows a gap, then the answer", cloze)
 step("inline lists are stacked", lists)
 step("image arrives via media sync and is shown", image)
