@@ -4,6 +4,7 @@ name: Tests
 # the "tests" status right away without a run. Run it again by commenting "/test" on the pull request (write access
 # needed; tests docs-only pull requests too), or from the Actions tab / `gh workflow run tests.yml -f ref=<branch>`.
 # Unit tests: the JVM tests (gradle testDebugUnitTest).
+# Lint: Android lint (gradle lintDebug); errors fail the run, above all calls to APIs newer than minSdk (NewApi).
 # End-to-end tests: boots a Wear OS emulator, installs the debug build with the demo collection and drives the app
 # from outside via adb: gesture test (25 cases; the full grid is the JVM GesturesTest) and flow test
 # (sync with a real Anki sync server, rendering, rating, undo, conflict).
@@ -117,11 +118,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Unit tests
         run: ./gradlew --console=plain testDebugUnitTest
+      - name: Lint
+        if: success() || failure()
+        run: ./gradlew --console=plain lintDebug
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: unit-test-report
-          path: app/build/reports/tests/testDebugUnitTest
+          path: |
+            app/build/reports/tests/testDebugUnitTest
+            app/build/reports/lint-results-debug.html
           retention-days: 7
 
   # The debug APK is built once per run, and not at all if this commit was built before (cache).
@@ -316,11 +322,11 @@ jobs:
       - name: Report commit status
         run: |
           if [ "${{ needs.unit.result }}" != success ]; then
-            state=failure; text="Unit tests failed, see run"
+            state=failure; text="Unit tests or lint failed, see run"
           elif [ "${{ needs.emulator.result }}" != success ]; then
             state=failure; text="Emulator tests failed, see run"
           else
-            state=success; text="Unit, gesture and flow tests passed (Wear OS 7 and 5)"
+            state=success; text="Unit tests, lint, gesture and flow tests passed (Wear OS 7 and 5)"
           fi
           gh api "repos/${{ github.repository }}/statuses/${{ needs.start.outputs.sha }}" -f state="$state" -f context=tests \
             -f description="$text" -f target_url="$RUN_URL"

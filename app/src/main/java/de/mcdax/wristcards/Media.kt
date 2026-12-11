@@ -215,6 +215,8 @@ class CardAudio(context: Context) {
     fun bluetoothDevice(): AudioDeviceInfo? =
         audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty().firstOrNull(::isBluetooth)
 
+    // TYPE_BLE_HEADSET is from Android 12. Its value is compiled in, and Android 11 never reports that type.
+    @android.annotation.SuppressLint("InlinedApi")
     private fun isBluetooth(d: AudioDeviceInfo) =
         d.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || d.type == AudioDeviceInfo.TYPE_BLE_HEADSET
 
