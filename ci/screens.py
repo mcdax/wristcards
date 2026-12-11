@@ -13,7 +13,7 @@ import time
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from screens_config import CONFIG, displays, slug  # noqa: E402
+from screens_config import CONFIG, DEVICES, displays, slug  # noqa: E402
 
 SERIAL = None  # set by main() or by a script that imports this one (ci/round_test.py)
 PKG = "de.mcdax.wristcards"
@@ -109,6 +109,17 @@ def install(apk, demo):
     sh("locksettings set-disabled true >/dev/null 2>&1; wm dismiss-keyguard >/dev/null 2>&1; true")
 
 
+def freeze_status_bar():
+    """Plain Android has a status bar: SystemUI's demo mode gives it a fixed clock and fixed icons, otherwise
+    every screenshot would differ from the one before (time, battery, notifications)."""
+    demo = "am broadcast -a com.android.systemui.demo -e command"
+    sh("settings put global sysui_demo_allowed 1")
+    time.sleep(1)
+    sh(f"{demo} enter >/dev/null; {demo} clock -e hhmm 1000 >/dev/null;"
+       f" {demo} notifications -e visible false >/dev/null; {demo} battery -e level 100 -e plugged false >/dev/null;"
+       f" {demo} network -e wifi show -e level 4 -e fully true >/dev/null; {demo} network -e mobile hide >/dev/null")
+
+
 def set_display(display):
     """Sets size, density and font scale and checks that the emulator has the display's shape.
 
@@ -154,6 +165,8 @@ def main():
     only = set(filter(None, sys.argv[5].split(","))) if len(sys.argv) > 5 else set()
     device = sys.argv[6] if len(sys.argv) > 6 else "round"
     install(apk, demo)
+    if DEVICES.get(device, {}).get("status_bar"):
+        freeze_status_bar()
     try:
         for display in displays(device):
             set_display(display)
