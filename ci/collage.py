@@ -4,19 +4,21 @@
 Usage: collage.py <before dir> <after dir> <output dir>   (needs Pillow)
 Writes one <screen>.jpg per screen (rows = watch sizes; columns = before, after, changes) and changes.json:
 {"<screen>": ["<size>", ...]} with the watch sizes on which the screen looks different.
+Round displays are cut to the circle a round watch shows; the others keep their rectangle.
 """
 import json
 import os
-import re
 import sys
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from screens_config import CONFIG, displays, slug  # noqa: E402
+
 BEFORE, AFTER, OUT = sys.argv[1:4]
-CONFIG = json.load(open(os.path.join(os.path.dirname(__file__), "screens.json")))
 SIZE, LABEL, PAD = 300, 190, 14
 # A pixel counts as changed if a colour channel differs by more than this; a size counts as changed if more
-# than this share of the round display changed. Both keep anti-aliasing noise out.
+# than this share of the display changed. Both keep anti-aliasing noise out.
 PIXEL_THRESHOLD, AREA_THRESHOLD = 40, 0.0015
 # Largest offsets (px) between before and after that still count as the same picture, tried per band of
 # BAND rows: vertical for scroll positions, sideways for list items that Wear OS scales by position.
@@ -25,35 +27,40 @@ MAX_SHIFT, MAX_SIDE_SHIFT, BAND = 8, 2, 24
 BLUR = 1.5
 
 
-def slug(name):
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-
-
 def font(size, bold=False):
     path = f"/usr/share/fonts/truetype/dejavu/DejaVuSans{'-Bold' if bold else ''}.ttf"
     return ImageFont.truetype(path, size) if os.path.exists(path) else ImageFont.load_default()
 
 
-def disc_mask(size):
-    mask = Image.new("L", (size * 4, size * 4), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
-    return mask.resize((size, size), Image.LANCZOS)
+def display_mask(size, is_round):
+    """The visible part of a display of (width, height) px: the inscribed circle if round, else all of it."""
+    if not is_round:
+        return Image.new("L", size, 255)
+    mask = Image.new("L", (size[0] * 4, size[1] * 4), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size[0] * 4 - 1, size[1] * 4 - 1), fill=255)
+    return mask.resize(size, Image.LANCZOS)
 
 
 def load(path):
     return Image.open(path).convert("RGB") if os.path.exists(path) else None
 
 
-def round_watch(image):
-    """The screenshot cut to the round display, as on the watch; a dark red disc if it is missing."""
-    disc = Image.new("RGB", (SIZE, SIZE), (30, 30, 30))
-    shot = image.resize((SIZE, SIZE), Image.LANCZOS) if image else Image.new("RGB", (SIZE, SIZE), (90, 40, 40))
-    disc.paste(shot, (0, 0), disc_mask(SIZE))
-    return disc
+def cell(display):
+    """Size of a display in the collage: SIZE wide, as high as its aspect ratio asks for."""
+    return SIZE, round(SIZE * display["height"] / display["width"])
 
 
-def changes(before, after):
-    """(changed?, mask of changed pixels) for two screenshots, only inside the round display.
+def watch(image, display):
+    """The screenshot as on the watch (round displays cut to the circle); dark red if it is missing."""
+    size = cell(display)
+    face = Image.new("RGB", size, (30, 30, 30))
+    shot = image.resize(size, Image.LANCZOS) if image else Image.new("RGB", size, (90, 40, 40))
+    face.paste(shot, (0, 0), display_mask(size, display["round"]))
+    return face
+
+
+def changes(before, after, is_round):
+    """(changed?, mask of changed pixels) for two screenshots, only inside the visible part of the display.
 
     Scrolled screens can end a few pixels apart from run to run, and Wear OS lists scale their items by
     position, so neighbouring rows of content can move by different amounts. After a light blur, the
@@ -67,13 +74,13 @@ def changes(before, after):
     # A light blur first, so text that lands a fraction of a pixel elsewhere is not a change.
     before, after = (image.filter(ImageFilter.GaussianBlur(BLUR)) for image in (before, after))
     w, h = before.size
-    disc = disc_mask(w).point(lambda v: 255 if v > 128 else 0)
+    visible = display_mask((w, h), is_round).point(lambda v: 255 if v > 128 else 0)
     diffs = []
     for dy in range(-MAX_SHIFT, MAX_SHIFT + 1):
         for dx in range(-MAX_SIDE_SHIFT, MAX_SIDE_SHIFT + 1):
             shifted = ImageChops.offset(after, dx, dy)
             diff = ImageChops.difference(before, shifted).convert("L").point(lambda v: 255 if v > PIXEL_THRESHOLD else 0)
-            diff = ImageChops.multiply(diff, disc)
+            diff = ImageChops.multiply(diff, visible)
             # Ignore the rows and columns that the shift wrapped around.
             if dy > 0:
                 diff.paste(0, (0, 0, w, dy))
@@ -91,7 +98,7 @@ def changes(before, after):
         band = min((d.crop(box) for d in diffs), key=lambda b: b.histogram()[255])
         count += band.histogram()[255]
         mask.paste(band, box[:2])
-    share = count / (w * h * 0.785)
+    share = count / visible.histogram()[255]
     return share > AREA_THRESHOLD, mask
 
 
@@ -105,37 +112,39 @@ def highlight(after, mask):
 
 
 os.makedirs(OUT, exist_ok=True)
-displays = CONFIG["displays"]
+DISPLAYS = displays()
 changed = {}
 for screen in CONFIG["screens"]:
     key = slug(screen["name"])
     # Only screens taken in this run (a /screens run may cover just some groups).
-    if not any(os.path.exists(os.path.join(AFTER, slug(d["name"]), key + ".png")) for d in displays):
+    if not any(os.path.exists(os.path.join(AFTER, slug(d["name"]), key + ".png")) for d in DISPLAYS):
         continue
     width = LABEL + 3 * (SIZE + PAD) + PAD
-    height = 64 + len(displays) * (SIZE + PAD) + PAD
+    height = 64 + sum(cell(d)[1] + PAD for d in DISPLAYS) + PAD
     sheet = Image.new("RGB", (width, height), (30, 30, 30))
     draw = ImageDraw.Draw(sheet)
     draw.text((PAD, 8), screen["name"], fill=(255, 255, 255), font=font(24, bold=True))
     for col, title in enumerate(("before", "after", "changes")):
         draw.text((LABEL + PAD + col * (SIZE + PAD) + SIZE // 2 - 45, 36), title, fill=(255, 220, 0), font=font(22, bold=True))
     changed[key] = []
-    for row, display in enumerate(displays):
-        y = 64 + row * (SIZE + PAD)
+    y = 64
+    for display in DISPLAYS:
+        rows = cell(display)[1]
         before = load(os.path.join(BEFORE, slug(display["name"]), key + ".png"))
         after = load(os.path.join(AFTER, slug(display["name"]), key + ".png"))
-        is_changed, mask = changes(before, after)
+        is_changed, mask = changes(before, after, display["round"])
         if is_changed:
             changed[key].append(display["name"])
         label = display["name"].replace(", ", "\n") + ("\nchanged" if is_changed else "")
-        draw.multiline_text((PAD, y + SIZE // 2 - 20), label, fill=(255, 110, 110) if is_changed else (230, 230, 230), font=font(20))
-        sheet.paste(round_watch(before), (LABEL + PAD, y))
-        sheet.paste(round_watch(after), (LABEL + PAD + SIZE + PAD, y))
-        third = round_watch(highlight(after, mask) if (is_changed and after is not None) else
-                            (Image.blend(after, Image.new("RGB", after.size), 0.55) if after else None))
+        draw.multiline_text((PAD, y + rows // 2 - 20), label, fill=(255, 110, 110) if is_changed else (230, 230, 230), font=font(20))
+        sheet.paste(watch(before, display), (LABEL + PAD, y))
+        sheet.paste(watch(after, display), (LABEL + PAD + SIZE + PAD, y))
+        third = watch(highlight(after, mask) if (is_changed and after is not None) else
+                      (Image.blend(after, Image.new("RGB", after.size), 0.55) if after else None), display)
         sheet.paste(third, (LABEL + PAD + 2 * (SIZE + PAD), y))
         if not is_changed:
-            draw.text((LABEL + PAD + 2 * (SIZE + PAD) + SIZE // 2 - 55, y + SIZE // 2 - 12), "no change", fill=(200, 200, 200), font=font(20))
+            draw.text((LABEL + PAD + 2 * (SIZE + PAD) + SIZE // 2 - 55, y + rows // 2 - 12), "no change", fill=(200, 200, 200), font=font(20))
+        y += rows + PAD
     sheet.save(os.path.join(OUT, key + ".jpg"), quality=85)
 json.dump(changed, open(os.path.join(OUT, "changes.json"), "w"), indent=1)
 print("collages:", len(changed), "changed:", sum(1 for v in changed.values() if v))
