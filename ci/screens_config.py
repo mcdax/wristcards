@@ -32,7 +32,8 @@ DEVICES = {
     # Upright Android watch without Wear OS (#39, #41): plain Android 14, no Google services. The panel has the
     # display's aspect ratio (a "wm size" with another ratio would be letterboxed) and no navigation bar
     # (hw.mainKeys), as on such watches. The app is installed with adb; its uses-feature "watch" only filters
-    # in the Play Store.
+    # in the Play Store. Unlike Wear OS it has a status bar ("status_bar": its clock and icons are frozen for
+    # the screenshots).
     "tall": {
         "image": "system-images;android-34;default;x86_64",
         "profile": "pixel",
@@ -40,6 +41,7 @@ DEVICES = {
         "config": "hw.lcd.width=402 hw.lcd.height=476 hw.lcd.density=320 hw.mainKeys=yes"
                   " skin.name=402x476 skin.path=_no_skin",
         "round": False,
+        "status_bar": True,
     },
 }
 

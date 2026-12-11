@@ -32,7 +32,8 @@ The emulator tests and screenshots run on GitHub only. Do not try to run `ci/*.p
 - Every push to a pull request runs unit and emulator tests (Wear OS 7 and 5) and sets the commit status `tests` on
   the latest commit; a push that only changes docs gets the status right away. Merging requires it. A comment `/test`
   runs the tests again.
-- A comment `/screens` produces before/after collages on three watch sizes.
+- A comment `/screens` produces before/after collages on three round watch sizes, a square Wear OS watch and an
+  upright Android watch without Wear OS.
 - After your last push, wait for `tests` and report the result. If anything visible changed and you are allowed to
   comment on the pull request, comment `/screens`; otherwise state in the pull request that it has not run.
 - Never report a check as passed unless you have seen it pass.
