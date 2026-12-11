@@ -48,6 +48,8 @@ import androidx.wear.compose.material3.lazy.transformedHeight
  * for that. A wide padding (12 %) fixed it but made texts wrap in the middle of the screen, where there is room.
  * So the padding stays moderate (11 %; 8 % still touched the edge at 55-60 % of the radius, 10 % with very tall items at 130 % font) and the items shrink earlier and further towards the top and bottom edge
  * (see [roundListSpec]); shrinking scales the whole item, so nothing wraps. Checked by ci/round_test.py.
+ * Only on round displays: a square or upright display has no edge to stay clear of, there the lists keep
+ * Wear's default padding and transformation and use the full width.
  */
 private const val SIDE_PADDING = 0.11f
 
@@ -82,14 +84,15 @@ internal fun RoundList(
     val c = LocalAnkiColors.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val spec = roundListSpec()
+    val round = LocalConfiguration.current.isScreenRound
+    val spec = if (round) roundListSpec() else rememberTransformationSpec()
     // Top and bottom: Wear default (share of the screen height), keeps first and last item off the edge.
     val defaults = ScreenScaffoldDefaults.contentPadding
     val side = LocalConfiguration.current.screenWidthDp.dp * SIDE_PADDING
-    val padding = PaddingValues(
+    val padding = if (round) PaddingValues(
         start = side, end = side,
         top = defaults.calculateTopPadding(), bottom = defaults.calculateBottomPadding(),
-    )
+    ) else defaults
     CompositionLocalProvider(LocalListSpec provides spec) {
         Box(Modifier.fillMaxSize().background(c.background)) {
             TransformingLazyColumn(
