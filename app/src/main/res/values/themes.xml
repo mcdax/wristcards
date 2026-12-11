@@ -4,6 +4,9 @@
          the activity directly instead of sending a back event: then neither "Confirm exit" nor the
          navigation applies. With the flag, the swipe arrives in the app as a normal back. -->
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault">
+        <!-- No native title bar (#39). Wear OS already resolves both this way (the framework's watch
+             configuration); Android watches without Wear OS get the phone defaults and would show a bar with
+             the app name above every screen. Keep the parent, so nothing else changes on Wear OS. -->
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
     </style>
