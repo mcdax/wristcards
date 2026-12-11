@@ -8,19 +8,14 @@ Result:
   <group>/<screen>/before/<size>.png      raw screenshots of the base branch
   <group>/<screen>/after/<size>.png       raw screenshots of the pull request
 """
-import json
 import os
-import re
 import shutil
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from screens_config import CONFIG, displays, slug  # noqa: E402
+
 SHOTS, COLLAGES, OUT = sys.argv[1:4]
-CONFIG = json.load(open(os.path.join(os.path.dirname(__file__), "screens.json")))
-
-
-def slug(name):
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-
 
 os.makedirs(OUT, exist_ok=True)
 count = 0
@@ -33,7 +28,7 @@ for screen in CONFIG["screens"]:
     os.makedirs(target, exist_ok=True)
     shutil.copy(collage, os.path.join(target, "collage.jpg"))
     for side in ("before", "after"):
-        for display in CONFIG["displays"]:
+        for display in displays():
             src = os.path.join(SHOTS, side, slug(display["name"]), key + ".png")
             if os.path.exists(src):
                 os.makedirs(os.path.join(target, side), exist_ok=True)
@@ -44,5 +39,5 @@ with open(os.path.join(OUT, "README.txt"), "w") as f:
             "  <group>/<screen>/collage.jpg          both versions side by side, all watch sizes\n"
             "  <group>/<screen>/before/<size>.png    raw screenshots of the base branch\n"
             "  <group>/<screen>/after/<size>.png     raw screenshots of the pull request\n"
-            "Sizes: " + ", ".join(d["name"] for d in CONFIG["displays"]) + "\n")
+            "Sizes: " + "; ".join(d["name"] for d in displays()) + "\n")
 print("screens bundled:", count)

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Screenshots of the screens in ci/screens.json on every display configuration, for the /screens PR collage.
 
-Usage: screens.py <adb serial> <apk> <demo collection.anki2> <output dir> [screen names, comma-separated]
+Usage: screens.py <adb serial> <apk> <demo collection.anki2> <output dir> [screen names, comma-separated] [emulator]
 Installs the APK fresh, loads the demo collection (sync off) and stores <output>/<display>/<screen>.png.
-Without names all screens are taken.
+Without names all screens are taken. The emulator (ci/screens_config.py, default "round") selects the displays.
 """
-import json
 import os
 import re
 import subprocess
@@ -13,9 +12,11 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from screens_config import CONFIG, displays, slug  # noqa: E402
+
 SERIAL = None  # set by main() or by a script that imports this one (ci/round_test.py)
 PKG = "de.mcdax.wristcards"
-CONFIG = json.load(open(os.path.join(os.path.dirname(__file__), "screens.json")))
 PREFS = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
          "<boolean name=\"syncOnOpen\" value=\"false\" /><boolean name=\"syncOnDeckExit\" value=\"false\" /></map>")
 # State after "Sign out" (SyncCredentials.clear): the debug build's built-in account is not used either.
@@ -36,13 +37,17 @@ def sh(cmd):
     return adb("shell", cmd)
 
 
-def slug(name):
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+def dims(size):
+    """(width, height) in px of a display dict, or of a plain number for a display with equal sides."""
+    if isinstance(size, dict):
+        return (size["width"], size["height"]) if "width" in size else (size["size"], size["size"])
+    return size if isinstance(size, tuple) else (size, size)
 
 
 def tap_text(pattern, size):
     """Taps the first node whose text matches; scrolls down a bit at a time until it shows up.
     Up to 25 steps: long settings pages with large font on a small watch need more than 10."""
+    width, height = dims(size)
     for _ in range(25):
         sh("uiautomator dump /sdcard/screens.xml >/dev/null")
         for n in ET.fromstring(sh("cat /sdcard/screens.xml")).iter("node"):
@@ -51,22 +56,24 @@ def tap_text(pattern, size):
                 continue
             # Tap the part of the node that lies well inside the round display (a button at the bottom edge
             # may be half outside); if none of it does, scroll and look again.
-            top, bottom = max(y1, int(size * 0.15)), min(y2, int(size * 0.85))
+            top, bottom = max(y1, int(height * 0.15)), min(y2, int(height * 0.85))
             if top < bottom:
                 sh(f"input tap {(x1 + x2) // 2} {(top + bottom) // 2}")
                 return
-        sh(f"input swipe {size // 2} {int(size * 0.7)} {size // 2} {int(size * 0.4)} 1000")
+        sh(f"input swipe {width // 2} {int(height * 0.7)} {width // 2} {int(height * 0.4)} 1000")
         time.sleep(0.8)
     raise RuntimeError(f"no node with text {pattern!r}")
 
 
 def run_step(step, size):
     kind, *a = step
-    px = lambda f: int(f * size)  # noqa: E731
+    width, height = dims(size)
+    x = lambda f: int(f * width)  # noqa: E731
+    y = lambda f: int(f * height)  # noqa: E731
     if kind == "tap":
-        sh(f"input tap {px(a[0])} {px(a[1])}")
+        sh(f"input tap {x(a[0])} {y(a[1])}")
     elif kind == "swipe":
-        sh(f"input swipe {px(a[0])} {px(a[1])} {min(px(a[2]), size - 2)} {px(a[3])} {a[4]}")
+        sh(f"input swipe {x(a[0])} {y(a[1])} {min(x(a[2]), width - 2)} {y(a[3])} {a[4]}")
     elif kind == "tap_text":
         tap_text(a[0], size)
     elif kind == "back":
@@ -98,11 +105,24 @@ def install(apk, demo):
     # Keep the display fully on: otherwise it dims after a few seconds and the screenshots come out grey,
     # and the first tap would only wake it instead of reaching the app.
     sh("svc power stayon true; settings put system screen_off_timeout 1800000; input keyevent WAKEUP")
+    # Plain Android (no Wear OS) starts behind a lock screen.
+    sh("locksettings set-disabled true >/dev/null 2>&1; wm dismiss-keyguard >/dev/null 2>&1; true")
 
 
 def set_display(display):
-    sh(f"wm size {display['size']}x{display['size']}; wm density {display['density']}; settings put system font_scale {display['font']}")
+    """Sets size, density and font scale and checks that the emulator has the display's shape.
+
+    The shape is a property of the emulator (its device profile), not of the size: the app asks
+    Configuration.isScreenRound. A display taken on an emulator of the other shape would show the wrong layout.
+    """
+    width, height = dims(display)
+    sh(f"wm size {width}x{height}; wm density {display['density']}; settings put system font_scale {display['font']}")
     time.sleep(2)
+    config = sh("am get-config").splitlines()[0]
+    is_round = "-round" in config
+    if "round" not in config or is_round != display.get("round", True):
+        raise RuntimeError(f"display {display['name']!r} expects a {'round' if display.get('round', True) else 'not round'}"
+                           f" screen, the emulator reports: {config}")
 
 
 def reset_display():
@@ -132,9 +152,10 @@ def main():
     global SERIAL
     SERIAL, apk, demo, out = sys.argv[1:5]
     only = set(filter(None, sys.argv[5].split(","))) if len(sys.argv) > 5 else set()
+    device = sys.argv[6] if len(sys.argv) > 6 else "round"
     install(apk, demo)
     try:
-        for display in CONFIG["displays"]:
+        for display in displays(device):
             set_display(display)
             folder = os.path.join(out, slug(display["name"]))
             os.makedirs(folder, exist_ok=True)
@@ -142,7 +163,7 @@ def main():
                 if only and screen["name"] not in only:
                     continue
                 try:
-                    open_screen(screen, display["size"])
+                    open_screen(screen, display)
                 except Exception as e:  # noqa: BLE001 - the collage marks the screen as failed
                     print(f"{display['name']} / {screen['name']}: {e}", flush=True)
                 open(os.path.join(folder, slug(screen["name"]) + ".png"), "wb").write(screencap())
