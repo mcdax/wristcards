@@ -3,6 +3,7 @@ package de.mcdax.wristcards
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
@@ -38,6 +40,13 @@ import androidx.wear.compose.material3.lazy.transformedHeight
  * and a scroll indicator shows the position on the right.
  */
 
+/**
+ * Side padding of every list as a share of the screen width, on each side. Wear's default (5.2 %) let the
+ * corners of items in the upper and lower third run past the round edge on small watches; Play rejected 1.0.1
+ * for that. Checked by ci/round_test.py on every pull request.
+ */
+private const val SIDE_PADDING = 0.10f
+
 /** Transformation of the list that is currently being composed; read by the item helpers below. */
 private val LocalListSpec = staticCompositionLocalOf<TransformationSpec?> { null }
 
@@ -52,6 +61,13 @@ internal fun RoundList(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val spec = rememberTransformationSpec()
+    // Top and bottom: Wear default (share of the screen height), keeps first and last item off the edge.
+    val defaults = ScreenScaffoldDefaults.contentPadding
+    val side = LocalConfiguration.current.screenWidthDp.dp * SIDE_PADDING
+    val padding = PaddingValues(
+        start = side, end = side,
+        top = defaults.calculateTopPadding(), bottom = defaults.calculateBottomPadding(),
+    )
     CompositionLocalProvider(LocalListSpec provides spec) {
         Box(Modifier.fillMaxSize().background(c.background)) {
             TransformingLazyColumn(
@@ -59,8 +75,7 @@ internal fun RoundList(
                 modifier = modifier
                     .fillMaxSize()
                     .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = state), focus),
-                // Wear default: percentage of the screen size, enough to keep first and last item off the edge.
-                contentPadding = ScreenScaffoldDefaults.contentPadding,
+                contentPadding = padding,
                 verticalArrangement = Arrangement.spacedBy(5.dp),
                 // Rotary input comes from the modifier above (with our own focus requester).
                 rotaryScrollableBehavior = null,
