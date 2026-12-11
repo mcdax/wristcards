@@ -29,7 +29,9 @@ import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.ScreenScaffoldDefaults
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.lazy.ResponsiveTransformationSpec
 import androidx.wear.compose.material3.lazy.TransformationSpec
+import androidx.wear.compose.material3.lazy.TransformationVariableSpec
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 
@@ -43,9 +45,29 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 /**
  * Side padding of every list as a share of the screen width, on each side. Wear's default (5.2 %) let the
  * corners of items in the upper and lower third run past the round edge on small watches; Play rejected 1.0.1
- * for that. Checked by ci/round_test.py on every pull request.
+ * for that. A wide padding (12 %) fixed it but made texts wrap in the middle of the screen, where there is room.
+ * So the padding stays moderate and the items shrink earlier and further towards the top and bottom edge
+ * (see [roundListSpec]); shrinking scales the whole item, so nothing wraps. Checked by ci/round_test.py.
  */
-private const val SIDE_PADDING = 0.12f
+private const val SIDE_PADDING = 0.08f
+
+/**
+ * Wear's responsive transformation with a taller transition area (items start to shrink further away from the
+ * edge) and a smaller end scale than the defaults (small screen: area 35-55 %, scale 0.7; large: 40-60 %, 0.6).
+ */
+@Composable
+private fun roundListSpec(): TransformationSpec = rememberTransformationSpec(
+    ResponsiveTransformationSpec.smallScreen(
+        minTransitionAreaHeightFraction = 0.45f,
+        maxTransitionAreaHeightFraction = 0.65f,
+        scale = TransformationVariableSpec(0.6f),
+    ),
+    ResponsiveTransformationSpec.largeScreen(
+        minTransitionAreaHeightFraction = 0.45f,
+        maxTransitionAreaHeightFraction = 0.65f,
+        scale = TransformationVariableSpec(0.55f),
+    ),
+)
 
 /** Transformation of the list that is currently being composed; read by the item helpers below. */
 private val LocalListSpec = staticCompositionLocalOf<TransformationSpec?> { null }
@@ -60,7 +82,7 @@ internal fun RoundList(
     val c = LocalAnkiColors.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val spec = rememberTransformationSpec()
+    val spec = roundListSpec()
     // Top and bottom: Wear default (share of the screen height), keeps first and last item off the edge.
     val defaults = ScreenScaffoldDefaults.contentPadding
     val side = LocalConfiguration.current.screenWidthDp.dp * SIDE_PADDING
