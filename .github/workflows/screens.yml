@@ -5,6 +5,9 @@ name: Screenshots (before/after)
 # pull request, takes the screens from ci/screens.json on several watch sizes in the emulator (one runner
 # per group, in parallel) and posts before/after collages in one PR comment; screens not taken in a run keep
 # their previous collage. Not a merge gate. Scripts and tools always come from the default branch.
+# Besides the round Wear OS watch there are two emulators without a round display (ci/screens_config.py): a
+# square Wear OS watch and an upright Android watch without Wear OS. Each takes all chosen screens on one
+# runner of its own, parallel to the groups.
 on:
   issue_comment:
     types: [created]
@@ -31,7 +34,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SYSTEM_IMAGE: "system-images;android-37.0;android-wear-signed;x86_64"
   EMULATOR_OPTIONS: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -camera-back none
   ANDROID_AVD_HOME: /home/runner/.android/avd
   GH_TOKEN: ${{ github.token }}
@@ -147,7 +149,9 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    name: shots (${{ matrix.group }})
+    name: shots (${{ matrix.name }})
+    env:
+      SYSTEM_IMAGE: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v7
       - name: Screens of the pull request
@@ -184,12 +188,41 @@ jobs:
             ~/.android/avd
             ~/.android/adbkey
             ~/.android/adbkey.pub
-          key: avd-37.0-android-wear-signed-2048-v2
-      - name: Create AVD
+          key: ${{ matrix.cache }}
+      # The round watch normally finds the AVD of the tests workflow in the cache; the other emulators exist
+      # only here. Cold boot once, later runs resume from the quick-boot snapshot.
+      - name: Create AVD and snapshot
         if: steps.avd-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 20
+        env:
+          AVD_CONFIG: ${{ matrix.config }}
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$ANDROID_HOME/cmdline-tools/22.0/bin/avdmanager" create avd -n wear -k "$SYSTEM_IMAGE" -d wearos_large_round --force
+          echo no | "$ANDROID_HOME/cmdline-tools/22.0/bin/avdmanager" create avd -n wear -k "$SYSTEM_IMAGE" -d "${{ matrix.profile }}" --force
+          # Overrides of the device profile (ci/screens_config.py), e.g. the panel size of the upright watch.
+          for setting in $AVD_CONFIG; do
+            sed -i "/^${setting%%=*} *=/d" "$ANDROID_AVD_HOME/wear.avd/config.ini"
+            echo "$setting" >> "$ANDROID_AVD_HOME/wear.avd/config.ini"
+          done
+          cat "$ANDROID_AVD_HOME/wear.avd/config.ini"
+          adb start-server
+          emulator -avd wear $EMULATOR_OPTIONS > emulator-cold.log 2>&1 &
+          adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+            sleep 10; tail -n 2 emulator-cold.log
+          done
+          sleep 20
+          adb emu kill
+          while pgrep -f qemu-system > /dev/null; do sleep 2; done
+      - name: Save AVD cache
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.android/avd
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+          key: ${{ matrix.cache }}
       - name: Boot emulator
         timeout-minutes: 15
         run: |
@@ -201,13 +234,14 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
+          adb shell am get-config | head -1
       - name: Screenshots
         run: |
-          python3 ci/screens.py emulator-5554 apks/before.apk /tmp/demo/collection.anki2 shots/before "${{ matrix.screens }}"
-          python3 ci/screens.py emulator-5554 apks/after.apk /tmp/demo/collection.anki2 shots/after "${{ matrix.screens }}"
+          python3 ci/screens.py emulator-5554 apks/before.apk /tmp/demo/collection.anki2 shots/before "${{ matrix.screens }}" ${{ matrix.device }}
+          python3 ci/screens.py emulator-5554 apks/after.apk /tmp/demo/collection.anki2 shots/after "${{ matrix.screens }}" ${{ matrix.device }}
       - uses: actions/upload-artifact@v7
         with:
-          name: shots-${{ matrix.group }}
+          name: shots-${{ matrix.name }}
           path: shots
           retention-days: 7
 

@@ -10,16 +10,13 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from screens_config import CONFIG, displays, slug  # noqa: E402
+
 MARKER = "<!-- wristcards-screens -->"
 EXISTING, COLLAGES, BASE, SHA = sys.argv[1:5]
-CONFIG = json.load(open(os.path.join(os.path.dirname(__file__), "screens.json")))
 SCREENS = CONFIG["screens"]
 GROUPS = sorted({s["group"] for s in SCREENS}, key=[s["group"] for s in SCREENS].index)
-
-
-def slug(name):
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-
 
 old = open(EXISTING).read() if EXISTING and os.path.exists(EXISTING) else ""
 # key -> (changed sizes or None for "no change", block text)
@@ -32,7 +29,7 @@ for screen in SCREENS:
     if key not in changes:
         continue
     sizes = changes[key]
-    note = f"changed on {', '.join(sizes)}" if sizes else "no change"
+    note = f"changed on {'; '.join(sizes)}" if sizes else "no change"
     body = (f"<details{' open' if sizes else ''}><summary>{screen['name']} — {note} ({SHA})</summary>\n\n"
             f"![{screen['name']}]({BASE}/{key}.jpg)\n\n</details>\n")
     blocks[key] = (sizes, body)
@@ -43,11 +40,11 @@ print(MARKER)
 print("### Screenshots before / after")
 if changed:
     print(f"**{len(changed)} of {len([k for k in names if k in blocks])} screens changed:** "
-          + ", ".join(f"{names[k]} ({', '.join(blocks[k][0])})" for k in changed))
+          + ", ".join(f"{names[k]} ({'; '.join(blocks[k][0])})" for k in changed))
 else:
     print("**No visible changes** on any of the screens taken.")
 print()
-print("Watch sizes: " + ", ".join(d["name"] for d in CONFIG["displays"]) + ". `/screens` takes all screens, "
+print("Watch sizes: " + "; ".join(d["name"] for d in displays()) + ". `/screens` takes all screens, "
       "`/screens <group or screen> …` only those (groups: " + ", ".join(GROUPS) + "). Changed areas are red in the "
       "third column; the commit in each title shows when that screen was last taken.")
 print()

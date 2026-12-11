@@ -1,5 +1,5 @@
 {
-  "_comment": "Screens for the /screens PR collages. Each screen starts the app fresh (optionally in a deck) and runs its steps. Coordinates are fractions of the display; tap_text taps the first node whose text matches the regex (scrolling if needed). signed_out shows the app as after signing out; hints_seen hides the \"Tap to show answer\" hint of the first cards; extras are added to the am start command (debug-build hooks, e.g. --ez conflict true). Vertical swipes are slow (1.5 s) so lists stop exactly where the finger does, without fling; that keeps scrolled screens identical between runs. Groups run in parallel; '/screens study cards' or '/screens answer' takes only those groups or screens.",
+  "_comment": "Screens for the /screens PR collages. Each screen starts the app fresh (optionally in a deck) and runs its steps. tap_text taps the first node whose text matches the regex (scrolling if needed). signed_out shows the app as after signing out; hints_seen hides the \"Tap to show answer\" hint of the first cards; extras are added to the am start command (debug-build hooks, e.g. --ez conflict true). Vertical swipes are slow (1.5 s) so lists stop exactly where the finger does, without fling; that keeps scrolled screens identical between runs. displays are the round Wear OS watch sizes (size = width = height in px). rect_displays are displays without a round shape; each names its emulator (ci/screens_config.py: square = square Wear OS watch, tall = upright Android watch without Wear OS) and all its screens are taken on one runner. Coordinates are fractions of the display's width and height. Groups run in parallel; '/screens study cards' or '/screens answer' takes only those groups or screens.",
   "displays": [
     {
       "name": "227 dp",
@@ -18,6 +18,24 @@
       "size": 384,
       "density": 320,
       "font": 1.3
+    }
+  ],
+  "rect_displays": [
+    {
+      "name": "192 dp, square",
+      "device": "square",
+      "width": 384,
+      "height": 384,
+      "density": 320,
+      "font": 1.0
+    },
+    {
+      "name": "201 x 238 dp, no Wear OS",
+      "device": "tall",
+      "width": 402,
+      "height": 476,
+      "density": 320,
+      "font": 1.0
     }
   ],
   "screens": [
