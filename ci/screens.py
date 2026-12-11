@@ -13,8 +13,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
-SERIAL, APK, DEMO, OUT = sys.argv[1:5]
-ONLY = set(filter(None, sys.argv[5].split(","))) if len(sys.argv) > 5 else set()
+SERIAL = None  # set by main() or by a script that imports this one (ci/round_test.py)
 PKG = "de.mcdax.wristcards"
 CONFIG = json.load(open(os.path.join(os.path.dirname(__file__), "screens.json")))
 PREFS = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
@@ -79,50 +78,77 @@ def run_step(step, size):
     time.sleep(1.2)
 
 
-# Fresh install with the demo collection and English UI, so before and after see identical data.
-subprocess.run(["adb", "-s", SERIAL, "uninstall", PKG], capture_output=True)
-adb("install", "-r", APK)
-adb("push", DEMO, "/data/local/tmp/screens.anki2")
-adb("shell", "cat > /data/local/tmp/screens-prefs.xml", input_text=PREFS)
-adb("shell", "cat > /data/local/tmp/screens-signed-out.xml", input_text=SIGNED_OUT)
-adb("shell", "cat > /data/local/tmp/screens-hints-seen.xml", input_text=HINTS_SEEN)
-sh("chmod 644 /data/local/tmp/screens.anki2 /data/local/tmp/screens-prefs.xml /data/local/tmp/screens-signed-out.xml"
-   " /data/local/tmp/screens-hints-seen.xml")
-sh(f"cmd locale set-app-locales {PKG} --locales en-US")
-sh(f"run-as {PKG} sh -c 'mkdir -p files shared_prefs && cp /data/local/tmp/screens-prefs.xml shared_prefs/settings.xml'")
-media = DEMO.replace(".anki2", ".media")
-if os.path.isdir(media):
-    adb("push", media + "/.", "/data/local/tmp/screens-media/")
-    sh(f"chmod -R 755 /data/local/tmp/screens-media; run-as {PKG} sh -c 'mkdir -p files/collection.media && cp /data/local/tmp/screens-media/* files/collection.media/'")
-# Keep the display fully on: otherwise it dims after a few seconds and the screenshots come out grey,
-# and the first tap would only wake it instead of reaching the app.
-sh("svc power stayon true; settings put system screen_off_timeout 1800000; input keyevent WAKEUP")
-try:
-    for display in CONFIG["displays"]:
-        size = display["size"]
-        sh(f"wm size {size}x{size}; wm density {display['density']}; settings put system font_scale {display['font']}")
-        time.sleep(2)
-        folder = os.path.join(OUT, slug(display["name"]))
-        os.makedirs(folder, exist_ok=True)
-        for screen in CONFIG["screens"]:
-            if ONLY and screen["name"] not in ONLY:
-                continue
-            # Hint counters are reset too, so a screen does not depend on the ones taken before it.
-            sh(f"am force-stop {PKG}; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal files/collection.anki2-shm"
-               f" shared_prefs/sync_auth.xml shared_prefs/ui_hints.xml; cp /data/local/tmp/screens.anki2 files/collection.anki2'")
-            if screen.get("signed_out"):
-                sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-signed-out.xml shared_prefs/sync_auth.xml'")
-            if screen.get("hints_seen"):
-                sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-hints-seen.xml shared_prefs/ui_hints.xml'")
-            extras = (f" --es deck '{screen['deck']}'" if "deck" in screen else "") + " " + screen.get("extras", "")
-            sh(f"input keyevent WAKEUP; am start -W -n {PKG}/.MainActivity{extras} >/dev/null")
-            time.sleep(3.5)
-            try:
-                for step in screen["steps"]:
-                    run_step(step, size)
-            except Exception as e:  # noqa: BLE001 - the collage marks the screen as failed
-                print(f"{display['name']} / {screen['name']}: {e}", flush=True)
-            open(os.path.join(folder, slug(screen["name"]) + ".png"), "wb").write(adb("exec-out", "screencap", "-p", binary=True))
-        print("done", display["name"], flush=True)
-finally:
+def install(apk, demo):
+    """Fresh install with the demo collection and English UI, so every run sees identical data."""
+    subprocess.run(["adb", "-s", SERIAL, "uninstall", PKG], capture_output=True)
+    adb("install", "-r", apk)
+    adb("push", demo, "/data/local/tmp/screens.anki2")
+    adb("shell", "cat > /data/local/tmp/screens-prefs.xml", input_text=PREFS)
+    adb("shell", "cat > /data/local/tmp/screens-signed-out.xml", input_text=SIGNED_OUT)
+    adb("shell", "cat > /data/local/tmp/screens-hints-seen.xml", input_text=HINTS_SEEN)
+    sh("chmod 644 /data/local/tmp/screens.anki2 /data/local/tmp/screens-prefs.xml /data/local/tmp/screens-signed-out.xml"
+       " /data/local/tmp/screens-hints-seen.xml")
+    sh(f"cmd locale set-app-locales {PKG} --locales en-US")
+    sh(f"run-as {PKG} sh -c 'mkdir -p files shared_prefs && cp /data/local/tmp/screens-prefs.xml shared_prefs/settings.xml'")
+    media = demo.replace(".anki2", ".media")
+    if os.path.isdir(media):
+        adb("push", media + "/.", "/data/local/tmp/screens-media/")
+        sh(f"chmod -R 755 /data/local/tmp/screens-media; run-as {PKG} sh -c 'mkdir -p files/collection.media && cp /data/local/tmp/screens-media/* files/collection.media/'")
+    # Keep the display fully on: otherwise it dims after a few seconds and the screenshots come out grey,
+    # and the first tap would only wake it instead of reaching the app.
+    sh("svc power stayon true; settings put system screen_off_timeout 1800000; input keyevent WAKEUP")
+
+
+def set_display(display):
+    sh(f"wm size {display['size']}x{display['size']}; wm density {display['density']}; settings put system font_scale {display['font']}")
+    time.sleep(2)
+
+
+def reset_display():
     sh("wm size reset; wm density reset; settings put system font_scale 1.0")
+
+
+def open_screen(screen, size):
+    """Starts the app fresh (demo collection, hint counters reset) and runs the screen's steps; raises on failure."""
+    sh(f"am force-stop {PKG}; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal files/collection.anki2-shm"
+       f" shared_prefs/sync_auth.xml shared_prefs/ui_hints.xml; cp /data/local/tmp/screens.anki2 files/collection.anki2'")
+    if screen.get("signed_out"):
+        sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-signed-out.xml shared_prefs/sync_auth.xml'")
+    if screen.get("hints_seen"):
+        sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-hints-seen.xml shared_prefs/ui_hints.xml'")
+    extras = (f" --es deck '{screen['deck']}'" if "deck" in screen else "") + " " + screen.get("extras", "")
+    sh(f"input keyevent WAKEUP; am start -W -n {PKG}/.MainActivity{extras} >/dev/null")
+    time.sleep(3.5)
+    for step in screen["steps"]:
+        run_step(step, size)
+
+
+def screencap():
+    return adb("exec-out", "screencap", "-p", binary=True)
+
+
+def main():
+    global SERIAL
+    SERIAL, apk, demo, out = sys.argv[1:5]
+    only = set(filter(None, sys.argv[5].split(","))) if len(sys.argv) > 5 else set()
+    install(apk, demo)
+    try:
+        for display in CONFIG["displays"]:
+            set_display(display)
+            folder = os.path.join(out, slug(display["name"]))
+            os.makedirs(folder, exist_ok=True)
+            for screen in CONFIG["screens"]:
+                if only and screen["name"] not in only:
+                    continue
+                try:
+                    open_screen(screen, display["size"])
+                except Exception as e:  # noqa: BLE001 - the collage marks the screen as failed
+                    print(f"{display['name']} / {screen['name']}: {e}", flush=True)
+                open(os.path.join(folder, slug(screen["name"]) + ".png"), "wb").write(screencap())
+            print("done", display["name"], flush=True)
+    finally:
+        reset_display()
+
+
+if __name__ == "__main__":
+    main()
