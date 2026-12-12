@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -109,19 +110,29 @@ private fun edgeFit(
     return min(wearScale, fit.coerceAtLeast(MIN_FIT))
 }
 
+/** Measured width in px of a centred item narrower than the list (plain text); written while it is measured. */
+private class ItemWidth(var px: Int = 0)
+
 /**
  * Wear's transformation plus [edgeFit]: the item (container with its content) is scaled by the smaller of both
  * factors, and its height in the list by the same factor, so the gaps to the neighbours stay the same.
  * [indent]: left padding in px of an item that is otherwise as wide as the list.
+ * [text]: a plain text item, centred and as wide as its text ([width]). It does not take part in Wear's
+ * shrinking (headings and hints at the top of a page would get small for nothing) and only shrinks when the
+ * text itself would reach the round edge; it fades like the other items.
  */
 private class EdgeFitSpec(
     private val base: TransformationSpec,
     private val viewport: Viewport,
     private val indent: Float,
+    private val text: Boolean = false,
+    private val width: ItemWidth? = null,
 ) : TransformationSpec {
-    private fun scale(measuredHeight: Int, progress: TransformingLazyColumnItemScrollProgress, wearScale: Float): Float =
-        if (measuredHeight <= 0) wearScale
-        else edgeFit(viewport, progress, viewport.width - viewport.sidePadding - indent, indent / 2, wearScale)
+    private fun scale(measuredHeight: Int, progress: TransformingLazyColumnItemScrollProgress, wearScale: Float): Float {
+        if (measuredHeight <= 0) return wearScale
+        val w = width?.px?.takeIf { it > 0 }?.toFloat() ?: (viewport.width - viewport.sidePadding - indent)
+        return edgeFit(viewport, progress, w, indent / 2, if (text) 1f else wearScale)
+    }
 
     override fun getTransformedHeight(measuredHeight: Int, scrollProgress: TransformingLazyColumnItemScrollProgress): Int {
         val wear = base.getTransformedHeight(measuredHeight, scrollProgress)
@@ -134,7 +145,9 @@ private class EdgeFitSpec(
         with(base) { applyContentTransformation(scrollProgress) }
 
     override fun GraphicsLayerScope.applyContainerTransformation(scrollProgress: TransformingLazyColumnItemScrollProgress) {
-        with(base) { applyContainerTransformation(scrollProgress) }
+        // Text: only Wear's fading (content transformation), not its shrinking.
+        if (text) with(base) { applyContentTransformation(scrollProgress) }
+        else with(base) { applyContainerTransformation(scrollProgress) }
         fitLayer(scale(size.height.toInt(), scrollProgress, scaleX))
     }
 
@@ -217,16 +230,27 @@ internal fun TransformingLazyColumnItemScope.itemTransformation(indent: Dp = 0.d
 internal fun TransformingLazyColumnItemScope.itemModifier(indent: Dp = 0.dp): Modifier =
     Modifier.transformedHeight(this, rememberItemSpec(indent))
 
-/** Plain text items (headers, hints): shrink and fade towards the edge like the other items. */
+/**
+ * Plain text items (headings, hints): fade towards the edge and only shrink when the text itself would reach
+ * the round edge. The item is as wide as its text (no fillMaxWidth after this), centred by the list.
+ */
 @Composable
 internal fun TransformingLazyColumnItemScope.textItemModifier(): Modifier {
-    val spec = rememberItemSpec(0.dp)
+    val list = checkNotNull(LocalListSpec.current) { "only inside RoundList" }
+    val width = remember { ItemWidth() }
+    val spec = remember(list) { EdgeFitSpec(list.wear, list.viewport, 0f, text = true, width = width) }
     val scope = this
-    return Modifier.transformedHeight(this, spec).graphicsLayer {
-        val progress = with(scope) { scrollProgress }
-        with(spec) { applyContentTransformation(progress) }
-        with(spec) { applyContainerTransformation(progress) }
-    }
+    return Modifier.transformedHeight(this, spec)
+        // Records the text's width before transformedHeight asks the spec for the height.
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            width.px = placeable.width
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        .graphicsLayer {
+            val progress = with(scope) { scrollProgress }
+            with(spec) { applyContainerTransformation(progress) }
+        }
 }
 
 /** Own background that narrows towards the round edge like the Material components do. */
