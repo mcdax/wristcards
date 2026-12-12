@@ -238,6 +238,8 @@ class AnkiRepository private constructor(private val context: Context) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Also in logcat: the message on screen disappears with the next sync.
+                android.util.Log.w("Wristcards", "sync failed", e)
                 SyncResult.Failed(e.message ?: e.javaClass.simpleName)
             }
         }
@@ -278,6 +280,8 @@ class AnkiRepository private constructor(private val context: Context) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Also in logcat: the message on screen disappears with the next sync.
+                android.util.Log.w("Wristcards", "sync failed", e)
                 SyncResult.Failed(e.message ?: e.javaClass.simpleName)
             }
         }

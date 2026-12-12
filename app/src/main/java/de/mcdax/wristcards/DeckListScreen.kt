@@ -25,6 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
@@ -100,14 +103,21 @@ internal fun DeckList(
             val ready = pull >= threshold
             val (label, color) = when {
                 ready -> stringResource(R.string.release_to_sync) to c.accent
-                sync == SyncState.Running -> stringResource(R.string.syncing) to c.textDim
+                sync == SyncState.Running -> stringResource(R.string.syncing) to c.accent
                 sync == SyncState.Done -> stringResource(R.string.synced) to c.accent
                 sync is SyncState.Failed -> stringResource(R.string.sync_failed) to c.again
                 sync == SyncState.NeedsConfirmation -> stringResource(R.string.sync_paused) to c.again
                 else -> stringResource(R.string.sync) to c.textDim
             }
+            // While syncing, three dots fill up one after another: a static "…" looked like any other line of text.
+            // The not yet shown dots are transparent, so the label keeps its width and does not jump.
+            val dots = if (sync == SyncState.Running && !ready) syncDots() else -1
+            val shown = if (dots < 0) AnnotatedString(label) else buildAnnotatedString {
+                append(label.trimEnd('…', '.', ' '))
+                for (i in 1..3) withStyle(SpanStyle(color = if (i <= dots) color else Color.Transparent)) { append('.') }
+            }
             ListText(
-                label,
+                shown,
                 color = color,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Normal,
@@ -295,4 +305,17 @@ private fun TransformingLazyColumnItemScope.DeckRow(
             )
         }
     }
+}
+
+/** Number of visible dots (0..3) behind "Syncing", advancing every 400 ms while shown. */
+@Composable
+private fun syncDots(): Int {
+    var n by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(400)
+            n = (n + 1) % 4
+        }
+    }
+    return n
 }
