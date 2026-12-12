@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
@@ -47,8 +49,6 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.material3.CircularProgressIndicator
-import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 
@@ -109,38 +109,31 @@ internal fun DeckList(
                 sync == SyncState.NeedsConfirmation -> stringResource(R.string.sync_paused) to c.again
                 else -> stringResource(R.string.sync) to c.textDim
             }
-            Row(
-                textItemModifier()
+            // While syncing, three dots fill up one after another: a static "…" looked like any other line of text.
+            // The not yet shown dots are transparent, so the label keeps its width and does not jump.
+            val dots = if (sync == SyncState.Running && !ready) syncDots() else -1
+            val shown = if (dots < 0) AnnotatedString(label) else buildAnnotatedString {
+                append(label.trimEnd('…', '.', ' '))
+                for (i in 1..3) withStyle(SpanStyle(color = if (i <= dots) color else Color.Transparent)) { append('.') }
+            }
+            ListText(
+                shown,
+                color = color,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Normal,
+                // Wraps on small displays; centered lines stay inside the round top edge.
+                textAlign = TextAlign.Center,
+                modifier = Modifier
                     // Moves along visibly when pulling down.
                     .padding(top = with(density) { pull.coerceAtMost(threshold * 1.2f).toDp() } / 2)
                     .clip(RoundedCornerShape(50))
                     .clickable(enabled = sync != SyncState.Running, onClick = onSync)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // A spinner instead of a static "…": otherwise "Syncing…" looks like any other line of text.
-                if (sync == SyncState.Running && !ready) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        colors = ProgressIndicatorDefaults.colors(indicatorColor = c.accent, trackColor = Color.Transparent),
-                        strokeWidth = 2.dp,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(
-                    label,
-                    color = color,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Normal,
-                    // Wraps on small displays; centered lines stay inside the round top edge.
-                    textAlign = TextAlign.Center,
-                )
-            }
+            )
         }
         if (sync is SyncState.Failed) {
             item {
-                Text(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3, modifier = textItemModifier())
+                ListText(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3)
             }
         }
         // Conflict: one side has to win, only on explicit request. Uploading needs a second confirmation.
@@ -148,12 +141,12 @@ internal fun DeckList(
         // so on small displays every button can be scrolled fully into view.
         if (sync == SyncState.NeedsConfirmation) {
             if (!confirmUpload) {
-                item { Text(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier()) }
+                item { ListText(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center) }
                 item { ListPill(stringResource(R.string.full_download_confirm), c.again, c.background) { onResolveConflict(ConflictChoice.USE_SERVER) } }
                 item { ListPill(stringResource(R.string.full_upload_offer), c.surface, c.text) { confirmUpload = true } }
                 item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text, onDismissFullDownload) }
             } else {
-                item { Text(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier()) }
+                item { ListText(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center) }
                 item {
                     ListPill(stringResource(R.string.full_upload_confirm), c.again, c.background) {
                         confirmUpload = false
@@ -165,7 +158,7 @@ internal fun DeckList(
         }
         // Legend for the three numbers on the right of each deck.
         if (settings.showLegend) item {
-            Text(
+            ListText(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = c.newCount)) { append(stringResource(R.string.legend_new)) }
                     append("  ·  ")
@@ -176,7 +169,6 @@ internal fun DeckList(
                 color = c.textDim,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
-                modifier = textItemModifier(),
             )
         }
         // arrangeDecks (DeckListPrefs.kt) applies hiding/pinning/collapsing.
@@ -189,11 +181,11 @@ internal fun DeckList(
         }
         // Access to the settings at the end of the list
         item {
-            Text(
+            ListText(
                 stringResource(R.string.open_settings),
                 color = c.textDim,
                 fontSize = 13.sp,
-                modifier = textItemModifier()
+                modifier = Modifier
                     .padding(top = 6.dp)
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onSettings)
@@ -247,13 +239,14 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     val deck = entry.deck
     val empty = deck.newCount + deck.learnCount + deck.reviewCount == 0
     val sub = entry.level > 1
-    val t = itemTransformation()
+    val indent = 10.dp * (entry.level - 1)
+    val t = itemTransformation(indent)
     val shape = RoundedCornerShape(15.dp)
     Row(
-        modifier = itemModifier()
+        modifier = itemModifier(indent)
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
-            .padding(start = 10.dp * (entry.level - 1))
+            .padding(start = indent)
             .transformedBackground(t, if (sub) c.subSurface else c.surface, shape)
             .clip(shape)
             .combinedClickable(onLongClick = onLongPress) { onOpen(deck) } // long press opens DeckMenu
@@ -312,4 +305,17 @@ private fun TransformingLazyColumnItemScope.DeckRow(
             )
         }
     }
+}
+
+/** Number of visible dots (0..3) behind "Syncing", advancing every 400 ms while shown. */
+@Composable
+private fun syncDots(): Int {
+    var n by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(400)
+            n = (n + 1) % 4
+        }
+    }
+    return n
 }

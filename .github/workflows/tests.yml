@@ -8,6 +8,8 @@ name: Tests
 # from outside via adb: gesture test (25 cases; the full grid is the JVM GesturesTest) and flow test
 # (sync with a real Anki sync server, rendering, rating, undo, conflict).
 # Runs on Wear OS 7 (like the target watch) and Wear OS 5 (older generation still in wide use).
+# Round display test (Wear OS 7): scrolls every list on three watch sizes and fails if any content lies outside
+# the round display (Play's Wear quality review rejects that).
 # The combined result is posted as commit status "tests" on the tested commit, which branch protection
 # requires before a pull request can be merged.
 on:
@@ -182,6 +184,12 @@ jobs:
           - name: wear-os-5
             api: "34"
             tag: android-wear
+          # Round display test (ci/round_test.py): every list scrolled through on three watch sizes, nothing
+          # may lie outside the round display. Own runner, so it runs in parallel to the other two.
+          - name: round-display
+            api: "37.0"
+            tag: android-wear-signed
+            round: true
     name: ${{ matrix.name }}
     env:
       SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.tag }};x86_64
@@ -204,7 +212,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Demo collection and sync server
         run: |
-          python3 -m venv /tmp/anki && /tmp/anki/bin/pip install --quiet anki
+          python3 -m venv /tmp/anki && /tmp/anki/bin/pip install --quiet anki pillow
           mkdir -p /tmp/demo /tmp/syncserver
           /tmp/anki/bin/python -I ci/make_demo_collection.py /tmp/demo/collection.anki2
           SYNC_USER1=ci:ci SYNC_BASE=/tmp/syncserver SYNC_HOST=0.0.0.0 SYNC_PORT=27701 \
@@ -285,12 +293,17 @@ jobs:
           adb shell chmod -R 755 /data/local/tmp/ci
           adb shell cmd locale set-app-locales de.mcdax.wristcards --locales en-US
       - name: Gesture test
+        if: ${{ !matrix.round }}
         shell: bash
         run: python3 ci/swipe_test.py emulator-5554 Spanish | tee swipe-test.log
       - name: Flow test
-        if: success() || failure()
+        if: ${{ !matrix.round && (success() || failure()) }}
         shell: bash
         run: /tmp/anki/bin/python -u ci/flow_test.py emulator-5554 http://127.0.0.1:27701/ ci:ci /tmp/demo/collection.anki2 | tee flow-test.log
+      - name: Round display test
+        if: ${{ matrix.round }}
+        shell: bash
+        run: /tmp/anki/bin/python -u ci/round_test.py emulator-5554 /tmp/apk/app-debug.apk /tmp/demo/collection.anki2 round-fail | tee round-test.log
       - name: Collect logs
         if: always()
         run: timeout 30 adb logcat -d > logcat.txt 2>/dev/null || true
@@ -302,6 +315,8 @@ jobs:
             swipe-test.log
             flow-test.log
             flow-fail-*.png
+            round-test.log
+            round-fail/
             syncserver.log
             logcat.txt
             emulator*.log
@@ -320,7 +335,7 @@ jobs:
           elif [ "${{ needs.emulator.result }}" != success ]; then
             state=failure; text="Emulator tests failed, see run"
           else
-            state=success; text="Unit, gesture and flow tests passed (Wear OS 7 and 5)"
+            state=success; text="Unit, gesture, flow and round display tests passed"
           fi
           gh api "repos/${{ github.repository }}/statuses/${{ needs.start.outputs.sha }}" -f state="$state" -f context=tests \
             -f description="$text" -f target_url="$RUN_URL"
