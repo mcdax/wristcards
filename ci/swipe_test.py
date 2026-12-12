@@ -250,7 +250,8 @@ print("Android", sh("getprop ro.build.version.release").strip(), f"(SDK {SDK}) |
 
 def setup(revealed):
     # A few tries: on emulators the system sometimes pushes the freshly started app into the background
-    # (e.g. while it updates the Play Store on first boot); then the card never shows up.
+    # (e.g. while it updates the Play Store on first boot, or Wear OS 4 shows its charging screen); then the card
+    # or its answer never shows up.
     for attempt in range(3):
         sh("logcat -c")
         m = mark()
@@ -258,18 +259,19 @@ def setup(revealed):
            f" cp /data/local/tmp/ci/collection.anki2 files/'; input keyevent WAKEUP;"
            f" am start -W -n {PKG}/.MainActivity --es deck '{DECK}' >/dev/null")
         # Generous: the very first start after installing (dex optimization) can take a while on slow emulators.
-        if wait_log(m, r"side ready .*revealed=false", timeout=30 if attempt == 0 else 15):
-            break
-        print(f"  (question side did not appear, restarting the app, try {attempt + 2})", flush=True)
-    else:
-        raise AdbError("question side did not appear")
-    time.sleep(0.5)
-    if revealed:
+        if not wait_log(m, r"side ready .*revealed=false", timeout=30 if attempt == 0 else 15):
+            print(f"  (question side did not appear, restarting the app, try {attempt + 2})", flush=True)
+            continue
+        time.sleep(0.5)
+        if not revealed:
+            return
         m = mark()
         sh("input tap 227 180")
-        if not wait_log(m, r"side ready .*revealed=true"):
-            raise AdbError("answer side did not appear")
-        time.sleep(0.5)
+        if wait_log(m, r"side ready .*revealed=true"):
+            time.sleep(0.5)
+            return
+        print(f"  (answer side did not appear, restarting the app, try {attempt + 2})", flush=True)
+    raise AdbError("card or answer did not appear")
 
 
 passed, failed, skipped = 0, 0, 0

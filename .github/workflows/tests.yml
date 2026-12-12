@@ -293,7 +293,10 @@ jobs:
           adb shell mkdir -p /data/local/tmp/ci
           adb push /tmp/demo/collection.anki2 /data/local/tmp/ci/collection.anki2
           adb shell chmod -R 755 /data/local/tmp/ci
-          adb shell cmd locale set-app-locales de.mcdax.wristcards --locales en-US
+          # Per-app languages exist from Android 13 on; older emulator images run in English anyway.
+          if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
+            adb shell cmd locale set-app-locales de.mcdax.wristcards --locales en-US
+          fi
       - name: Gesture test
         shell: bash
         run: python3 ci/swipe_test.py emulator-5554 Spanish | tee swipe-test.log

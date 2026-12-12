@@ -156,7 +156,9 @@ def upload_demo():
 
 def first_sync():
     sh(f"pm clear {PKG} >/dev/null")
-    sh(f"cmd locale set-app-locales {PKG} --locales en-US")
+    # Per-app languages exist from Android 13 on; older emulator images run in English anyway.
+    if SDK >= 33:
+        sh(f"cmd locale set-app-locales {PKG} --locales en-US")
     # Some emulator images have no Wi-Fi network, only a cellular-like one; the app syncs there only if allowed.
     # The rating toast stays 30 s, so a test sees it go away only for the reason it checks.
     adb("shell", "cat > /data/local/tmp/flow-settings.xml; chmod 644 /data/local/tmp/flow-settings.xml",
@@ -309,6 +311,7 @@ def conflict():
         raise Failure(f"after using the server version the device has {count} reviews, want the server's 1")
 
 
+SDK = int(sh("getprop ro.build.version.sdk").strip())
 sh("cmd wifi set-wifi-enabled enabled >/dev/null 2>&1; cmd wifi connect-network AndroidWifi open >/dev/null 2>&1; true")
 print("Android", sh("getprop ro.build.version.release").strip(), "| server", ENDPOINT, flush=True)
 step("upload demo collection to the server", upload_demo)
