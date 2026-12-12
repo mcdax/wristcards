@@ -58,7 +58,6 @@ import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.ScreenScaffoldDefaults
 import androidx.wear.compose.material3.LocalTextStyle
-import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
@@ -86,6 +85,9 @@ import kotlin.math.sqrt
  * Plain texts ([ListText]: headings, hints, questions) are fitted line by line instead ([fitLines]): scaling a tall
  * text block as a whole lets its outermost line decide, so near the top every line got tiny, even those in the
  * middle of the screen. Each line now only shrinks as far as the circle requires where that line is.
+ *
+ * Only on round displays: a square or upright display has no round edge to keep items away from, there the
+ * lists do not transform their items at all ([FlatTransformationSpec]) and behave like a plain list.
  */
 
 /** Share of the radius that stays free between an item's corners and the round edge. */
@@ -230,8 +232,9 @@ internal fun RoundList(
     val c = LocalAnkiColors.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val wear = rememberTransformationSpec()
     val round = LocalConfiguration.current.isScreenRound
+    // Not round: a plain list without any edge effect (see FlatTransformation.kt); edgeFit is off there too.
+    val wear = if (round) rememberTransformationSpec() else FlatTransformationSpec
     val list = remember(wear, round) { ListSpec(wear, Viewport(round = round)) }
     // Wear default: percentage of the screen size, enough to keep first and last item off the edge.
     // On round screens more room at the bottom: the last item can then be scrolled up to where the circle
@@ -265,7 +268,7 @@ internal fun RoundList(
                 rotaryScrollableBehavior = null,
                 content = content,
             )
-            ScrollIndicator(state, Modifier.align(Alignment.CenterEnd))
+            ScrollBar(state, Modifier.align(Alignment.CenterEnd))
         }
     }
 }

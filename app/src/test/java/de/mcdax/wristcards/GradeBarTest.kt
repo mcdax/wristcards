@@ -20,6 +20,17 @@ class GradeBarTest {
         assertTrue("192 dp: ${four(192)}", four(192) in 31f..35f)
     }
 
+    @Test fun `a display that is not round gets a straight row over its width`() {
+        assertEquals(0f, gradeBarRaise(192, round = false), 0.01f)
+        assertEquals(0f, gradeBarRaise(240, round = false), 0.01f)
+        fun flat(screen: Int) = gradeButtonWidth(screen, 4, 2f, 44f, 14f, round = false)
+        // 192 dp: 8 dp free on both sides, three gaps of 2 dp, four buttons.
+        assertEquals((192f - 16f - 6f) / 4, flat(192), 0.01f)
+        assertTrue("wider than on the round display: ${flat(192)} > ${four(192)}", flat(192) > four(192))
+        assertEquals(44f, flat(240), 0.01f)
+        assertEquals(24f, flat(100), 0.01f)
+    }
+
     @Test fun `width shrinks with the display and keeps a floor`() {
         val widths = listOf(260, 227, 198, 192, 183, 160, 120).map(::four)
         assertTrue("monotonic: $widths", widths.zipWithNext().all { (a, b) -> a >= b })

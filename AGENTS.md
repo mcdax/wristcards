@@ -11,6 +11,7 @@ Wristcards for Anki is a standalone Wear OS app: Kotlin, Compose for Wear OS, on
 ./gradlew testDebugUnitTest                            # all JVM unit tests
 ./gradlew testDebugUnitTest --tests "*.GesturesTest"   # one test class
 ./gradlew assembleDebug                                # debug build
+./gradlew lintDebug                                    # Android lint; errors fail the `tests` check
 ```
 
 Run the unit tests before every push. Also run `assembleDebug` when you change resources or build files.
@@ -29,10 +30,11 @@ Every change that alters behaviour or appearance comes with a test that would fa
 
 The emulator tests and screenshots run on GitHub only. Do not try to run `ci/*.py` locally.
 
-- Every push to a pull request runs unit and emulator tests (Wear OS 7, 5, 4, 3 and Android 11 without Wear OS) and
-  sets the commit status `tests` on the latest commit; a push that only changes docs gets the status right away. Merging requires it. A comment `/test`
-  runs the tests again.
-- A comment `/screens` produces before/after collages on three watch sizes.
+- Every push to a pull request runs unit tests, lint and emulator tests (Wear OS 7, 5, 4, 3 and Android 11 without
+  Wear OS) and sets the commit status `tests` on the latest commit; a push that only changes docs gets the status
+  right away. Merging requires it. A comment `/test` runs the tests again.
+- A comment `/screens` produces before/after collages on three round watch sizes, a square Wear OS watch and an
+  upright Android watch without Wear OS.
 - After your last push, wait for `tests` and report the result. If anything visible changed and you are allowed to
   comment on the pull request, comment `/screens`; otherwise state in the pull request that it has not run.
 - Never report a check as passed unless you have seen it pass.
@@ -64,6 +66,9 @@ These are binding.
   expected.
 - User-visible text goes into `strings.xml`, never into Kotlin code. Add every new or changed string to every
   `app/src/main/res/values*/strings.xml`, translated, not copied from English. Keep format placeholders identical.
+- `minSdk` is 30 (Android 11, Wear OS 3), and no emulator test runs that old. Put every call to a newer API behind
+  a `Build.VERSION.SDK_INT` check, in a class of its own (see `Android12` in `ReviewScreen.kt`). Lint (`NewApi`)
+  fails otherwise. Debug builds hide a missing class (D8 adds a stub for it); release builds crash.
 - Do not add dependencies unless the task asks for it. New dependencies must be compatible with the AGPL.
 - Stay within the task. No unrelated refactoring or reformatting.
 - When you add, remove or rename a source file, update the layer table in `architecture.md`.
