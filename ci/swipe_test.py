@@ -312,7 +312,7 @@ def second(x):
 # Right swipe on a revealed answer: edge zone (< 20 % = 90.8 px) covers it, further inside rates.
 run("revealed edge x=5 150ms", True, [swipe(5, 200, 265, 200, 150)], "hide")
 # Wear OS 5 still uses window swipe-to-dismiss and swallows extremely fast edge swipes.
-run("revealed edge x=5 40ms", True, [swipe(5, 200, 265, 200, 40)], "hide", min_sdk=36)
+run("revealed edge x=5 40ms", True, [swipe(5, 200, 265, 200, 40)], "hide")  # PROBE: unskipped
 run("revealed edge zone x=85", True, [swipe(85, 200, 345, 200, 150)], "hide")
 run("revealed just outside x=97", True, [swipe(97, 200, 357, 200, 150)], "good")
 run("revealed center 40ms", True, [swipe(230, 200, 445, 200, 40)], "good")
