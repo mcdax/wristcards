@@ -8,10 +8,22 @@ Only what needs the real system is tested here: delivery of fast swipes, interce
 keys and the rating lock under real timing. The full grid of start points, angles and distances is covered
 by the JVM test GesturesTest. The debug build logs each gesture decision under the tag AnkiBack
 ("result ..."); a case passes only if that matches and the app is still alive in the foreground.
+
+Gestures are sent in one of two ways:
+- input: `input swipe` / `input motionevent`, one command per step. Fast from Android 12 on, where `input`
+  is a call into the running system (`cmd input`).
+- evdev: on Android 11 `input` starts a new Java VM for every call (about 500 ms), so the steps of a gesture,
+  or the second swipe of a double swipe, would come far too late. There the gesture is written as raw touch
+  events straight to the emulator's touchscreen device, timed by a script on the device and sent in one
+  `adb shell` call. This is the same path a finger takes (kernel, input reader, dispatcher).
 """
+import os
 import re
+import shutil
+import struct
 import subprocess
 import sys
+import tempfile
 import time
 
 SERIAL, DECK = sys.argv[1], sys.argv[2]
@@ -38,10 +50,32 @@ def sh(cmd, timeout=40):
     return r.stdout
 
 
-def wait_log(pattern, timeout=10.0):
+marks = 0
+
+
+def mark():
+    """Writes a unique line into the log and returns it. Only log lines after it count: `logcat -c` alone is not
+    reliable (on Android 11 a line of the previous case sometimes survived it and failed the next case)."""
+    global marks
+    marks += 1
+    line = f"ci-mark-{marks}-"
+    sh(f"log -t AnkiCi {line}")
+    return line
+
+
+def log_since(marker, tag):
+    """Lines of `tag` logged after `marker`; the marker must be there, else the log cannot be trusted."""
+    out = sh(f"logcat -d -s AnkiCi:I {tag}:D")
+    i = out.rfind(marker)
+    if i < 0:
+        raise AdbError(f"log marker {marker} missing")
+    return out[i + len(marker):]
+
+
+def wait_log(marker, pattern, timeout=10.0):
     end = time.time() + timeout
     while time.time() < end:
-        if re.search(pattern, sh("logcat -d -s AnkiResume:D")):
+        if re.search(pattern, log_since(marker, "AnkiResume")):
             return True
         time.sleep(0.3)
     return False
@@ -54,12 +88,164 @@ def app_alive():
     return bool(pid) and PKG in top
 
 
+# Gesture steps. Coordinates are display pixels.
+def swipe(x0, y0, x1, y1, ms):
+    return ("swipe", x0, y0, x1, y1, ms)
+
+
+def path(*points, step_ms=20):
+    """Finger down on the first point, through the others, up on the last; step_ms between points (evdev only,
+    `input motionevent` takes what it takes)."""
+    return ("path", points, step_ms)
+
+
+def pause(seconds):
+    return ("pause", seconds)
+
+
+def key(name):
+    return ("key", name)
+
+
+def as_input(steps):
+    """One shell command line with `input` commands."""
+    out = []
+    for s in steps:
+        if s[0] == "swipe":
+            out.append("input swipe %d %d %d %d %d" % s[1:])
+        elif s[0] == "path":
+            pts = s[1]
+            out.append(f"input motionevent DOWN {pts[0][0]} {pts[0][1]}")
+            out += [f"input motionevent MOVE {x} {y}" for x, y in pts[1:]]
+            out.append(f"input motionevent UP {pts[-1][0]} {pts[-1][1]}")
+        elif s[0] == "pause":
+            out.append(f"sleep {s[1]}")
+        else:
+            out.append(f"input keyevent {s[1]}")
+    return "; ".join(out)
+
+
+class Evdev:
+    """Raw touch events for the emulator's multi-touch screen (protocol B, one finger)."""
+    EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
+    BTN_TOUCH = 0x14A
+    SLOT, X, Y, TRACKING_ID, PRESSURE = 0x2F, 0x35, 0x36, 0x39, 0x3A
+    DIR = "/data/local/tmp/ci-gesture"
+
+    def __init__(self):
+        devices = sh("getevent -pl").split("add device ")[1:]
+        touch = []
+        for d in devices:
+            ranges = {n: (int(lo), int(hi)) for n, lo, hi in
+                      re.findall(r"(ABS_MT_\w+)\s*: value -?\d+, min (-?\d+), max (-?\d+)", d)}
+            if "ABS_MT_POSITION_X" in ranges:
+                name = re.search(r'name:\s*"([^"]*)"', d).group(1)
+                touch.append((name, re.match(r"\d+: (\S+)", d).group(1), ranges))
+        if not touch:
+            raise AdbError("no multi-touch device found:\n" + "\n".join(devices))
+        # The emulator has one touchscreen per possible display; the first one belongs to the main display.
+        touch.sort(key=lambda t: (int(re.search(r"(\d+)$", t[0]).group(1)) if re.search(r"\d+$", t[0]) else 0, t[1]))
+        self.name, self.device, self.ranges = touch[0]
+        # The struct input_event that the writing process (toybox cat) uses: 32-bit time on 32-bit userspace.
+        self.event = "<qqHHi" if "64" in sh("getprop ro.product.cpu.abi") else "<llHHi"
+        w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size").splitlines()[-1]).groups())
+        self.size = (w, h)
+        self.tracking = 100
+        sh(f"rm -rf {self.DIR}; mkdir -p {self.DIR}")
+        if sh(f"test -w {self.device} && echo writable || true").strip() != "writable":
+            # Images without Google Play allow root; the shell user may not write to input devices everywhere.
+            subprocess.run(["adb", "-s", SERIAL, "root"], check=True, capture_output=True, timeout=30)
+            time.sleep(3)
+            subprocess.run(["adb", "-s", SERIAL, "wait-for-device"], check=True, timeout=60)
+            sh(f"test -w {self.device}")
+
+    def describe(self):
+        x, y = self.ranges["ABS_MT_POSITION_X"], self.ranges["ABS_MT_POSITION_Y"]
+        return (f"evdev {self.device} ({self.name}, x {x[0]}..{x[1]}, y {y[0]}..{y[1]},"
+                f" {struct.calcsize(self.event)}-byte events, display {self.size[0]}x{self.size[1]})")
+
+    def raw(self, axis, value, size):
+        lo, hi = self.ranges[axis]
+        return lo + round(value * (hi - lo + 1) / size)
+
+    def ev(self, typ, code, value):
+        return struct.pack(self.event, 0, 0, typ, code, value)
+
+    def pos(self, x, y):
+        return (self.ev(self.EV_ABS, self.X, self.raw("ABS_MT_POSITION_X", x, self.size[0])) +
+                self.ev(self.EV_ABS, self.Y, self.raw("ABS_MT_POSITION_Y", y, self.size[1])))
+
+    def syn(self):
+        return self.ev(self.EV_SYN, 0, 0)
+
+    def down(self, x, y):
+        self.tracking += 1
+        pressure = self.ev(self.EV_ABS, self.PRESSURE, self.ranges["ABS_MT_PRESSURE"][1] // 2) \
+            if "ABS_MT_PRESSURE" in self.ranges else b""
+        return (self.ev(self.EV_ABS, self.SLOT, 0) + self.ev(self.EV_ABS, self.TRACKING_ID, self.tracking) +
+                self.pos(x, y) + pressure + self.ev(self.EV_KEY, self.BTN_TOUCH, 1) + self.syn())
+
+    def up(self):
+        # The kernel drops a position equal to the slot's last one (most cases swipe along y=200); that is fine,
+        # Android's input reader keeps the slot's last values for the next touch, too.
+        return self.ev(self.EV_ABS, self.TRACKING_ID, -1) + self.ev(self.EV_KEY, self.BTN_TOUCH, 0) + self.syn()
+
+    def timeline(self, steps):
+        """(wait before in seconds, event bytes or a shell command) in order."""
+        out = []
+        for s in steps:
+            if s[0] == "swipe":
+                _, x0, y0, x1, y1, ms = s
+                # Like a touchscreen, one report about every 16 ms (60 Hz); `input swipe` sends them back to back.
+                n = max(1, round(ms / 16))
+                gap = ms / 1000 / (n + 1)
+                out.append((0, self.down(x0, y0)))
+                for i in range(1, n + 1):
+                    f = i / (n + 1)
+                    out.append((gap, self.pos(round(x0 + (x1 - x0) * f), round(y0 + (y1 - y0) * f)) + self.syn()))
+                out.append((gap, self.pos(x1, y1) + self.syn()))
+                out.append((0, self.up()))
+            elif s[0] == "path":
+                pts, gap = s[1], s[2] / 1000
+                out.append((0, self.down(*pts[0])))
+                out += [(gap, self.pos(x, y) + self.syn()) for x, y in pts[1:]]
+                out.append((0, self.up()))
+            elif s[0] == "pause":
+                out.append((s[1], b""))
+            else:
+                out.append((0, f"input keyevent {s[1]}"))
+        return out
+
+    def command(self, steps, case):
+        """Pushes the events of one case to the device; returns the shell command that plays them."""
+        local = tempfile.mkdtemp(prefix="gesture-")
+        script, n = [f"D={self.device}; G={self.DIR}/{case}"], 0
+        for wait, what in self.timeline(steps):
+            if wait:
+                script.append(f"sleep {wait:.3f}")
+            if isinstance(what, str):
+                script.append(what)
+            elif what:
+                with open(os.path.join(local, str(n)), "wb") as f:
+                    f.write(what)
+                script.append(f"cat $G/{n} > $D")
+                n += 1
+        subprocess.run(["adb", "-s", SERIAL, "push", local, f"{self.DIR}/{case}"], check=True, capture_output=True,
+                       timeout=30)
+        shutil.rmtree(local)
+        return "; ".join(script)
+
+
 SDK = int(sh("getprop ro.build.version.sdk").strip())
+# Android 11's `input` is a script that starts a Java VM (app_process) per call; from Android 12 on it is `cmd input`.
+SLOW_INPUT = "app_process" in sh("cat /system/bin/input 2>/dev/null || true")
+EVDEV = Evdev() if os.environ.get("GESTURES", "evdev" if SLOW_INPUT else "input") == "evdev" else None
 subprocess.run(["adb", "-s", SERIAL, "shell", "cat > /data/local/tmp/settings.xml; chmod 644 /data/local/tmp/settings.xml"],
                input=PREFS, text=True, timeout=20, check=True)
 sh(f"am force-stop {PKG}; {RUN_AS} 'mkdir -p shared_prefs files; cp /data/local/tmp/settings.xml shared_prefs/settings.xml';"
    " input keyevent WAKEUP; svc power stayon true")
-print("Android", sh("getprop ro.build.version.release").strip(), f"(SDK {SDK}) | deck", DECK, flush=True)
+print("Android", sh("getprop ro.build.version.release").strip(), f"(SDK {SDK}) | deck", DECK, "| gestures via",
+      EVDEV.describe() if EVDEV else "input", flush=True)
 
 
 def setup(revealed):
@@ -67,19 +253,21 @@ def setup(revealed):
     # (e.g. while it updates the Play Store on first boot); then the card never shows up.
     for attempt in range(3):
         sh("logcat -c")
+        m = mark()
         sh(f"am force-stop {PKG}; {RUN_AS} 'rm -f files/collection.anki2-wal files/collection.anki2-shm;"
            f" cp /data/local/tmp/ci/collection.anki2 files/'; input keyevent WAKEUP;"
            f" am start -W -n {PKG}/.MainActivity --es deck '{DECK}' >/dev/null")
         # Generous: the very first start after installing (dex optimization) can take a while on slow emulators.
-        if wait_log(r"side ready .*revealed=false", timeout=30 if attempt == 0 else 15):
+        if wait_log(m, r"side ready .*revealed=false", timeout=30 if attempt == 0 else 15):
             break
         print(f"  (question side did not appear, restarting the app, try {attempt + 2})", flush=True)
     else:
         raise AdbError("question side did not appear")
     time.sleep(0.5)
     if revealed:
+        m = mark()
         sh("input tap 227 180")
-        if not wait_log(r"side ready .*revealed=true"):
+        if not wait_log(m, r"side ready .*revealed=true"):
             raise AdbError("answer side did not appear")
         time.sleep(0.5)
 
@@ -87,17 +275,20 @@ def setup(revealed):
 passed, failed, skipped = 0, 0, 0
 
 
-def run(name, revealed, cmd, want, min_sdk=0):
+def run(name, revealed, steps, want, min_sdk=0):
     global passed, failed, skipped
     if SDK < min_sdk:
         print("SKIP", name, f"(needs SDK {min_sdk})", flush=True)
         skipped += 1
         return
+    case = passed + failed + skipped
+    cmd = EVDEV.command(steps, case) if EVDEV else as_input(steps)
     setup(revealed)
     sh("logcat -c")
+    m = mark()
     sh(cmd)
     time.sleep(1.5)
-    log = re.findall(r"AnkiBack: (.*)", sh("logcat -d -s AnkiBack:D"))
+    log = re.findall(r"AnkiBack[^:]*: (.*)", log_since(m, "AnkiBack"))
     got = "+".join(line[7:] for line in log if line.startswith("result ")) or "none"
     alive = app_alive()
     ok = got == EXPECTED[want] and alive
@@ -109,51 +300,45 @@ def run(name, revealed, cmd, want, min_sdk=0):
         failed += 1
 
 
-def swipe(x0, y0, x1, y1, ms):
-    return f"input swipe {x0} {y0} {x1} {y1} {ms}"
-
-
 # Second swipe right after a rating, sent in the same shell so that it surely falls into the rating lock.
 def second(x):
-    return (f"input motionevent DOWN {x} 200; input motionevent MOVE {x + 120} 200;"
-            f" input motionevent MOVE {x + 240} 200; input motionevent UP {x + 240} 200")
+    return path((x, 200), (x + 120, 200), (x + 240, 200), step_ms=10)
 
 
 # Right swipe on a revealed answer: edge zone (< 20 % = 90.8 px) covers it, further inside rates.
-run("revealed edge x=5 150ms", True, swipe(5, 200, 265, 200, 150), "hide")
+run("revealed edge x=5 150ms", True, [swipe(5, 200, 265, 200, 150)], "hide")
 # Wear OS 5 still uses window swipe-to-dismiss and swallows extremely fast edge swipes.
-run("revealed edge x=5 40ms", True, swipe(5, 200, 265, 200, 40), "hide", min_sdk=36)
-run("revealed edge zone x=85", True, swipe(85, 200, 345, 200, 150), "hide")
-run("revealed just outside x=97", True, swipe(97, 200, 357, 200, 150), "good")
-run("revealed center 40ms", True, swipe(230, 200, 445, 200, 40), "good")
-run("revealed center 150ms", True, swipe(230, 200, 445, 200, 150), "good")
-run("revealed center 700ms", True, swipe(230, 200, 445, 200, 700), "good")
+run("revealed edge x=5 40ms", True, [swipe(5, 200, 265, 200, 40)], "hide", min_sdk=36)
+run("revealed edge zone x=85", True, [swipe(85, 200, 345, 200, 150)], "hide")
+run("revealed just outside x=97", True, [swipe(97, 200, 357, 200, 150)], "good")
+run("revealed center 40ms", True, [swipe(230, 200, 445, 200, 40)], "good")
+run("revealed center 150ms", True, [swipe(230, 200, 445, 200, 150)], "good")
+run("revealed center 700ms", True, [swipe(230, 200, 445, 200, 700)], "good")
 # Right swipe on a hidden answer: edge = back, inside = reveal.
-run("covered edge 40ms", False, swipe(5, 200, 265, 200, 40), "back")
-run("covered edge 150ms", False, swipe(5, 200, 265, 200, 150), "back")
-run("covered center 150ms", False, swipe(230, 200, 445, 200, 150), "reveal")
+run("covered edge 40ms", False, [swipe(5, 200, 265, 200, 40)], "back")
+run("covered edge 150ms", False, [swipe(5, 200, 265, 200, 150)], "back")
+run("covered center 150ms", False, [swipe(230, 200, 445, 200, 150)], "reveal")
 # Left swipe: rates a revealed answer, reveals a hidden one.
-run("left revealed 40ms", True, swipe(400, 200, 120, 200, 40), "again")
-run("left revealed 150ms", True, swipe(400, 200, 120, 200, 150), "again")
-run("left covered 150ms", False, swipe(400, 200, 120, 200, 150), "reveal")
+run("left revealed 40ms", True, [swipe(400, 200, 120, 200, 40)], "again")
+run("left revealed 150ms", True, [swipe(400, 200, 120, 200, 150)], "again")
+run("left covered 150ms", False, [swipe(400, 200, 120, 200, 150)], "reveal")
 # Back key.
-run("key back revealed", True, "input keyevent BACK", "back")
-run("key back covered", False, "input keyevent BACK", "back")
+run("key back revealed", True, [key("BACK")], "back")
+run("key back covered", False, [key("BACK")], "back")
 # Must not trigger anything.
-run("too short", True, swipe(200, 200, 225, 200, 150), "none")
-run("scroll up", True, swipe(227, 300, 235, 150, 300), "none")
-run("pulled back", True, "input motionevent DOWN 200 200; for x in 240 300 350 300 250 205;"
-    " do input motionevent MOVE $x 200; done; input motionevent UP 205 200", "none")
-run("thumb arc scroll", True, "input motionevent DOWN 330 340; for p in '320 300' '305 260' '290 220' '270 190'"
-    " '245 160' '215 140'; do input motionevent MOVE $p; done; input motionevent UP 215 140", "none")
-run("diagonal scroll 40deg", False, swipe(330, 330, 200, 150, 300), "none")
-run("diagonal swipe 20deg", True, swipe(200, 150, 420, 230, 200), "good")
+run("too short", True, [swipe(200, 200, 225, 200, 150)], "none")
+run("scroll up", True, [swipe(227, 300, 235, 150, 300)], "none")
+run("pulled back", True, [path(*[(x, 200) for x in (200, 240, 300, 350, 300, 250, 205)], step_ms=30)], "none")
+run("thumb arc scroll", True, [path((330, 340), (320, 300), (305, 260), (290, 220), (270, 190), (245, 160),
+                                    (215, 140), step_ms=30)], "none")
+run("diagonal scroll 40deg", False, [swipe(330, 330, 200, 150, 300)], "none")
+run("diagonal swipe 20deg", True, [swipe(200, 150, 420, 230, 200)], "good")
 # Rating lock: a second swipe right after a rating belongs to it.
-run("double center+center", True, swipe(200, 200, 440, 200, 80) + "; " + second(200), "good")
-run("double center+edge", True, swipe(200, 200, 440, 200, 80) + "; " + second(5), "good")
-run("double left+left", True, swipe(400, 200, 120, 200, 80) + "; input motionevent DOWN 400 200;"
-    " input motionevent MOVE 280 200; input motionevent MOVE 120 200; input motionevent UP 120 200", "again")
-run("center, pause, edge", True, swipe(200, 200, 440, 200, 80) + "; sleep 1.2; " + swipe(5, 200, 440, 200, 150), "good+back")
+run("double center+center", True, [swipe(200, 200, 440, 200, 80), second(200)], "good")
+run("double center+edge", True, [swipe(200, 200, 440, 200, 80), second(5)], "good")
+run("double left+left", True, [swipe(400, 200, 120, 200, 80),
+                               path((400, 200), (280, 200), (120, 200), step_ms=10)], "again")
+run("center, pause, edge", True, [swipe(200, 200, 440, 200, 80), pause(1.2), swipe(5, 200, 440, 200, 150)], "good+back")
 
 print(f"SUMMARY {passed} passed, {failed} failed, {skipped} skipped")
 sys.exit(1 if failed else 0)

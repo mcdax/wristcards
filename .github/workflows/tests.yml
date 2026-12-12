@@ -7,7 +7,8 @@ name: Tests
 # End-to-end tests: boots a Wear OS emulator, installs the debug build with the demo collection and drives the app
 # from outside via adb: gesture test (25 cases; the full grid is the JVM GesturesTest) and flow test
 # (sync with a real Anki sync server, rendering, rating, undo, conflict).
-# Runs on Wear OS 7 (like the target watch) and Wear OS 5 (older generation still in wide use).
+# Runs on Wear OS 7 (like the target watch), Wear OS 5 (older generation still in wide use) and Wear OS 4 and 3
+# (oldest supported, Android 11 = minSdk 30).
 # The combined result is posted as commit status "tests" on the tested commit, which branch protection
 # requires before a pull request can be merged.
 on:
@@ -182,9 +183,18 @@ jobs:
           - name: wear-os-5
             api: "34"
             tag: android-wear
+          - name: wear-os-4
+            api: "33"
+            tag: android-wear
+          # Wear OS 3 (Android 11, minSdk) exists only as a 32-bit image. Its `input` command is slow, so the
+          # gesture test writes touch events straight to the touchscreen there (see ci/swipe_test.py).
+          - name: wear-os-3
+            api: "30"
+            tag: android-wear
+            arch: x86
     name: ${{ matrix.name }}
     env:
-      SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.tag }};x86_64
+      SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.tag }};${{ matrix.arch || 'x86_64' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -216,7 +226,7 @@ jobs:
         run: |
           yes | sdkmanager --install "cmdline-tools;22.0" > /dev/null
           yes | "$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager" --install emulator "$SYSTEM_IMAGE" > /dev/null
-          ls "$ANDROID_HOME/system-images/android-${{ matrix.api }}/${{ matrix.tag }}/x86_64"
+          ls "$ANDROID_HOME/system-images/android-${{ matrix.api }}/${{ matrix.tag }}/${{ matrix.arch || 'x86_64' }}"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
       # Cold boot only once: later runs resume from the cached quick-boot snapshot.
       - name: AVD cache
@@ -320,7 +330,7 @@ jobs:
           elif [ "${{ needs.emulator.result }}" != success ]; then
             state=failure; text="Emulator tests failed, see run"
           else
-            state=success; text="Unit, gesture and flow tests passed (Wear OS 7 and 5)"
+            state=success; text="Unit, gesture and flow tests passed (Wear OS 7, 5, 4 and 3)"
           fi
           gh api "repos/${{ github.repository }}/statuses/${{ needs.start.outputs.sha }}" -f state="$state" -f context=tests \
             -f description="$text" -f target_url="$RUN_URL"
