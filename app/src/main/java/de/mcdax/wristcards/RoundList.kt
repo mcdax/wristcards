@@ -56,6 +56,9 @@ import kotlin.math.sqrt
  * circle requires at the place where the item currently is ([edgeFit]), and its height in the list shrinks
  * by the same factor, so the gaps between items stay the same. In the middle of the screen items keep the
  * full width of Wear's default padding, so texts do not wrap earlier than on a square screen.
+ *
+ * Only on round displays: a square or upright display has no round edge to keep items away from, there the
+ * lists do not transform their items at all ([FlatTransformationSpec]) and behave like a plain list.
  */
 
 /** Share of the radius that stays free between an item's corners and the round edge. */
@@ -165,8 +168,9 @@ internal fun RoundList(
     val c = LocalAnkiColors.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val wear = rememberTransformationSpec()
     val round = LocalConfiguration.current.isScreenRound
+    // Not round: a plain list without any edge effect (see FlatTransformation.kt); edgeFit is off there too.
+    val wear = if (round) rememberTransformationSpec() else FlatTransformationSpec
     val list = remember(wear, round) { ListSpec(wear, Viewport(round = round)) }
     // Wear default: percentage of the screen size, enough to keep first and last item off the edge.
     val padding = ScreenScaffoldDefaults.contentPadding
