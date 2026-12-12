@@ -3,6 +3,13 @@ package de.mcdax.wristcards
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.material3.Text
@@ -58,7 +65,16 @@ class MainActivity : ComponentActivity() {
         val previewCard = debugIntent?.getLongExtra("card", 0L)?.takeIf { it != 0L }
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
-        setContent { AnkiTheme(themeVariants[variant]) { App(startup, openDeck, previewCard, restoring = savedInstanceState != null, onReady = { contentReady = true }) } }
+        setContent {
+            AnkiTheme(themeVariants[variant]) {
+                // From Android 15 the window also covers the area behind the status and navigation bar. Wear OS has
+                // neither (the insets are zero, nothing changes there); Android watches without Wear OS do, and
+                // the bars would sit on top of the screen titles and the rating buttons.
+                Box(Modifier.fillMaxSize().background(LocalAnkiColors.current.background).windowInsetsPadding(WindowInsets.systemBars)) {
+                    App(startup, openDeck, previewCard, restoring = savedInstanceState != null, onReady = { contentReady = true })
+                }
+            }
+        }
     }
     override fun onResume() {
         super.onResume()
