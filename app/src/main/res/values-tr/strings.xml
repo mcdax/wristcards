@@ -41,6 +41,7 @@
     <string name="set_buttons">Cevap düğmeleri</string>
     <string name="set_intervals">Aralıkları göster</string>
     <string name="set_keep_screen_on">Ekranı açık tut</string>
+    <string name="set_auto_rotate">Ekranı döndür</string>
     <string name="set_sync_open">Uygulama açılışında eşitle</string>
     <string name="set_sync_exit">Desteden çıkınca eşitle</string>
     <string name="set_sync_manual_hint">Yalnızca elle: Eşitle\'ye dokunun veya deste listesinde aşağı çekin.</string>

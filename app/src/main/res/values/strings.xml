@@ -43,6 +43,7 @@
     <string name="set_buttons">Answer buttons</string>
     <string name="set_intervals">Show next review on buttons</string>
     <string name="set_keep_screen_on">Keep screen on</string>
+    <string name="set_auto_rotate">Rotate screen</string>
     <string name="set_sync_open">Sync on app start</string>
     <string name="set_sync_exit">Sync after studying</string>
     <string name="set_sync_manual_hint">Manual only: tap Sync or pull down in the deck list.</string>

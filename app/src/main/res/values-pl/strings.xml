@@ -41,6 +41,7 @@
     <string name="set_buttons">Przyciski odpowiedzi</string>
     <string name="set_intervals">Pokaż interwały</string>
     <string name="set_keep_screen_on">Nie wygaszaj ekranu</string>
+    <string name="set_auto_rotate">Obracanie ekranu</string>
     <string name="set_sync_open">Synchr. przy starcie aplikacji</string>
     <string name="set_sync_exit">Synchr. po wyjściu z talii</string>
     <string name="set_sync_manual_hint">Tylko ręcznie: dotknij Synchr. lub pociągnij w dół na liście talii.</string>

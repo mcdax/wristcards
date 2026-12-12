@@ -41,6 +41,7 @@
     <string name="set_buttons">Кнопки ответа</string>
     <string name="set_intervals">Показывать интервалы</string>
     <string name="set_keep_screen_on">Не гасить экран</string>
+    <string name="set_auto_rotate">Поворот экрана</string>
     <string name="set_sync_open">Синхр. при запуске</string>
     <string name="set_sync_exit">Синхр. после выхода из колоды</string>
     <string name="set_sync_manual_hint">Только вручную: нажмите «Синхр.» или потяните вниз в списке колод.</string>

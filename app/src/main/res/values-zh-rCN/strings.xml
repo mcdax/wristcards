@@ -41,6 +41,7 @@
     <string name="set_buttons">答案按钮</string>
     <string name="set_intervals">显示间隔</string>
     <string name="set_keep_screen_on">保持屏幕常亮</string>
+    <string name="set_auto_rotate">旋转屏幕</string>
     <string name="set_sync_open">启动应用时同步</string>
     <string name="set_sync_exit">离开牌组后同步</string>
     <string name="set_sync_manual_hint">仅手动：点按“同步”或在牌组列表下拉。</string>

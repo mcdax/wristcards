@@ -41,6 +41,7 @@
     <string name="set_buttons">Botones de respuesta</string>
     <string name="set_intervals">Mostrar intervalos</string>
     <string name="set_keep_screen_on">Mantener pantalla activa</string>
+    <string name="set_auto_rotate">Girar pantalla</string>
     <string name="set_sync_open">Sincr. al abrir la app</string>
     <string name="set_sync_exit">Sincr. al salir de un mazo</string>
     <string name="set_sync_manual_hint">Solo manual: toca Sincr. o desliza hacia abajo en la lista de mazos.</string>

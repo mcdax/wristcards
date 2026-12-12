@@ -1,5 +1,6 @@
 package de.mcdax.wristcards
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,6 +9,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     // Wear OS treats a right swipe from anywhere as back; the starting point decides whether it is rating.
@@ -58,6 +62,12 @@ class MainActivity : ComponentActivity() {
         val previewCard = debugIntent?.getLongExtra("card", 0L)?.takeIf { it != 0L }
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
+        // Rotating with the wrist is rarely wanted while studying; only follow auto-rotate when switched on.
+        lifecycleScope.launch {
+            SettingsStore.get(applicationContext).flow.map { it.autoRotate }.distinctUntilChanged().collect { rotate ->
+                requestedOrientation = if (rotate) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_NOSENSOR
+            }
+        }
         setContent { AnkiTheme(themeVariants[variant]) { App(startup, openDeck, previewCard, restoring = savedInstanceState != null, onReady = { contentReady = true }) } }
     }
     override fun onResume() {

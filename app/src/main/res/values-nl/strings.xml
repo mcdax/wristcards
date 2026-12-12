@@ -41,6 +41,7 @@
     <string name="set_buttons">Antwoordknoppen</string>
     <string name="set_intervals">Intervallen tonen</string>
     <string name="set_keep_screen_on">Scherm aanhouden</string>
+    <string name="set_auto_rotate">Scherm draaien</string>
     <string name="set_sync_open">Sync bij app-start</string>
     <string name="set_sync_exit">Sync na verlaten van stapel</string>
     <string name="set_sync_manual_hint">Alleen handmatig: tik op Sync of trek omlaag in de stapellijst.</string>

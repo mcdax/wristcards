@@ -41,6 +41,7 @@
     <string name="set_buttons">Svarsknappar</string>
     <string name="set_intervals">Visa intervall</string>
     <string name="set_keep_screen_on">Behåll skärmen tänd</string>
+    <string name="set_auto_rotate">Rotera skärmen</string>
     <string name="set_sync_open">Synka vid appstart</string>
     <string name="set_sync_exit">Synka när du lämnar en kortlek</string>
     <string name="set_sync_manual_hint">Endast manuellt: tryck på Synk eller dra nedåt i kortlekslistan.</string>

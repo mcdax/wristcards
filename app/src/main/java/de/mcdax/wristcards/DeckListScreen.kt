@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.material3.CircularProgressIndicator
+import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 
@@ -100,26 +103,40 @@ internal fun DeckList(
             val ready = pull >= threshold
             val (label, color) = when {
                 ready -> stringResource(R.string.release_to_sync) to c.accent
-                sync == SyncState.Running -> stringResource(R.string.syncing) to c.textDim
+                sync == SyncState.Running -> stringResource(R.string.syncing) to c.accent
                 sync == SyncState.Done -> stringResource(R.string.synced) to c.accent
                 sync is SyncState.Failed -> stringResource(R.string.sync_failed) to c.again
                 sync == SyncState.NeedsConfirmation -> stringResource(R.string.sync_paused) to c.again
                 else -> stringResource(R.string.sync) to c.textDim
             }
-            Text(
-                label,
-                color = color,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Normal,
-                // Wraps on small displays; centered lines stay inside the round top edge.
-                textAlign = TextAlign.Center,
-                modifier = textItemModifier()
+            Row(
+                textItemModifier()
                     // Moves along visibly when pulling down.
                     .padding(top = with(density) { pull.coerceAtMost(threshold * 1.2f).toDp() } / 2)
                     .clip(RoundedCornerShape(50))
                     .clickable(enabled = sync != SyncState.Running, onClick = onSync)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // A spinner instead of a static "…": otherwise "Syncing…" looks like any other line of text.
+                if (sync == SyncState.Running && !ready) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        colors = ProgressIndicatorDefaults.colors(indicatorColor = c.accent, trackColor = Color.Transparent),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    label,
+                    color = color,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Normal,
+                    // Wraps on small displays; centered lines stay inside the round top edge.
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         if (sync is SyncState.Failed) {
             item {

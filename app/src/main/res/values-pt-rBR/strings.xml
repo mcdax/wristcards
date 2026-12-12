@@ -41,6 +41,7 @@
     <string name="set_buttons">Botões de resposta</string>
     <string name="set_intervals">Mostrar intervalos</string>
     <string name="set_keep_screen_on">Manter tela ligada</string>
+    <string name="set_auto_rotate">Girar tela</string>
     <string name="set_sync_open">Sincr. ao abrir o app</string>
     <string name="set_sync_exit">Sincr. ao sair de um baralho</string>
     <string name="set_sync_manual_hint">Somente manual: toque em Sincr. ou puxe para baixo na lista de baralhos.</string>
