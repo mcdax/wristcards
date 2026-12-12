@@ -136,6 +136,6 @@ internal fun WelcomeScreen(onSignIn: () -> Unit) {
         }
         // Only when something is really out of sight (the minimum height leaves a few pixels of play).
         val minScroll = with(LocalDensity.current) { 24.dp.toPx() }
-        if (scroll.maxValue > minScroll) androidx.wear.compose.material3.ScrollIndicator(scroll, modifier = Modifier.align(Alignment.CenterEnd))
+        if (scroll.maxValue > minScroll) ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))
     }
 }

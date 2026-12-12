@@ -301,6 +301,11 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         }
     }
     val screen = LocalConfiguration.current.screenHeightDp.dp
+    // The round display is narrow at the top and bottom, so the text keeps wide margins there. A square or
+    // upright display has its full width everywhere and needs only a small gap to the edge.
+    val round = LocalConfiguration.current.isScreenRound
+    val sideMargin = if (round) 28.dp else 12.dp
+    val topMargin = if (round) 36.dp else 16.dp
     Box(Modifier.fillMaxSize().background(c.background)) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
         if (session.loaded) Column(
@@ -341,7 +346,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         }
                     } else Modifier,
                 )
-                .padding(horizontal = 28.dp)
+                .padding(horizontal = sideMargin)
                 // Short text centered, longer text starts at the top and scrolls. The question sits in the
                 // middle of the screen; the answer in the middle of the free space between the top margin and
                 // the rating buttons, so it does not look pushed onto them. With the answer shown, the text
@@ -349,8 +354,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 // last line is fully above them.
                 .centeredOnScreen(
                     screen = screen,
-                    middle = if (revealed) (36.dp + screen - gradeBarClearance()) / 2 else screen / 2,
-                    top = 36.dp,
+                    middle = if (revealed) (topMargin + screen - gradeBarClearance()) / 2 else screen / 2,
+                    top = topMargin,
                     // The finished deck has no toast at the bottom, so it may use more of the screen.
                     bottom = if (revealed) gradeBarClearance() + 14.dp else if (current == null) 16.dp else 60.dp,
                 ),
@@ -417,7 +422,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         // Indicates that the card continues (text under the buttons).
         // Only if something is really out of sight; every card is minimally scrollable because of the minimum height.
         if (settings.showScrollbar && session.loaded && current != null && scroll.maxValue > with(LocalDensity.current) { 60.dp.toPx() }) {
-            androidx.wear.compose.material3.ScrollIndicator(scroll, modifier = Modifier.align(Alignment.CenterEnd))
+            ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))
         }
         if (revealed && current != null) {
             // Text behind the buttons stays faintly visible.
@@ -566,7 +571,8 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
 
 /**
  * Rating buttons on the lower arc: word on top, next review small below.
- * The outer ones sit higher, like the edge of the display. onRate gets the index (Again, Hard, Good, Easy).
+ * The outer ones sit higher, like the edge of the display; on a display that is not round they form a straight
+ * row over the full width. onRate gets the index (Again, Hard, Good, Easy).
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
@@ -585,10 +591,11 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     )
     val buttons = if (twoButtons) listOf(0, 2) else listOf(0, 1, 2, 3)
     val screen = LocalConfiguration.current.screenWidthDp
+    val round = LocalConfiguration.current.isScreenRound
     val gap = if (twoButtons) 12f else 2f
     // Four buttons on a flat arc must fit the round display; two wide ones sit in the middle.
-    val raise = gradeBarRaise(screen)
-    val width = if (twoButtons) 70f else gradeButtonWidth(screen, buttons.size, gap, maxWidth = 44f, raisedBottom = 14f + raise)
+    val raise = gradeBarRaise(screen, round)
+    val width = if (twoButtons) 70f else gradeButtonWidth(screen, buttons.size, gap, maxWidth = 44f, raisedBottom = 14f + raise, round = round)
     // Without words and without times a symbol remains, so the button isn't empty.
     val symbols = listOf("✕", "–", "✓", "★")
     val twoLines = showLabels && showIntervals
@@ -649,9 +656,11 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
 
 /**
  * How far the outer rating buttons are raised: a flat arc on small watches (10 dp at 192 dp and below),
- * rising to 18 dp at 227 dp and above, where the extra room makes all four buttons wider.
+ * rising to 18 dp at 227 dp and above, where the extra room makes all four buttons wider. Not raised at all
+ * on a display that is not [round]: there is no edge to follow.
  */
-internal fun gradeBarRaise(screenDp: Int): Float = 10f + 8f * ((screenDp - 192) / 35f).coerceIn(0f, 1f)
+internal fun gradeBarRaise(screenDp: Int, round: Boolean = true): Float =
+    if (round) 10f + 8f * ((screenDp - 192) / 35f).coerceIn(0f, 1f) else 0f
 
 /** Height of the rating row from the bottom edge (padding, raised outer buttons, button height, gap). */
 /**
@@ -671,13 +680,23 @@ internal fun centeredContent(content: Float, screen: Float, middle: Float, top: 
 }
 
 @Composable
-private fun gradeBarClearance() = (14f + gradeBarRaise(LocalConfiguration.current.screenWidthDp) + 40f + 2f).dp
+private fun gradeBarClearance(): Dp {
+    val configuration = LocalConfiguration.current
+    return (14f + gradeBarRaise(configuration.screenWidthDp, configuration.isScreenRound) + 40f + 2f).dp
+}
+
+/** Gap between the rating row and the left and right edge of a display that is not round. */
+private const val GRADE_BAR_SIDE = 8f
 
 /**
  * Width of one rating button so that the row, with its outer buttons raised to [raisedBottom] dp above the
  * bottom edge, stays inside the round display of [screenDp] dp. The rounded corners may touch the edge.
+ * On a display that is not [round] the row may use the full width minus a small gap on both sides.
  */
-internal fun gradeButtonWidth(screenDp: Int, count: Int, gap: Float, maxWidth: Float, raisedBottom: Float): Float {
+internal fun gradeButtonWidth(
+    screenDp: Int, count: Int, gap: Float, maxWidth: Float, raisedBottom: Float, round: Boolean = true,
+): Float {
+    if (!round) return ((screenDp - 2 * GRADE_BAR_SIDE - gap * (count - 1)) / count).coerceIn(24f, maxWidth)
     val r = screenDp / 2f
     val dy = r - raisedBottom
     val reach = kotlin.math.sqrt((r * r - dy * dy).coerceAtLeast(0f)) + 6f
