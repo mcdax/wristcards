@@ -19,10 +19,15 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
@@ -91,6 +96,18 @@ private const val EDGE_MARGIN = 0.015f
  * or bottom would otherwise shrink to a dot. Below this the edge cuts it off, as in every scrolling list.
  */
 private const val MIN_FIT = 0.5f
+
+/**
+ * Lines of a [ListText] never shrink below this: a few tiny lines inside a paragraph of normal ones look broken.
+ * A line that would need less fades out instead ([LINE_GONE]), as Wear's items do at the edge.
+ */
+private const val LINE_MIN = 0.8f
+
+/** Scale a line would need for the circle at which it is fully faded out; from [LINE_MIN] down to here it fades. */
+private const val LINE_GONE = 0.6f
+
+/** Largest size difference between two neighbouring lines of a [ListText], so a paragraph shrinks evenly. */
+private const val LINE_STEP = 0.1f
 
 /** Bottom content padding of round lists as a share of the screen height, see [RoundList]. */
 private const val BOTTOM_PADDING = 0.22f
@@ -334,14 +351,21 @@ internal fun TransformingLazyColumnItemScope.ListText(
     )
 }
 
-/** Text layout of a [ListText] and the coordinates where it is drawn; written on layout, read on draw. */
-private class TextLines(var layout: TextLayoutResult? = null, var coords: LayoutCoordinates? = null)
+/**
+ * Text layout of a [ListText] and the coordinates where it is drawn; written on layout, read on draw.
+ * [paint] and [circle] are reused by every frame of [fitLines].
+ */
+private class TextLines(var layout: TextLayoutResult? = null, var coords: LayoutCoordinates? = null) {
+    val paint = Paint()
+    val circle = Path()
+}
 
 /**
- * Largest scale (at most 1, at least [MIN_FIT]) at which one line of text, scaled about its own centre, fits into
- * the round display: the line is 2 [hw] wide and 2 [hh] tall, its centre [dx], [dy] px beside and above/below the
- * screen centre. Its outer corner must stay inside the circle: (dx + s hw)^2 + (dy + s hh)^2 <= r^2, solved for s
- * (the same condition as [edgeFit], with the line's centre instead of the item's inner edge).
+ * Largest scale (at most 1; 0 if even a point there lies outside) at which one line of text, scaled about its own
+ * centre, fits into the round display: the line is 2 [hw] wide and 2 [hh] tall, its centre [dx], [dy] px beside
+ * and above/below the screen centre. Its outer corner must stay inside the circle:
+ * (dx + s hw)^2 + (dy + s hh)^2 <= r^2, solved for s (the same condition as [edgeFit], with the line's centre
+ * instead of the item's inner edge).
  */
 private fun lineFit(r: Float, dx: Float, dy: Float, hw: Float, hh: Float): Float {
     val qa = hw * hw + hh * hh
@@ -350,15 +374,18 @@ private fun lineFit(r: Float, dx: Float, dy: Float, hw: Float, hh: Float): Float
     val qc = dx * dx + dy * dy - r * r
     val disc = qb * qb - qa * qc
     val fit = if (disc <= 0f) 0f else (-qb + sqrt(disc)) / qa
-    return fit.coerceIn(MIN_FIT, 1f)
+    return fit.coerceIn(0f, 1f)
 }
 
 /**
- * Draws the text line by line, each line scaled about its own centre by [lineFit] at its current place on the
- * screen and clipped to its own band, so a shrunk line shows no slivers of its neighbours. Lines that fit keep
- * their size; when all fit (always on square screens) the text is drawn once as usual. Must be the innermost
- * modifier of the text, so the draw area is the text layout. Reading the item's scroll progress makes this draw
- * again whenever the list scrolls.
+ * Draws the text line by line, each line scaled about its own centre as far as the circle requires at its current
+ * place on the screen ([lineFit]), so lines in the middle keep their size. Each line is clipped to its own band, so
+ * a shrunk line shows no slivers of its neighbours. Lines never get smaller than [LINE_MIN]; one that would need
+ * less fades out towards [LINE_GONE] and is cut at the circle, so nothing sticks out at the sides. Neighbouring
+ * lines differ by at most [LINE_STEP] (only by shrinking the larger one, which always still fits).
+ * When every line fits (always on square screens) the text is drawn once as usual.
+ * Must be the innermost modifier of the text, so the draw area is the text layout. Reading the item's scroll
+ * progress makes this draw again whenever the list scrolls.
  */
 private fun Modifier.fitLines(lines: TextLines, viewport: Viewport, scope: TransformingLazyColumnItemScope): Modifier =
     onPlaced { lines.coords = it }.drawWithContent {
@@ -371,37 +398,48 @@ private fun Modifier.fitLines(lines: TextLines, viewport: Viewport, scope: Trans
             return@drawWithContent
         }
         val origin = list.localPositionOf(coords, Offset.Zero)
-        val cx = viewport.width / 2f
-        val cy = viewport.height / 2f
+        // Screen centre in the text's own coordinates.
+        val cx = viewport.width / 2f - origin.x
+        val cy = viewport.height / 2f - origin.y
         val r = min(viewport.width, viewport.height) / 2f * (1 - EDGE_MARGIN)
         val n = layout.lineCount
-        val scales = FloatArray(n) { i ->
+        val fits = FloatArray(n) { i ->
             val left = layout.getLineLeft(i)
             val right = layout.getLineRight(i)
             val top = layout.getLineTop(i)
             val bottom = layout.getLineBottom(i)
-            lineFit(
-                r,
-                abs(origin.x + (left + right) / 2 - cx),
-                abs(origin.y + (top + bottom) / 2 - cy),
-                abs(right - left) / 2,
-                (bottom - top) / 2,
-            )
+            lineFit(r, abs((left + right) / 2 - cx), abs((top + bottom) / 2 - cy), abs(right - left) / 2, (bottom - top) / 2)
         }
-        if (scales.all { it >= 0.999f }) {
+        if (fits.all { it >= 0.999f }) {
             drawContent()
             return@drawWithContent
         }
+        val scales = FloatArray(n) { fits[it].coerceAtLeast(LINE_MIN) }
+        for (i in 1 until n) scales[i] = min(scales[i], scales[i - 1] + LINE_STEP)
+        for (i in n - 2 downTo 0) scales[i] = min(scales[i], scales[i + 1] + LINE_STEP)
+        lines.circle.reset()
+        lines.circle.addOval(Rect(Offset(cx, cy), r))
         // Generous horizontally (glyph overhang); the first and last band reach beyond the text vertically.
         val wide = size.width
-        for (i in 0 until n) {
-            val left = layout.getLineLeft(i)
-            val right = layout.getLineRight(i)
-            val top = if (i == 0) -size.height else layout.getLineTop(i)
-            val bottom = if (i == n - 1) 2 * size.height else layout.getLineBottom(i)
-            val pivot = Offset((left + right) / 2, (layout.getLineTop(i) + layout.getLineBottom(i)) / 2)
-            scale(scales[i], pivot) {
-                clipRect(-wide, top, 2 * wide, bottom) { this@drawWithContent.drawContent() }
+        clipPath(lines.circle) {
+            for (i in 0 until n) {
+                val alpha = ((fits[i] - LINE_GONE) / (LINE_MIN - LINE_GONE)).coerceIn(0f, 1f)
+                if (alpha <= 0f) continue
+                val top = if (i == 0) -size.height else layout.getLineTop(i)
+                val bottom = if (i == n - 1) 2 * size.height else layout.getLineBottom(i)
+                val pivot = Offset((layout.getLineLeft(i) + layout.getLineRight(i)) / 2, (layout.getLineTop(i) + layout.getLineBottom(i)) / 2)
+                scale(scales[i], pivot) {
+                    clipRect(-wide, top, 2 * wide, bottom) {
+                        if (alpha >= 1f) {
+                            this@drawWithContent.drawContent()
+                        } else drawIntoCanvas { canvas ->
+                            lines.paint.alpha = alpha
+                            canvas.saveLayer(Rect(-wide, top, 2 * wide, bottom), lines.paint)
+                            this@drawWithContent.drawContent()
+                            canvas.restore()
+                        }
+                    }
+                }
             }
         }
     }
