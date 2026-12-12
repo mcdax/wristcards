@@ -4,6 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,7 +29,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress
@@ -67,6 +72,9 @@ private const val EDGE_MARGIN = 0.015f
  * or bottom would otherwise shrink to a dot. Below this the edge cuts it off, as in every scrolling list.
  */
 private const val MIN_FIT = 0.5f
+
+/** Bottom content padding of round lists as a share of the screen height, see [RoundList]. */
+private const val BOTTOM_PADDING = 0.22f
 
 /**
  * Geometry of the list in px. Size is written when the list is laid out, read while its items are measured
@@ -184,7 +192,18 @@ internal fun RoundList(
     val round = LocalConfiguration.current.isScreenRound
     val list = remember(wear, round) { ListSpec(wear, Viewport(round = round)) }
     // Wear default: percentage of the screen size, enough to keep first and last item off the edge.
-    val padding = ScreenScaffoldDefaults.contentPadding
+    // On round screens more room at the bottom: the last item can then be scrolled up to where the circle
+    // is wide enough, instead of staying shrunk at the bottom edge (e.g. the last entry of the settings).
+    val wearPadding = ScreenScaffoldDefaults.contentPadding
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val padding = remember(wearPadding, round, screenHeight) {
+        if (!round) wearPadding else PaddingValues(
+            start = wearPadding.calculateStartPadding(LayoutDirection.Ltr),
+            top = wearPadding.calculateTopPadding(),
+            end = wearPadding.calculateEndPadding(LayoutDirection.Ltr),
+            bottom = max(wearPadding.calculateBottomPadding(), screenHeight * BOTTOM_PADDING),
+        )
+    }
     val direction = LocalLayoutDirection.current
     list.viewport.sidePadding = with(LocalDensity.current) {
         (padding.calculateLeftPadding(direction) + padding.calculateRightPadding(direction)).toPx()
