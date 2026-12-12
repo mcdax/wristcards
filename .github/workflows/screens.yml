@@ -3,8 +3,8 @@ name: Screenshots (before/after)
 # Comment "/screens" on a pull request (needs write access), optionally followed by groups or screen names
 # ("/screens study image"), or run it from the Actions tab with the PR number. Builds the base branch and the
 # pull request, takes the screens from ci/screens.json on several watch sizes in the emulator (one runner
-# per group, in parallel) and posts before/after collages in one PR comment; screens not taken in a run keep
-# their previous collage. Not a merge gate. Scripts and tools always come from the default branch.
+# per group, in parallel) and posts before/after collages as a new PR comment, replacing the previous one; screens
+# not taken in a run keep their previous collage. Not a merge gate. Scripts and tools always come from the default branch.
 on:
   issue_comment:
     types: [created]
@@ -259,8 +259,7 @@ jobs:
           if [ -n "$existing" ]; then gh api "repos/${{ github.repository }}/issues/comments/$existing" --jq .body > old.md; fi
           python3 ci/screens_comment.py "${existing:+old.md}" collages \
             "https://raw.githubusercontent.com/${{ github.repository }}/pr-screenshots/$dir" "${head:0:7}" > comment.md
-          if [ -n "$existing" ]; then
-            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$existing" -F body=@comment.md > /dev/null
-          else
-            gh api "repos/${{ github.repository }}/issues/$pr/comments" -F body=@comment.md > /dev/null
-          fi
+          # Always a new comment at the end of the PR (with a notification); the previous one is removed afterwards.
+          # Screens not taken in this run keep their block from it, and older images stay on the pr-screenshots branch.
+          gh api "repos/${{ github.repository }}/issues/$pr/comments" -F body=@comment.md > /dev/null
+          if [ -n "$existing" ]; then gh api -X DELETE "repos/${{ github.repository }}/issues/comments/$existing"; fi
