@@ -230,13 +230,14 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     val deck = entry.deck
     val empty = deck.newCount + deck.learnCount + deck.reviewCount == 0
     val sub = entry.level > 1
-    val t = itemTransformation()
+    val indent = 10.dp * (entry.level - 1)
+    val t = itemTransformation(indent)
     val shape = RoundedCornerShape(15.dp)
     Row(
-        modifier = itemModifier()
+        modifier = itemModifier(indent)
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
-            .padding(start = 10.dp * (entry.level - 1))
+            .padding(start = indent)
             .transformedBackground(t, if (sub) c.subSurface else c.surface, shape)
             .clip(shape)
             .combinedClickable(onLongClick = onLongPress) { onOpen(deck) } // long press opens DeckMenu

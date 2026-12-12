@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Round display test: nothing the app draws may lie outside the round display, at any scroll position.
+
+Usage: round_test.py <adb serial> <apk> <demo collection.anki2> [output dir for failure images]
+Needs Pillow. Uses the setup of ci/screens.py (fresh install, demo collection, sync off, English UI).
+
+Google Play rejected 1.0.0 and 1.0.1 for content "cut off by the screen edges" on round watches; 1.0.1 was only
+checked by eye on a few fixed screenshots. This test opens every scrolling screen on several display
+configurations, scrolls it from top to bottom in small steps and checks every frame: the emulator renders the
+whole square, so any pixel outside the display circle that is not background is content a real round watch cuts
+off. A frame fails if such pixels lie outside the circle shrunk by MARGIN (a small safety band for watches
+whose panel is a little smaller relative to the layout than the emulator's).
+Only the band of rows within BAND of the radius around the centre counts: at the top and bottom, list content
+scrolls in and out through the edge, which every scrolling list does and the review accepts. What Play
+rejected were items cut off at the sides (an item at about half the radius above the centre poking out right).
+Failing frames are saved with the offending pixels in red.
+"""
+import io
+import math
+import os
+import sys
+import time
+
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import screens  # noqa: E402
+
+# Smallest common round watch (192 dp, e.g. Pixel Watch), the same with large font, and a large watch.
+DISPLAYS = [
+    {"name": "192 dp", "size": 384, "density": 320, "font": 1.0},
+    {"name": "192 dp, 130 % font", "size": 384, "density": 320, "font": 1.3},
+    {"name": "227 dp", "size": 454, "density": 320, "font": 1.0},
+]
+TO_SETTINGS = [["swipe", 0.5, 0.85, 0.5, 0.2, 1500]] * 4 + [["tap_text", "Settings"]]
+SCREENS = [
+    {"name": "sign in", "signed_out": True, "steps": [["tap_text", "^Sign in$"]]},
+    {"name": "deck list", "steps": []},
+    {"name": "sync conflict", "extras": "--ez conflict true", "steps": []},
+    {"name": "settings", "steps": TO_SETTINGS},
+    {"name": "settings cards", "steps": TO_SETTINGS + [["tap_text", "^Cards$"]]},
+    {"name": "settings text size", "steps": TO_SETTINGS + [["tap_text", "^Cards$"], ["tap_text", "^Card text size$"]]},
+    {"name": "settings rating", "steps": TO_SETTINGS + [["tap_text", "^Rating$"]]},
+    {"name": "settings sound", "steps": TO_SETTINGS + [["tap_text", "^Sound$"]]},
+    {"name": "settings sync", "steps": TO_SETTINGS + [["tap_text", "^Sync$"]]},
+    {"name": "settings account", "steps": TO_SETTINGS + [["tap_text", "^Sync$"], ["tap_text", "^Server & account$"]]},
+    {"name": "settings deck list", "steps": TO_SETTINGS + [["tap_text", "^Deck list$"]]},
+    {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
+]
+MARGIN = 0.01        # fraction of the radius
+BAND = 0.6           # rows checked: |y - centre| <= BAND * radius
+TOLERANCE = 28       # max channel difference that still counts as background (JPEG-free PNG, so only AA noise)
+MIN_PIXELS = 4       # fewer offending pixels are rounding noise of an edge that just touches the band
+STEP = 0.25          # scroll step, fraction of the display
+MAX_FRAMES = 30
+
+
+def background(img):
+    """Background colour: the corners of the square framebuffer, far outside the circle."""
+    w, h = img.size
+    corners = [img.getpixel((x, y)) for x, y in ((2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3))]
+    return max(set(corners), key=corners.count)
+
+
+def outside(img):
+    """Pixels outside the (shrunk) display circle that differ from the background."""
+    img = img.convert("RGB")
+    w, h = img.size
+    cx, cy, r = (w - 1) / 2, (h - 1) / 2, min(w, h) / 2 * (1 - MARGIN)
+    bg = background(img)
+    px = img.load()
+    bad = []
+    for y in range(h):
+        dy = y - cy
+        if abs(dy) > BAND * r:
+            continue
+        half = math.sqrt(r * r - dy * dy)
+        xs = [x for x in range(w) if abs(x - cx) > half]
+        for x in xs:
+            p = px[x, y]
+            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > TOLERANCE:
+                bad.append((x, y))
+    return bad
+
+
+def mark(img, bad):
+    """Offending pixels in red, the checked band between two grey lines."""
+    img = img.convert("RGB")
+    w, h = img.size
+    r = min(w, h) / 2 * (1 - MARGIN)
+    for y in (int((h - 1) / 2 - BAND * r), int((h - 1) / 2 + BAND * r)):
+        for x in range(0, w, 4):
+            img.putpixel((x, y), (128, 128, 128))
+    for x, y in bad:
+        img.putpixel((x, y), (255, 0, 0))
+    return img
+
+
+def main():
+    serial, apk, demo = sys.argv[1:4]
+    out = sys.argv[4] if len(sys.argv) > 4 else "."
+    os.makedirs(out, exist_ok=True)
+    screens.SERIAL = serial
+    screens.install(apk, demo)
+    failures, checked = [], 0
+    try:
+        for display in DISPLAYS:
+            size = display["size"]
+            screens.set_display(display)
+            for screen in SCREENS:
+                label = f"{display['name']} / {screen['name']}"
+                try:
+                    screens.open_screen(screen, size)
+                except Exception as e:  # noqa: BLE001
+                    failures.append(f"{label}: could not open ({e})")
+                    print(f"FAIL {label}: could not open ({e})", flush=True)
+                    continue
+                previous, worst = None, 0
+                for frame in range(MAX_FRAMES):
+                    png = screens.screencap()
+                    if png == previous:
+                        break  # end of the list: the last swipe moved nothing
+                    previous = png
+                    img = Image.open(io.BytesIO(png))
+                    bad = outside(img)
+                    checked += 1
+                    if len(bad) >= MIN_PIXELS:
+                        worst = max(worst, len(bad))
+                        name = f"round-fail-{screens.slug(display['name'])}-{screens.slug(screen['name'])}-{frame:02d}.png"
+                        mark(img, bad).save(os.path.join(out, name))
+                        failures.append(f"{label}, scroll step {frame}: {len(bad)} pixels outside the display ({name})")
+                    # Slow swipe without fling, so the list stops where the finger does.
+                    screens.sh(f"input swipe {size // 2} {int(size * (0.5 + STEP / 2))} {size // 2 + 1}"
+                               f" {int(size * (0.5 - STEP / 2))} 700")
+                    time.sleep(0.9)
+                print(f"{'FAIL' if worst else 'ok  '} {label}: {frame + 1} frames", flush=True)
+    finally:
+        screens.reset_display()
+    print(f"\n{checked} frames checked")
+    if failures:
+        print(f"{len(failures)} frames with content outside the round display:")
+        for f in failures:
+            print("  " + f)
+        sys.exit(1)
+    print("All content inside the round display.")
+
+
+if __name__ == "__main__":
+    main()
