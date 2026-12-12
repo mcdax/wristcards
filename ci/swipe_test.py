@@ -279,10 +279,11 @@ def setup(revealed):
 passed, failed, skipped = 0, 0, 0
 
 
-def run(name, revealed, steps, want, min_sdk=0):
+def run(name, revealed, steps, want, skip=None):
+    """skip: reason why the case cannot pass on this device, or None."""
     global passed, failed, skipped
-    if SDK < min_sdk:
-        print("SKIP", name, f"(needs SDK {min_sdk})", flush=True)
+    if skip:
+        print("SKIP", name, f"({skip})", flush=True)
         skipped += 1
         return
     case = passed + failed + skipped
@@ -311,8 +312,10 @@ def second(x):
 
 # Right swipe on a revealed answer: edge zone (< 20 % = 90.8 px) covers it, further inside rates.
 run("revealed edge x=5 150ms", True, [swipe(5, 200, 265, 200, 150)], "hide")
-# Wear OS 5 still uses window swipe-to-dismiss and swallows extremely fast edge swipes.
-run("revealed edge x=5 40ms", True, [swipe(5, 200, 265, 200, 40)], "hide", min_sdk=36)
+# Wear OS 5 still uses window swipe-to-dismiss and swallows extremely fast edge swipes. Wear OS 3 and 4 and
+# plain Android hand them to the app.
+run("revealed edge x=5 40ms", True, [swipe(5, 200, 265, 200, 40)], "hide",
+    skip="Wear OS 5 swallows it" if WEAR and SDK in (34, 35) else None)
 run("revealed edge zone x=85", True, [swipe(85, 200, 345, 200, 150)], "hide")
 run("revealed just outside x=97", True, [swipe(97, 200, 357, 200, 150)], "good")
 run("revealed center 40ms", True, [swipe(230, 200, 445, 200, 40)], "good")
