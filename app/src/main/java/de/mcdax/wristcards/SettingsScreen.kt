@@ -246,14 +246,15 @@ private fun DeckPickScreen(decks: List<DeckTreeNode>) {
         item { Header(R.string.set_hidden_decks) }
         item { Note(R.string.hidden_decks_hint) }
         items(decks, key = { it.deckId }) { deck ->
+            val indent = 8.dp * (deck.level - 1)
             SwitchButton(
                 checked = deck.deckId in s.hiddenDecks,
                 onCheckedChange = {
                     store.update { it.copy(hiddenDecks = it.hiddenDecks.toggle(deck.deckId)) }
                 },
                 colors = switchColors(),
-                modifier = itemModifier().fillMaxWidth().padding(start = 8.dp * (deck.level - 1)),
-                transformation = itemTransformation(),
+                modifier = itemModifier(indent).fillMaxWidth().padding(start = indent),
+                transformation = itemTransformation(indent),
                 label = { Text(deck.name, maxLines = 2) },
             )
         }
@@ -413,7 +414,8 @@ private fun TransformingLazyColumnItemScope.Field(
     val c = LocalAnkiColors.current
     val t = itemTransformation()
     val shape = RoundedCornerShape(15.dp)
-    androidx.compose.foundation.layout.Column(itemModifier().fillMaxWidth()) {
+    // Label and field shrink together towards the round edge.
+    androidx.compose.foundation.layout.Column(itemModifier().fillMaxWidth().transformedContainer(t)) {
         Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.transformedContent(t).padding(start = 12.dp, bottom = 2.dp))
         // Tapping opens the watch keyboard.
         BasicTextField(
@@ -426,7 +428,7 @@ private fun TransformingLazyColumnItemScope.Field(
             keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false, imeAction = ImeAction.Done),
             modifier = Modifier
                 .fillMaxWidth()
-                .transformedBackground(t, c.surface, shape)
+                .background(c.surface, shape)
                 .clip(shape)
                 .transformedContent(t)
                 .padding(horizontal = 14.dp, vertical = 10.dp),

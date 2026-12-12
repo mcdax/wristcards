@@ -1,9 +1,9 @@
 package de.mcdax.wristcards
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,13 +15,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
@@ -29,48 +36,124 @@ import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.ScreenScaffoldDefaults
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
-import androidx.wear.compose.material3.lazy.ResponsiveTransformationSpec
 import androidx.wear.compose.material3.lazy.TransformationSpec
-import androidx.wear.compose.material3.lazy.TransformationVariableSpec
+import androidx.wear.compose.material3.lazy.TransformedContainerPainterScope
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import kotlin.math.ceil
+import kotlin.math.min
+import kotlin.math.sqrt
 
 /*
  * Lists for the round display, as required by the Wear OS app quality guidelines
  * (Play rejected 1.0.0 for "missing scrollbar" and "content cut off on round screens"):
  * items shrink and narrow towards the top and bottom edge instead of running into it,
  * and a scroll indicator shows the position on the right.
+ *
+ * Play rejected 1.0.1 again: Wear's own transformation only looks at the edge of an item that is nearer to
+ * the screen centre, so a tall item that starts just below the centre keeps its full width while its lower
+ * corners already lie outside the circle. Here every item is additionally scaled down just as far as the
+ * circle requires at the place where the item currently is ([edgeFit]), and its height in the list shrinks
+ * by the same factor, so the gaps between items stay the same. In the middle of the screen items keep the
+ * full width of Wear's default padding, so texts do not wrap earlier than on a square screen.
  */
 
-/**
- * Side padding of every list as a share of the screen width, on each side. Wear's default (5.2 %) let the
- * corners of items in the upper and lower third run past the round edge on small watches; Play rejected 1.0.1
- * for that. A wide padding (12 %) fixed it but made texts wrap in the middle of the screen, where there is room.
- * So the padding stays moderate (11 %; 8 % still touched the edge at 55-60 % of the radius, 10 % with very tall items at 130 % font) and the items shrink earlier and further towards the top and bottom edge
- * (see [roundListSpec]); shrinking scales the whole item, so nothing wraps. Checked by ci/round_test.py.
- */
-private const val SIDE_PADDING = 0.11f
+/** Share of the radius that stays free between an item's corners and the round edge. */
+private const val EDGE_MARGIN = 0.015f
 
 /**
- * Wear's responsive transformation with a taller transition area (items start to shrink further away from the
- * edge) and a smaller end scale than the defaults (small screen: area 35-55 %, scale 0.7; large: 40-60 %, 0.6).
+ * Items are never scaled below this for the circle's sake: an item that is half scrolled out through the top
+ * or bottom would otherwise shrink to a dot. Below this the edge cuts it off, as in every scrolling list.
  */
-@Composable
-private fun roundListSpec(): TransformationSpec = rememberTransformationSpec(
-    ResponsiveTransformationSpec.smallScreen(
-        minTransitionAreaHeightFraction = 0.45f,
-        maxTransitionAreaHeightFraction = 0.65f,
-        scale = TransformationVariableSpec(0.6f),
-    ),
-    ResponsiveTransformationSpec.largeScreen(
-        minTransitionAreaHeightFraction = 0.45f,
-        maxTransitionAreaHeightFraction = 0.65f,
-        scale = TransformationVariableSpec(0.55f),
-    ),
-)
+private const val MIN_FIT = 0.5f
+
+/**
+ * Geometry of the list in px. Size is written when the list is laid out, read while its items are measured
+ * and drawn; [sidePadding] is the list's left plus right content padding.
+ */
+private class Viewport(var width: Int = 0, var height: Int = 0, var sidePadding: Float = 0f, var round: Boolean = false)
+
+/**
+ * Largest scale (at most [wearScale], the scale of Wear's own transformation) at which an item fits into the
+ * round display at its current position.
+ *
+ * The item is [width] px wide (unscaled) and its centre lies [shift] px beside the screen centre. The list gives
+ * its position as [progress]: top and bottom as fractions of the list height, computed with the unscaled
+ * height. Items are laid out from the middle outwards, so the edge nearer to the centre is exact; the scaled
+ * item starts there (top edge for items in the lower half, bottom edge in the upper half) and is s * height
+ * tall. Its outer corners must stay inside the circle:
+ * (shift + s * width/2)^2 + (c + s * height)^2 <= r^2, with c = signed distance of that exact edge from the
+ * screen centre, positive towards the outside; solved for s.
+ */
+private fun edgeFit(
+    viewport: Viewport,
+    progress: TransformingLazyColumnItemScrollProgress,
+    width: Float,
+    shift: Float,
+    wearScale: Float,
+): Float {
+    if (!viewport.round || viewport.height == 0 || progress.isUnspecified || width <= 0f) return wearScale
+    val h = viewport.height.toFloat()
+    val top = progress.topOffsetFraction * h
+    val bottom = progress.bottomOffsetFraction * h
+    val c = if (top + bottom > h) top - h / 2 else h / 2 - bottom
+    val r = min(viewport.width, viewport.height) / 2f * (1 - EDGE_MARGIN)
+    val a = bottom - top
+    val b = width / 2
+    // (a^2 + b^2) s^2 + 2 (c a + shift b) s + c^2 + shift^2 - r^2 = 0
+    val qa = a * a + b * b
+    val qb = c * a + shift * b
+    val qc = c * c + shift * shift - r * r
+    val disc = qb * qb - qa * qc
+    val fit = if (disc <= 0f) 0f else (-qb + sqrt(disc)) / qa
+    return min(wearScale, fit.coerceAtLeast(MIN_FIT))
+}
+
+/**
+ * Wear's transformation plus [edgeFit]: the item (container with its content) is scaled by the smaller of both
+ * factors, and its height in the list by the same factor, so the gaps to the neighbours stay the same.
+ * [indent]: left padding in px of an item that is otherwise as wide as the list.
+ */
+private class EdgeFitSpec(
+    private val base: TransformationSpec,
+    private val viewport: Viewport,
+    private val indent: Float,
+) : TransformationSpec {
+    private fun scale(measuredHeight: Int, progress: TransformingLazyColumnItemScrollProgress, wearScale: Float): Float =
+        if (measuredHeight <= 0) wearScale
+        else edgeFit(viewport, progress, viewport.width - viewport.sidePadding - indent, indent / 2, wearScale)
+
+    override fun getTransformedHeight(measuredHeight: Int, scrollProgress: TransformingLazyColumnItemScrollProgress): Int {
+        val wear = base.getTransformedHeight(measuredHeight, scrollProgress)
+        if (measuredHeight <= 0) return wear
+        val s = scale(measuredHeight, scrollProgress, wear.toFloat() / measuredHeight)
+        return ceil(s * measuredHeight).toInt()
+    }
+
+    override fun GraphicsLayerScope.applyContentTransformation(scrollProgress: TransformingLazyColumnItemScrollProgress) =
+        with(base) { applyContentTransformation(scrollProgress) }
+
+    override fun GraphicsLayerScope.applyContainerTransformation(scrollProgress: TransformingLazyColumnItemScrollProgress) {
+        with(base) { applyContainerTransformation(scrollProgress) }
+        fitLayer(scale(size.height.toInt(), scrollProgress, scaleX))
+    }
+
+    override fun TransformedContainerPainterScope.createTransformedContainerPainter(painter: Painter, shape: Shape, border: BorderStroke?): Painter =
+        with(base) { createTransformedContainerPainter(painter, shape, border) }
+}
+
+/** Scales the layer by [s] and moves it up so its top stays at the top of its (shrunk) slot, as Wear does. */
+private fun GraphicsLayerScope.fitLayer(s: Float) {
+    if (s >= scaleX) return
+    scaleX = s
+    scaleY = s
+    translationY = -size.height * (1 - s) / 2
+}
+
+private class ListSpec(val wear: TransformationSpec, val viewport: Viewport)
 
 /** Transformation of the list that is currently being composed; read by the item helpers below. */
-private val LocalListSpec = staticCompositionLocalOf<TransformationSpec?> { null }
+private val LocalListSpec = staticCompositionLocalOf<ListSpec?> { null }
 
 /** Scrolling list with crown support, scroll indicator and padding that scales with the screen. */
 @Composable
@@ -82,20 +165,22 @@ internal fun RoundList(
     val c = LocalAnkiColors.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val spec = roundListSpec()
-    // Top and bottom: Wear default (share of the screen height), keeps first and last item off the edge.
-    val defaults = ScreenScaffoldDefaults.contentPadding
-    val side = LocalConfiguration.current.screenWidthDp.dp * SIDE_PADDING
-    val padding = PaddingValues(
-        start = side, end = side,
-        top = defaults.calculateTopPadding(), bottom = defaults.calculateBottomPadding(),
-    )
-    CompositionLocalProvider(LocalListSpec provides spec) {
+    val wear = rememberTransformationSpec()
+    val round = LocalConfiguration.current.isScreenRound
+    val list = remember(wear, round) { ListSpec(wear, Viewport(round = round)) }
+    // Wear default: percentage of the screen size, enough to keep first and last item off the edge.
+    val padding = ScreenScaffoldDefaults.contentPadding
+    val direction = LocalLayoutDirection.current
+    list.viewport.sidePadding = with(LocalDensity.current) {
+        (padding.calculateLeftPadding(direction) + padding.calculateRightPadding(direction)).toPx()
+    }
+    CompositionLocalProvider(LocalListSpec provides list) {
         Box(Modifier.fillMaxSize().background(c.background)) {
             TransformingLazyColumn(
                 state = state,
                 modifier = modifier
                     .fillMaxSize()
+                    .onSizeChanged { list.viewport.width = it.width; list.viewport.height = it.height }
                     .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = state), focus),
                 contentPadding = padding,
                 verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -108,26 +193,40 @@ internal fun RoundList(
     }
 }
 
-/** Transformation for Material components (Button, SwitchButton, ...) and the helpers below. */
+/** Transformation of one item: Wear's plus the circle fit; [indent] as in [itemTransformation]. */
 @Composable
-internal fun TransformingLazyColumnItemScope.itemTransformation(): SurfaceTransformation {
-    val spec = checkNotNull(LocalListSpec.current) { "only inside RoundList" }
-    return remember(spec, this) { SurfaceTransformation(spec) }
+private fun TransformingLazyColumnItemScope.rememberItemSpec(indent: Dp): TransformationSpec {
+    val list = checkNotNull(LocalListSpec.current) { "only inside RoundList" }
+    val px = with(LocalDensity.current) { indent.toPx() }
+    return remember(list, px) { EdgeFitSpec(list.wear, list.viewport, px) }
+}
+
+/**
+ * Transformation for Material components (Button, SwitchButton, ...) and the helpers below.
+ * [indent]: left padding of an item that is otherwise as wide as the list (subdecks), so the circle check
+ * knows that its right corners lie further out. Pass the same to [itemModifier].
+ */
+@Composable
+internal fun TransformingLazyColumnItemScope.itemTransformation(indent: Dp = 0.dp): SurfaceTransformation {
+    val spec = rememberItemSpec(indent)
+    return remember(spec) { SurfaceTransformation(spec) }
 }
 
 /** Root of every list item: its height follows the edge transformation. */
 @Composable
-internal fun TransformingLazyColumnItemScope.itemModifier(): Modifier =
-    Modifier.transformedHeight(this, checkNotNull(LocalListSpec.current) { "only inside RoundList" })
+internal fun TransformingLazyColumnItemScope.itemModifier(indent: Dp = 0.dp): Modifier =
+    Modifier.transformedHeight(this, rememberItemSpec(indent))
 
-/**
- * Plain text items (headers, hints): shrink and fade towards the edge. Keeps its full layout height on purpose:
- * a transformed height would cut the text box shorter than the drawn text, which then overlaps the next item.
- */
+/** Plain text items (headers, hints): shrink and fade towards the edge like the other items. */
 @Composable
 internal fun TransformingLazyColumnItemScope.textItemModifier(): Modifier {
-    val t = itemTransformation()
-    return Modifier.graphicsLayer { with(t) { applyContentTransformation() } }
+    val spec = rememberItemSpec(0.dp)
+    val scope = this
+    return Modifier.transformedHeight(this, spec).graphicsLayer {
+        val progress = with(scope) { scrollProgress }
+        with(spec) { applyContentTransformation(progress) }
+        with(spec) { applyContainerTransformation(progress) }
+    }
 }
 
 /** Own background that narrows towards the round edge like the Material components do. */
@@ -135,6 +234,10 @@ internal fun Modifier.transformedBackground(t: SurfaceTransformation, color: Col
     graphicsLayer { with(t) { applyContainerTransformation() } }
         .paint(t.createContainerPainter(ColorPainter(color), shape), sizeToIntrinsics = false)
 
-/** Content on top of [transformedBackground]. */
+/** For an item made of several parts (label above a field): the whole item narrows towards the round edge. */
+internal fun Modifier.transformedContainer(t: SurfaceTransformation): Modifier =
+    graphicsLayer { with(t) { applyContainerTransformation() } }
+
+/** Content on top of [transformedBackground] or inside [transformedContainer]. */
 internal fun Modifier.transformedContent(t: SurfaceTransformation): Modifier =
     graphicsLayer { with(t) { applyContentTransformation() } }
