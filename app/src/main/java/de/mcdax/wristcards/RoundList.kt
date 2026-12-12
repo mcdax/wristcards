@@ -34,7 +34,6 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.ScreenScaffoldDefaults
-import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.TransformedContainerPainterScope
@@ -192,7 +191,7 @@ internal fun RoundList(
                 rotaryScrollableBehavior = null,
                 content = content,
             )
-            ScrollIndicator(state, Modifier.align(Alignment.CenterEnd))
+            ScrollBar(state, Modifier.align(Alignment.CenterEnd))
         }
     }
 }

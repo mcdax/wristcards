@@ -20,7 +20,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `ReviewScreen.kt` | Study view: gestures, rating buttons, overlay with undo, done screen. |
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
 | | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |
-| | `FlatTransformation.kt` | Lists without edge effects on displays that are not round. |
+| | `FlatTransformation.kt`, `ScrollBar.kt` | Lists without edge effects and a straight scroll bar on displays that are not round. |
 | | `DueComplication.kt` | Watch-face complication (stored numbers, fresh only while the app is running or after 2 h). |
 
 ## Rules

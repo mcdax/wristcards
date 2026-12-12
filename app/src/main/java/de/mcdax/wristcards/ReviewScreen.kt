@@ -422,7 +422,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         // Indicates that the card continues (text under the buttons).
         // Only if something is really out of sight; every card is minimally scrollable because of the minimum height.
         if (settings.showScrollbar && session.loaded && current != null && scroll.maxValue > with(LocalDensity.current) { 60.dp.toPx() }) {
-            androidx.wear.compose.material3.ScrollIndicator(scroll, modifier = Modifier.align(Alignment.CenterEnd))
+            ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))
         }
         if (revealed && current != null) {
             // Text behind the buttons stays faintly visible.
