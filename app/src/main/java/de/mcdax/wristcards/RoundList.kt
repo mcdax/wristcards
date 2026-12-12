@@ -117,21 +117,23 @@ private class ItemWidth(var px: Int = 0)
  * Wear's transformation plus [edgeFit]: the item (container with its content) is scaled by the smaller of both
  * factors, and its height in the list by the same factor, so the gaps to the neighbours stay the same.
  * [indent]: left padding in px of an item that is otherwise as wide as the list.
- * [text]: a plain text item, centred and as wide as its text ([width]). It does not take part in Wear's
- * shrinking (headings and hints at the top of a page would get small for nothing) and only shrinks when the
- * text itself would reach the round edge; it fades like the other items.
+ * [wearShrink] false: the item does not take part in Wear's shrinking towards the top and bottom and only
+ * shrinks when it would reach the round edge; it still fades like the other items. For plain text (headings,
+ * hints: they would get small for nothing at the top of a page) and input fields (the keyboard opens on tap,
+ * a small field only makes the value hard to read).
+ * [width]: measured width of a centred item narrower than the list (plain text); null = as wide as the list.
  */
 private class EdgeFitSpec(
     private val base: TransformationSpec,
     private val viewport: Viewport,
     private val indent: Float,
-    private val text: Boolean = false,
+    private val wearShrink: Boolean = true,
     private val width: ItemWidth? = null,
 ) : TransformationSpec {
     private fun scale(measuredHeight: Int, progress: TransformingLazyColumnItemScrollProgress, wearScale: Float): Float {
         if (measuredHeight <= 0) return wearScale
         val w = width?.px?.takeIf { it > 0 }?.toFloat() ?: (viewport.width - viewport.sidePadding - indent)
-        return edgeFit(viewport, progress, w, indent / 2, if (text) 1f else wearScale)
+        return edgeFit(viewport, progress, w, indent / 2, if (wearShrink) wearScale else 1f)
     }
 
     override fun getTransformedHeight(measuredHeight: Int, scrollProgress: TransformingLazyColumnItemScrollProgress): Int {
@@ -145,9 +147,9 @@ private class EdgeFitSpec(
         with(base) { applyContentTransformation(scrollProgress) }
 
     override fun GraphicsLayerScope.applyContainerTransformation(scrollProgress: TransformingLazyColumnItemScrollProgress) {
-        // Text: only Wear's fading (content transformation), not its shrinking.
-        if (text) with(base) { applyContentTransformation(scrollProgress) }
-        else with(base) { applyContainerTransformation(scrollProgress) }
+        if (wearShrink) with(base) { applyContainerTransformation(scrollProgress) }
+        // Only Wear's fading (its content transformation), not its shrinking.
+        else with(base) { applyContentTransformation(scrollProgress) }
         fitLayer(scale(size.height.toInt(), scrollProgress, scaleX))
     }
 
@@ -208,27 +210,28 @@ internal fun RoundList(
 
 /** Transformation of one item: Wear's plus the circle fit; [indent] as in [itemTransformation]. */
 @Composable
-private fun TransformingLazyColumnItemScope.rememberItemSpec(indent: Dp): TransformationSpec {
+private fun TransformingLazyColumnItemScope.rememberItemSpec(indent: Dp, wearShrink: Boolean): TransformationSpec {
     val list = checkNotNull(LocalListSpec.current) { "only inside RoundList" }
     val px = with(LocalDensity.current) { indent.toPx() }
-    return remember(list, px) { EdgeFitSpec(list.wear, list.viewport, px) }
+    return remember(list, px, wearShrink) { EdgeFitSpec(list.wear, list.viewport, px, wearShrink) }
 }
 
 /**
  * Transformation for Material components (Button, SwitchButton, ...) and the helpers below.
  * [indent]: left padding of an item that is otherwise as wide as the list (subdecks), so the circle check
- * knows that its right corners lie further out. Pass the same to [itemModifier].
+ * knows that its right corners lie further out. [wearShrink] false: only shrink where the round edge requires it
+ * (input fields, see [EdgeFitSpec]). Pass the same to [itemModifier].
  */
 @Composable
-internal fun TransformingLazyColumnItemScope.itemTransformation(indent: Dp = 0.dp): SurfaceTransformation {
-    val spec = rememberItemSpec(indent)
+internal fun TransformingLazyColumnItemScope.itemTransformation(indent: Dp = 0.dp, wearShrink: Boolean = true): SurfaceTransformation {
+    val spec = rememberItemSpec(indent, wearShrink)
     return remember(spec) { SurfaceTransformation(spec) }
 }
 
 /** Root of every list item: its height follows the edge transformation. */
 @Composable
-internal fun TransformingLazyColumnItemScope.itemModifier(indent: Dp = 0.dp): Modifier =
-    Modifier.transformedHeight(this, rememberItemSpec(indent))
+internal fun TransformingLazyColumnItemScope.itemModifier(indent: Dp = 0.dp, wearShrink: Boolean = true): Modifier =
+    Modifier.transformedHeight(this, rememberItemSpec(indent, wearShrink))
 
 /**
  * Plain text items (headings, hints): fade towards the edge and only shrink when the text itself would reach
@@ -238,7 +241,7 @@ internal fun TransformingLazyColumnItemScope.itemModifier(indent: Dp = 0.dp): Mo
 internal fun TransformingLazyColumnItemScope.textItemModifier(): Modifier {
     val list = checkNotNull(LocalListSpec.current) { "only inside RoundList" }
     val width = remember { ItemWidth() }
-    val spec = remember(list) { EdgeFitSpec(list.wear, list.viewport, 0f, text = true, width = width) }
+    val spec = remember(list) { EdgeFitSpec(list.wear, list.viewport, 0f, wearShrink = false, width = width) }
     val scope = this
     return Modifier.transformedHeight(this, spec)
         // Records the text's width before transformedHeight asks the spec for the height.
