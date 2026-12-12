@@ -15,20 +15,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
@@ -40,12 +52,15 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material3.ScreenScaffoldDefaults
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.TransformedContainerPainterScope
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -62,6 +77,10 @@ import kotlin.math.sqrt
  * circle requires at the place where the item currently is ([edgeFit]), and its height in the list shrinks
  * by the same factor, so the gaps between items stay the same. In the middle of the screen items keep the
  * full width of Wear's default padding, so texts do not wrap earlier than on a square screen.
+ *
+ * Plain texts ([ListText]: headings, hints, questions) are fitted line by line instead ([fitLines]): scaling a tall
+ * text block as a whole lets its outermost line decide, so near the top every line got tiny, even those in the
+ * middle of the screen. Each line now only shrinks as far as the circle requires where that line is.
  */
 
 /** Share of the radius that stays free between an item's corners and the round edge. */
@@ -78,9 +97,16 @@ private const val BOTTOM_PADDING = 0.22f
 
 /**
  * Geometry of the list in px. Size is written when the list is laid out, read while its items are measured
- * and drawn; [sidePadding] is the list's left plus right content padding.
+ * and drawn; [sidePadding] is the list's left plus right content padding; [coords]: the list's own layout
+ * coordinates, to locate the lines of a [ListText] on the screen.
  */
-private class Viewport(var width: Int = 0, var height: Int = 0, var sidePadding: Float = 0f, var round: Boolean = false)
+private class Viewport(
+    var width: Int = 0,
+    var height: Int = 0,
+    var sidePadding: Float = 0f,
+    var round: Boolean = false,
+    var coords: LayoutCoordinates? = null,
+)
 
 /**
  * Largest scale (at most [wearScale], the scale of Wear's own transformation) at which an item fits into the
@@ -118,9 +144,6 @@ private fun edgeFit(
     return min(wearScale, fit.coerceAtLeast(MIN_FIT))
 }
 
-/** Measured width in px of a centred item narrower than the list (plain text); written while it is measured. */
-private class ItemWidth(var px: Int = 0)
-
 /**
  * Wear's transformation plus [edgeFit]: the item (container with its content) is scaled by the smaller of both
  * factors, and its height in the list by the same factor, so the gaps to the neighbours stay the same.
@@ -129,19 +152,21 @@ private class ItemWidth(var px: Int = 0)
  * shrinks when it would reach the round edge; it still fades like the other items. For plain text (headings,
  * hints: they would get small for nothing at the top of a page) and input fields (the keyboard opens on tap,
  * a small field only makes the value hard to read).
- * [width]: measured width of a centred item narrower than the list (plain text); null = as wide as the list.
+ * [fitItem] false: the item is not scaled for the circle at all, it keeps its size and height (plain text, whose
+ * lines are fitted one by one, see [fitLines]).
  */
 private class EdgeFitSpec(
     private val base: TransformationSpec,
     private val viewport: Viewport,
     private val indent: Float,
     private val wearShrink: Boolean = true,
-    private val width: ItemWidth? = null,
+    private val fitItem: Boolean = true,
 ) : TransformationSpec {
     private fun scale(measuredHeight: Int, progress: TransformingLazyColumnItemScrollProgress, wearScale: Float): Float {
-        if (measuredHeight <= 0) return wearScale
-        val w = width?.px?.takeIf { it > 0 }?.toFloat() ?: (viewport.width - viewport.sidePadding - indent)
-        return edgeFit(viewport, progress, w, indent / 2, if (wearShrink) wearScale else 1f)
+        val wear = if (wearShrink) wearScale else 1f
+        if (measuredHeight <= 0 || !fitItem) return wear
+        val w = viewport.width - viewport.sidePadding - indent
+        return edgeFit(viewport, progress, w, indent / 2, wear)
     }
 
     override fun getTransformedHeight(measuredHeight: Int, scrollProgress: TransformingLazyColumnItemScrollProgress): Int {
@@ -215,6 +240,7 @@ internal fun RoundList(
                 modifier = modifier
                     .fillMaxSize()
                     .onSizeChanged { list.viewport.width = it.width; list.viewport.height = it.height }
+                    .onPlaced { list.viewport.coords = it }
                     .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = state), focus),
                 contentPadding = padding,
                 verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -253,27 +279,132 @@ internal fun TransformingLazyColumnItemScope.itemModifier(indent: Dp = 0.dp, wea
     Modifier.transformedHeight(this, rememberItemSpec(indent, wearShrink))
 
 /**
- * Plain text items (headings, hints): fade towards the edge and only shrink when the text itself would reach
- * the round edge. The item is as wide as its text (no fillMaxWidth after this), centred by the list.
+ * Plain text item (heading, hint, question): fades towards the edge like the other items, but is not scaled as a
+ * whole; instead each of its lines shrinks only as far as the round edge requires where that line is
+ * ([fitLines]), so lines in the middle of the screen keep their full size. Height and gaps stay the same.
+ * Without fillMaxWidth in [modifier] the item is as wide as its text, centred by the list.
+ * [modifier] comes after the item root (padding, click handling, semantics); the text itself is innermost.
  */
 @Composable
-internal fun TransformingLazyColumnItemScope.textItemModifier(): Modifier {
+internal fun TransformingLazyColumnItemScope.ListText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    style: TextStyle = LocalTextStyle.current,
+) = ListText(AnnotatedString(text), modifier, color, fontSize, fontWeight, textAlign, maxLines, overflow, style)
+
+@Composable
+internal fun TransformingLazyColumnItemScope.ListText(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    style: TextStyle = LocalTextStyle.current,
+) {
     val list = checkNotNull(LocalListSpec.current) { "only inside RoundList" }
-    val width = remember { ItemWidth() }
-    val spec = remember(list) { EdgeFitSpec(list.wear, list.viewport, 0f, wearShrink = false, width = width) }
+    val spec = remember(list) { EdgeFitSpec(list.wear, list.viewport, 0f, wearShrink = false, fitItem = false) }
+    val lines = remember { TextLines() }
     val scope = this
-    return Modifier.transformedHeight(this, spec)
-        // Records the text's width before transformedHeight asks the spec for the height.
-        .layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            width.px = placeable.width
-            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-        }
-        .graphicsLayer {
-            val progress = with(scope) { scrollProgress }
-            with(spec) { applyContainerTransformation(progress) }
-        }
+    Text(
+        text,
+        modifier = Modifier.transformedHeight(this, spec)
+            .graphicsLayer {
+                val progress = with(scope) { scrollProgress }
+                with(spec) { applyContainerTransformation(progress) }
+            }
+            .then(modifier)
+            .fitLines(lines, list.viewport, scope),
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        textAlign = textAlign,
+        maxLines = maxLines,
+        overflow = overflow,
+        onTextLayout = { lines.layout = it },
+        style = style,
+    )
 }
+
+/** Text layout of a [ListText] and the coordinates where it is drawn; written on layout, read on draw. */
+private class TextLines(var layout: TextLayoutResult? = null, var coords: LayoutCoordinates? = null)
+
+/**
+ * Largest scale (at most 1, at least [MIN_FIT]) at which one line of text, scaled about its own centre, fits into
+ * the round display: the line is 2 [hw] wide and 2 [hh] tall, its centre [dx], [dy] px beside and above/below the
+ * screen centre. Its outer corner must stay inside the circle: (dx + s hw)^2 + (dy + s hh)^2 <= r^2, solved for s
+ * (the same condition as [edgeFit], with the line's centre instead of the item's inner edge).
+ */
+private fun lineFit(r: Float, dx: Float, dy: Float, hw: Float, hh: Float): Float {
+    val qa = hw * hw + hh * hh
+    if (qa <= 0f) return 1f
+    val qb = dx * hw + dy * hh
+    val qc = dx * dx + dy * dy - r * r
+    val disc = qb * qb - qa * qc
+    val fit = if (disc <= 0f) 0f else (-qb + sqrt(disc)) / qa
+    return fit.coerceIn(MIN_FIT, 1f)
+}
+
+/**
+ * Draws the text line by line, each line scaled about its own centre by [lineFit] at its current place on the
+ * screen and clipped to its own band, so a shrunk line shows no slivers of its neighbours. Lines that fit keep
+ * their size; when all fit (always on square screens) the text is drawn once as usual. Must be the innermost
+ * modifier of the text, so the draw area is the text layout. Reading the item's scroll progress makes this draw
+ * again whenever the list scrolls.
+ */
+private fun Modifier.fitLines(lines: TextLines, viewport: Viewport, scope: TransformingLazyColumnItemScope): Modifier =
+    onPlaced { lines.coords = it }.drawWithContent {
+        with(scope) { scrollProgress }
+        val layout = lines.layout
+        val coords = lines.coords
+        val list = viewport.coords
+        if (!viewport.round || layout == null || coords == null || list == null || !coords.isAttached || !list.isAttached) {
+            drawContent()
+            return@drawWithContent
+        }
+        val origin = list.localPositionOf(coords, Offset.Zero)
+        val cx = viewport.width / 2f
+        val cy = viewport.height / 2f
+        val r = min(viewport.width, viewport.height) / 2f * (1 - EDGE_MARGIN)
+        val n = layout.lineCount
+        val scales = FloatArray(n) { i ->
+            val left = layout.getLineLeft(i)
+            val right = layout.getLineRight(i)
+            val top = layout.getLineTop(i)
+            val bottom = layout.getLineBottom(i)
+            lineFit(
+                r,
+                abs(origin.x + (left + right) / 2 - cx),
+                abs(origin.y + (top + bottom) / 2 - cy),
+                abs(right - left) / 2,
+                (bottom - top) / 2,
+            )
+        }
+        if (scales.all { it >= 0.999f }) {
+            drawContent()
+            return@drawWithContent
+        }
+        // Generous horizontally (glyph overhang); the first and last band reach beyond the text vertically.
+        val wide = size.width
+        for (i in 0 until n) {
+            val left = layout.getLineLeft(i)
+            val right = layout.getLineRight(i)
+            val top = if (i == 0) -size.height else layout.getLineTop(i)
+            val bottom = if (i == n - 1) 2 * size.height else layout.getLineBottom(i)
+            val pivot = Offset((left + right) / 2, (layout.getLineTop(i) + layout.getLineBottom(i)) / 2)
+            scale(scales[i], pivot) {
+                clipRect(-wide, top, 2 * wide, bottom) { this@drawWithContent.drawContent() }
+            }
+        }
+    }
 
 /** Own background that narrows towards the round edge like the Material components do. */
 internal fun Modifier.transformedBackground(t: SurfaceTransformation, color: Color, shape: Shape): Modifier =

@@ -285,12 +285,12 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 Account.BuiltIn -> stringResource(R.string.account_built_in)
                 Account.SignedOut -> stringResource(R.string.account_signed_out)
             }
-            Text(status, color = c.textDim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier())
+            ListText(status, color = c.textDim, fontSize = 12.sp, textAlign = TextAlign.Center)
         }
         item { Field(R.string.field_server, server, KeyboardType.Uri) { server = it } }
         item { Field(R.string.field_user, user, KeyboardType.Email) { user = it } }
         item { Field(R.string.field_password, password, KeyboardType.Password, password = true) { password = it } }
-        error?.let { msg -> item { Text(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4, modifier = textItemModifier()) } }
+        error?.let { msg -> item { ListText(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4) } }
         item {
             Button(
                 onClick = {
@@ -349,38 +349,38 @@ private fun SettingsList(content: TransformingLazyColumnScope.() -> Unit) {
 
 @Composable
 private fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
-    // Looks like Wear's ListHeader, but as a plain text item: it only shrinks when the title itself would reach
-    // the round edge (ListHeader would shrink with the whole row width at the top of the page).
-    Text(
+    // Looks like Wear's ListHeader, but as a plain text item: only lines that would reach the round edge shrink
+    // (ListHeader would shrink with the whole row width at the top of the page).
+    ListText(
         stringResource(title),
         color = LocalAnkiColors.current.text,
         style = MaterialTheme.typography.titleMedium,
         textAlign = TextAlign.Center,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
-        modifier = textItemModifier().semantics { heading() }.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 12.dp),
+        modifier = Modifier.semantics { heading() }.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 12.dp),
     )
 }
 
 @Composable
 private fun TransformingLazyColumnItemScope.Group(@StringRes title: Int) {
     val c = LocalAnkiColors.current
-    Text(
+    ListText(
         stringResource(title),
         color = c.accent,
         fontSize = 13.sp,
-        modifier = textItemModifier().fillMaxWidth().padding(start = 12.dp, top = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp),
     )
 }
 
 @Composable
 private fun TransformingLazyColumnItemScope.Note(@StringRes text: Int) {
-    Text(
+    ListText(
         stringResource(text),
         color = LocalAnkiColors.current.textDim,
         fontSize = 11.sp,
         textAlign = TextAlign.Center,
-        modifier = textItemModifier().padding(horizontal = 8.dp),
+        modifier = Modifier.padding(horizontal = 8.dp),
     )
 }
 
