@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -36,6 +37,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
@@ -147,6 +150,10 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
     val s by store.flow.collectAsState()
     // Deliberately without remember: read fresh when returning from the sign-in page.
     val account = repo.account
+    val view = LocalView.current
+    val hasStatusBar = remember(view) {
+        (ViewCompat.getRootWindowInsets(view)?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top ?: 0) > 0
+    }
 
     SettingsList {
         item { Header(page?.title ?: R.string.settings) }
@@ -160,6 +167,11 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                 item { ChoiceRow(extraChoice, s, onNavigate) }
                 item { Toggle(R.string.set_scrollbar, s.showScrollbar) { v -> store.update { it.copy(showScrollbar = v) } } }
                 item { Toggle(R.string.set_keep_screen_on, s.keepScreenOn) { v -> store.update { it.copy(keepScreenOn = v) } } }
+                // Only where the device has a status bar at all (Android watches without Wear OS); stays visible
+                // while switched on, because the bar then no longer takes up space.
+                if (hasStatusBar || s.hideStatusBar) {
+                    item { Toggle(R.string.set_hide_status_bar, s.hideStatusBar) { v -> store.update { it.copy(hideStatusBar = v) } } }
+                }
             }
 
             SettingsPage.RATING -> {
