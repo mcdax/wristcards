@@ -7,8 +7,8 @@ name: Tests
 # End-to-end tests: boots a Wear OS emulator, installs the debug build with the demo collection and drives the app
 # from outside via adb: gesture test (25 cases; the full grid is the JVM GesturesTest) and flow test
 # (sync with a real Anki sync server, rendering, rating, undo, conflict).
-# Runs on Wear OS 7 (like the target watch), Wear OS 5 (older generation still in wide use) and Wear OS 4 and 3
-# (oldest supported, Android 11 = minSdk 30).
+# Runs on Wear OS 7 (like the target watch), Wear OS 5 (older generation still in wide use), Wear OS 4 and 3
+# (oldest supported, Android 11 = minSdk 30) and on Android 11 without Wear OS (watches with plain Android).
 # The combined result is posted as commit status "tests" on the tested commit, which branch protection
 # requires before a pull request can be merged.
 on:
@@ -192,6 +192,12 @@ jobs:
             api: "30"
             tag: android-wear
             arch: x86
+          # Android 11 without Wear OS, like the OPPO watch from #39/#41: a plain image on the same square
+          # 454 x 454 display at 320 dpi (the Wear profile also leaves out the navigation bar, as on that watch).
+          # It has a status bar and a lock screen; back is only the back key.
+          - name: android-11-watch
+            api: "30"
+            tag: default
     name: ${{ matrix.name }}
     env:
       SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.tag }};${{ matrix.arch || 'x86_64' }}
@@ -283,6 +289,8 @@ jobs:
             adb shell date "@$(date +%s)"
           fi
           echo "runner $(date -u +%FT%TZ) emulator $(adb shell date -u +%FT%TZ)"
+          # Plain Android images boot to a lock screen (Wear OS images have none); the screen then stays on.
+          adb shell wm dismiss-keyguard
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
@@ -333,7 +341,7 @@ jobs:
           elif [ "${{ needs.emulator.result }}" != success ]; then
             state=failure; text="Emulator tests failed, see run"
           else
-            state=success; text="Unit, gesture and flow tests passed (Wear OS 7, 5, 4 and 3)"
+            state=success; text="Unit, gesture and flow tests passed (Wear OS 7, 5, 4, 3 and Android 11 watch)"
           fi
           gh api "repos/${{ github.repository }}/statuses/${{ needs.start.outputs.sha }}" -f state="$state" -f context=tests \
             -f description="$text" -f target_url="$RUN_URL"

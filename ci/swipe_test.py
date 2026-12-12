@@ -244,7 +244,9 @@ subprocess.run(["adb", "-s", SERIAL, "shell", "cat > /data/local/tmp/settings.xm
                input=PREFS, text=True, timeout=20, check=True)
 sh(f"am force-stop {PKG}; {RUN_AS} 'mkdir -p shared_prefs files; cp /data/local/tmp/settings.xml shared_prefs/settings.xml';"
    " input keyevent WAKEUP; svc power stayon true")
-print("Android", sh("getprop ro.build.version.release").strip(), f"(SDK {SDK}) | deck", DECK, "| gestures via",
+WEAR = "true" in sh("pm has-feature android.hardware.type.watch && echo true || true")
+print("Android", sh("getprop ro.build.version.release").strip(), f"(SDK {SDK})", "Wear OS" if WEAR else "without Wear OS",
+      "| deck", DECK, "| gestures via",
       EVDEV.describe() if EVDEV else "input", flush=True)
 
 
