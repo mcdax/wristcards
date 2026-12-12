@@ -25,12 +25,15 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraphBuilder
@@ -41,7 +44,7 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
-import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.RadioButtonDefaults
 import androidx.wear.compose.material3.SwitchButton
@@ -246,14 +249,15 @@ private fun DeckPickScreen(decks: List<DeckTreeNode>) {
         item { Header(R.string.set_hidden_decks) }
         item { Note(R.string.hidden_decks_hint) }
         items(decks, key = { it.deckId }) { deck ->
+            val indent = 8.dp * (deck.level - 1)
             SwitchButton(
                 checked = deck.deckId in s.hiddenDecks,
                 onCheckedChange = {
                     store.update { it.copy(hiddenDecks = it.hiddenDecks.toggle(deck.deckId)) }
                 },
                 colors = switchColors(),
-                modifier = itemModifier().fillMaxWidth().padding(start = 8.dp * (deck.level - 1)),
-                transformation = itemTransformation(),
+                modifier = itemModifier(indent).fillMaxWidth().padding(start = indent),
+                transformation = itemTransformation(indent),
                 label = { Text(deck.name, maxLines = 2) },
             )
         }
@@ -281,12 +285,12 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 Account.BuiltIn -> stringResource(R.string.account_built_in)
                 Account.SignedOut -> stringResource(R.string.account_signed_out)
             }
-            Text(status, color = c.textDim, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier().fillMaxWidth())
+            ListText(status, color = c.textDim, fontSize = 12.sp, textAlign = TextAlign.Center)
         }
         item { Field(R.string.field_server, server, KeyboardType.Uri) { server = it } }
         item { Field(R.string.field_user, user, KeyboardType.Email) { user = it } }
         item { Field(R.string.field_password, password, KeyboardType.Password, password = true) { password = it } }
-        error?.let { msg -> item { Text(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4, modifier = textItemModifier()) } }
+        error?.let { msg -> item { ListText(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4) } }
         item {
             Button(
                 onClick = {
@@ -345,28 +349,38 @@ private fun SettingsList(content: TransformingLazyColumnScope.() -> Unit) {
 
 @Composable
 private fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
-    ListHeader(modifier = itemModifier(), transformation = itemTransformation()) { Text(stringResource(title), color = LocalAnkiColors.current.text) }
+    // Looks like Wear's ListHeader, but as a plain text item: only lines that would reach the round edge shrink
+    // (ListHeader would shrink with the whole row width at the top of the page).
+    ListText(
+        stringResource(title),
+        color = LocalAnkiColors.current.text,
+        style = MaterialTheme.typography.titleMedium,
+        textAlign = TextAlign.Center,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { heading() }.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 12.dp),
+    )
 }
 
 @Composable
 private fun TransformingLazyColumnItemScope.Group(@StringRes title: Int) {
     val c = LocalAnkiColors.current
-    Text(
+    ListText(
         stringResource(title),
         color = c.accent,
         fontSize = 13.sp,
-        modifier = textItemModifier().fillMaxWidth().padding(start = 12.dp, top = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp),
     )
 }
 
 @Composable
 private fun TransformingLazyColumnItemScope.Note(@StringRes text: Int) {
-    Text(
+    ListText(
         stringResource(text),
         color = LocalAnkiColors.current.textDim,
         fontSize = 11.sp,
         textAlign = TextAlign.Center,
-        modifier = textItemModifier().fillMaxWidth().padding(horizontal = 8.dp),
+        modifier = Modifier.padding(horizontal = 8.dp),
     )
 }
 
@@ -411,9 +425,11 @@ private fun TransformingLazyColumnItemScope.Field(
     onChange: (String) -> Unit,
 ) {
     val c = LocalAnkiColors.current
-    val t = itemTransformation()
+    // Only as small as the round edge requires: a shrunken field makes the value hard to read.
+    val t = itemTransformation(wearShrink = false)
     val shape = RoundedCornerShape(15.dp)
-    androidx.compose.foundation.layout.Column(itemModifier().fillMaxWidth()) {
+    // Label and field shrink together towards the round edge.
+    androidx.compose.foundation.layout.Column(itemModifier(wearShrink = false).fillMaxWidth().transformedContainer(t)) {
         Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.transformedContent(t).padding(start = 12.dp, bottom = 2.dp))
         // Tapping opens the watch keyboard.
         BasicTextField(
@@ -426,7 +442,7 @@ private fun TransformingLazyColumnItemScope.Field(
             keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false, imeAction = ImeAction.Done),
             modifier = Modifier
                 .fillMaxWidth()
-                .transformedBackground(t, c.surface, shape)
+                .background(c.surface, shape)
                 .clip(shape)
                 .transformedContent(t)
                 .padding(horizontal = 14.dp, vertical = 10.dp),

@@ -106,14 +106,14 @@ internal fun DeckList(
                 sync == SyncState.NeedsConfirmation -> stringResource(R.string.sync_paused) to c.again
                 else -> stringResource(R.string.sync) to c.textDim
             }
-            Text(
+            ListText(
                 label,
                 color = color,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Normal,
                 // Wraps on small displays; centered lines stay inside the round top edge.
                 textAlign = TextAlign.Center,
-                modifier = textItemModifier()
+                modifier = Modifier
                     // Moves along visibly when pulling down.
                     .padding(top = with(density) { pull.coerceAtMost(threshold * 1.2f).toDp() } / 2)
                     .clip(RoundedCornerShape(50))
@@ -123,7 +123,7 @@ internal fun DeckList(
         }
         if (sync is SyncState.Failed) {
             item {
-                Text(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3, modifier = textItemModifier())
+                ListText(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3)
             }
         }
         // Conflict: one side has to win, only on explicit request. Uploading needs a second confirmation.
@@ -131,12 +131,12 @@ internal fun DeckList(
         // so on small displays every button can be scrolled fully into view.
         if (sync == SyncState.NeedsConfirmation) {
             if (!confirmUpload) {
-                item { Text(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier()) }
+                item { ListText(stringResource(R.string.full_download_question), color = c.text, fontSize = 12.sp, textAlign = TextAlign.Center) }
                 item { ListPill(stringResource(R.string.full_download_confirm), c.again, c.background) { onResolveConflict(ConflictChoice.USE_SERVER) } }
                 item { ListPill(stringResource(R.string.full_upload_offer), c.surface, c.text) { confirmUpload = true } }
                 item { ListPill(stringResource(R.string.full_download_cancel), c.surface, c.text, onDismissFullDownload) }
             } else {
-                item { Text(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = textItemModifier()) }
+                item { ListText(stringResource(R.string.full_upload_warning), color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center) }
                 item {
                     ListPill(stringResource(R.string.full_upload_confirm), c.again, c.background) {
                         confirmUpload = false
@@ -148,7 +148,7 @@ internal fun DeckList(
         }
         // Legend for the three numbers on the right of each deck.
         if (settings.showLegend) item {
-            Text(
+            ListText(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = c.newCount)) { append(stringResource(R.string.legend_new)) }
                     append("  ·  ")
@@ -159,7 +159,6 @@ internal fun DeckList(
                 color = c.textDim,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
-                modifier = textItemModifier(),
             )
         }
         // arrangeDecks (DeckListPrefs.kt) applies hiding/pinning/collapsing.
@@ -172,11 +171,11 @@ internal fun DeckList(
         }
         // Access to the settings at the end of the list
         item {
-            Text(
+            ListText(
                 stringResource(R.string.open_settings),
                 color = c.textDim,
                 fontSize = 13.sp,
-                modifier = textItemModifier()
+                modifier = Modifier
                     .padding(top = 6.dp)
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onSettings)
@@ -230,13 +229,14 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     val deck = entry.deck
     val empty = deck.newCount + deck.learnCount + deck.reviewCount == 0
     val sub = entry.level > 1
-    val t = itemTransformation()
+    val indent = 10.dp * (entry.level - 1)
+    val t = itemTransformation(indent)
     val shape = RoundedCornerShape(15.dp)
     Row(
-        modifier = itemModifier()
+        modifier = itemModifier(indent)
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
-            .padding(start = 10.dp * (entry.level - 1))
+            .padding(start = indent)
             .transformedBackground(t, if (sub) c.subSurface else c.surface, shape)
             .clip(shape)
             .combinedClickable(onLongClick = onLongPress) { onOpen(deck) } // long press opens DeckMenu
