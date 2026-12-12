@@ -180,6 +180,45 @@ def native_title_bar_hidden():
             raise Failure("Android's native title bar is visible above the deck list")
 
 
+def system_bars():
+    """Frames (left, top, right, bottom) of the visible status and navigation bars; Wear OS has none."""
+    frames = set()
+    # Android 14 and later name the types statusBars and navigationBars, earlier versions ITYPE_...
+    pattern = (r"InsetsSource [^\n]*type=(?:statusBars|navigationBars|ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR)"
+               r" frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\] visible=true")
+    for match in re.finditer(pattern, sh("dumpsys window displays")):
+        left, top, right, bottom = map(int, match.groups())
+        if right > left and bottom > top:
+            frames.add((left, top, right, bottom))
+    return frames
+
+
+def clear_of_system_bars():
+    # From Android 15 an app is laid out behind the status and navigation bar. Wear OS has no such bars, so this
+    # step cannot fail there; on an Android watch without Wear OS they covered the sync line and the rating buttons.
+    bars = system_bars()
+
+    def check(where):
+        for node in ui_tree().iter("node"):
+            if node.get("package") != PKG or not node.get("text"):
+                continue
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
+            for left, top, right, bottom in bars:
+                if x1 < right and left < x2 and y1 < bottom and top < y2:
+                    raise Failure(f"{node.get('text')!r} {where} at {node.get('bounds')} is under the system bar"
+                                  f" at [{left},{top}][{right},{bottom}]")
+
+    start("Biology")
+    wait_for(r"\[(\.\.\.|…)\]")
+    sh("input tap 227 180")
+    wait_for(r"Good")
+    check("on the answer side")
+    start()
+    # The first deck: with bars the screen shows fewer decks, "Languages" may be below the fold.
+    wait_for(r"Geography")
+    check("in the deck list")
+
+
 def cloze():
     start("Biology")
     wait_for(r"\[(\.\.\.|…)\]")
@@ -314,6 +353,7 @@ print("Android", sh("getprop ro.build.version.release").strip(), "| server", END
 step("upload demo collection to the server", upload_demo)
 step("first start downloads the collection", first_sync)
 step("main activity has no native title bar", native_title_bar_hidden)
+step("content stays clear of the system bars", clear_of_system_bars)
 step("cloze shows a gap, then the answer", cloze)
 step("inline lists are stacked", lists)
 step("image arrives via media sync and is shown", image)
