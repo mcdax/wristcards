@@ -41,7 +41,7 @@
     <string name="set_buttons">答案按鈕</string>
     <string name="set_intervals">顯示間隔</string>
     <string name="set_keep_screen_on">保持螢幕常亮</string>
-    <string name="set_auto_rotate">旋轉螢幕</string>
+    <string name="set_lock_orientation">鎖定螢幕方向</string>
     <string name="set_hide_status_bar">隱藏狀態列</string>
     <string name="set_sync_open">啟動應用程式時同步</string>
     <string name="set_sync_exit">離開牌組後同步</string>

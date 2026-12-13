@@ -41,7 +41,7 @@
     <string name="set_buttons">Boutons de réponse</string>
     <string name="set_intervals">Afficher les intervalles</string>
     <string name="set_keep_screen_on">Écran toujours allumé</string>
-    <string name="set_auto_rotate">Rotation de l\'écran</string>
+    <string name="set_lock_orientation">Verrouiller l\'orientation</string>
     <string name="set_hide_status_bar">Masquer la barre d\'état</string>
     <string name="set_sync_open">Synchro au lancement</string>
     <string name="set_sync_exit">Synchro en quittant un paquet</string>

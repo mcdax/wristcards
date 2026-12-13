@@ -41,7 +41,7 @@
     <string name="set_buttons">Antwortknöpfe</string>
     <string name="set_intervals">Nächste Wiederholung auf Knöpfen</string>
     <string name="set_keep_screen_on">Bildschirm anlassen</string>
-    <string name="set_auto_rotate">Bildschirm drehen</string>
+    <string name="set_lock_orientation">Ausrichtung sperren</string>
     <string name="set_hide_status_bar">Statusleiste ausblenden</string>
     <string name="set_sync_open">Beim Start abgleichen</string>
     <string name="set_sync_exit">Nach dem Lernen abgleichen</string>

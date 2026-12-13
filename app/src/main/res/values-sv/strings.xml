@@ -41,7 +41,7 @@
     <string name="set_buttons">Svarsknappar</string>
     <string name="set_intervals">Visa intervall</string>
     <string name="set_keep_screen_on">Behåll skärmen tänd</string>
-    <string name="set_auto_rotate">Rotera skärmen</string>
+    <string name="set_lock_orientation">Lås orientering</string>
     <string name="set_hide_status_bar">Dölj statusfältet</string>
     <string name="set_sync_open">Synka vid appstart</string>
     <string name="set_sync_exit">Synka när du lämnar en kortlek</string>

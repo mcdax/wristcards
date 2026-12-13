@@ -44,8 +44,8 @@ data class AppSettings(
     // Bar at the edge when the card is longer than the screen
     val showScrollbar: Boolean = true,
     val keepScreenOn: Boolean = true,
-    // Follow the watch's auto-rotate; off = the app stays in the watch's normal orientation
-    val autoRotate: Boolean = false,
+    // Keep the watch's normal orientation even when system auto-rotate is on; off = follow the system setting
+    val lockOrientation: Boolean = false,
     // Android watches without Wear OS: hide the system status bar (swipe from the top shows it briefly)
     val hideStatusBar: Boolean = false,
     // Sync; both triggers off = manual only (tap/pull down)
@@ -117,7 +117,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("showScrollbar", s.showScrollbar)
             .putBoolean("showLegend", s.showLegend)
             .putBoolean("keepScreenOn", s.keepScreenOn)
-            .putBoolean("autoRotate", s.autoRotate)
+            .putBoolean("lockOrientation", s.lockOrientation)
             .putBoolean("hideStatusBar", s.hideStatusBar)
             .putBoolean("syncOnOpen", s.syncOnOpen)
             .putBoolean("syncOnDeckExit", s.syncOnDeckExit)
@@ -169,7 +169,9 @@ private fun read(p: SharedPreferences): AppSettings {
         showScrollbar = p.getBoolean("showScrollbar", d.showScrollbar),
         showLegend = p.getBoolean("showLegend", d.showLegend),
         keepScreenOn = p.getBoolean("keepScreenOn", d.keepScreenOn),
-        autoRotate = p.getBoolean("autoRotate", d.autoRotate),
+        // 1.0.2 had "autoRotate" (off = locked) and saved it for everyone who changed any setting; not migrated,
+        // so everyone starts with the new default: follow the system.
+        lockOrientation = p.getBoolean("lockOrientation", d.lockOrientation),
         hideStatusBar = p.getBoolean("hideStatusBar", d.hideStatusBar),
         syncOnOpen = p.getBoolean("syncOnOpen", d.syncOnOpen),
         syncOnDeckExit = p.getBoolean("syncOnDeckExit", d.syncOnDeckExit),

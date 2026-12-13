@@ -41,7 +41,7 @@
     <string name="set_buttons">Pulsanti risposta</string>
     <string name="set_intervals">Mostra intervalli</string>
     <string name="set_keep_screen_on">Schermo sempre acceso</string>
-    <string name="set_auto_rotate">Ruota schermo</string>
+    <string name="set_lock_orientation">Blocca orientamento</string>
     <string name="set_hide_status_bar">Nascondi barra di stato</string>
     <string name="set_sync_open">Sinc. all\'avvio dell\'app</string>
     <string name="set_sync_exit">Sinc. dopo aver lasciato un mazzo</string>

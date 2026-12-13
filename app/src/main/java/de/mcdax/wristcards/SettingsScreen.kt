@@ -167,7 +167,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                 item { ChoiceRow(extraChoice, s, onNavigate) }
                 item { Toggle(R.string.set_scrollbar, s.showScrollbar) { v -> store.update { it.copy(showScrollbar = v) } } }
                 item { Toggle(R.string.set_keep_screen_on, s.keepScreenOn) { v -> store.update { it.copy(keepScreenOn = v) } } }
-                item { Toggle(R.string.set_auto_rotate, s.autoRotate) { v -> store.update { it.copy(autoRotate = v) } } }
+                item { Toggle(R.string.set_lock_orientation, s.lockOrientation) { v -> store.update { it.copy(lockOrientation = v) } } }
                 // Only where the device has a status bar at all (Android watches without Wear OS); stays visible
                 // while switched on, because the bar then no longer takes up space.
                 if (hasStatusBar || s.hideStatusBar) {

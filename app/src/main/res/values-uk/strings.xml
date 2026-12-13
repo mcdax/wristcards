@@ -41,7 +41,7 @@
     <string name="set_buttons">Кнопки відповіді</string>
     <string name="set_intervals">Показувати інтервали</string>
     <string name="set_keep_screen_on">Не гасити екран</string>
-    <string name="set_auto_rotate">Поворот екрана</string>
+    <string name="set_lock_orientation">Фіксувати орієнтацію</string>
     <string name="set_hide_status_bar">Приховати рядок стану</string>
     <string name="set_sync_open">Синхр. під час запуску</string>
     <string name="set_sync_exit">Синхр. після виходу з колоди</string>

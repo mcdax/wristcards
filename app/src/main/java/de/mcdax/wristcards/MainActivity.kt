@@ -72,10 +72,10 @@ class MainActivity : ComponentActivity() {
         val previewCard = debugIntent?.getLongExtra("card", 0L)?.takeIf { it != 0L }
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
-        // Rotating with the wrist is rarely wanted while studying; only follow auto-rotate when switched on.
+        // Follows the system's auto-rotate; "Lock orientation" keeps the normal orientation even when it is on.
         lifecycleScope.launch {
-            SettingsStore.get(applicationContext).flow.map { it.autoRotate }.distinctUntilChanged().collect { rotate ->
-                requestedOrientation = if (rotate) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_NOSENSOR
+            SettingsStore.get(applicationContext).flow.map { it.lockOrientation }.distinctUntilChanged().collect { lock ->
+                requestedOrientation = if (lock) ActivityInfo.SCREEN_ORIENTATION_NOSENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
         }
         // Status bar of Android watches without Wear OS: hidden on request, a swipe from the top shows it briefly.

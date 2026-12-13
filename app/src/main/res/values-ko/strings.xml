@@ -41,7 +41,7 @@
     <string name="set_buttons">답변 버튼</string>
     <string name="set_intervals">간격 표시</string>
     <string name="set_keep_screen_on">화면 켜 두기</string>
-    <string name="set_auto_rotate">화면 회전</string>
+    <string name="set_lock_orientation">화면 방향 고정</string>
     <string name="set_hide_status_bar">상태 표시줄 숨기기</string>
     <string name="set_sync_open">앱 시작 시 동기화</string>
     <string name="set_sync_exit">덱을 나갈 때 동기화</string>
