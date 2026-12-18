@@ -1,5 +1,7 @@
 # Wristcards for Anki
 
+<a href="https://play.google.com/store/apps/details?id=de.mcdax.wristcards"><img src="docs/google-play-badge.png" alt="Get it on Google Play" height="80"></a>
+
 A standalone Wear OS app for studying Anki flashcards on your watch. It needs no phone app: cards, media and
 review progress come from your Anki server and your reviews are synced back. You need an account on an Anki
 server.
