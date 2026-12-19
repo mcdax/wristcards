@@ -356,9 +356,10 @@ def conflict():
 
 
 def work_jobs():
-    """Ids of the jobs WorkManager has planned for the app in the system's job scheduler."""
-    out = sh(f"dumpsys jobscheduler {PKG}")
-    return sorted(set(re.findall(r"JOB #\S+/(\d+):[^\n]*" + re.escape(PKG) + r"/androidx\.work\.", out)))
+    """Ids of the jobs WorkManager has planned for the app, and the job scheduler's lines about the app."""
+    out = sh("dumpsys jobscheduler")
+    ids = sorted(set(re.findall(r"JOB [^\s:]*/(\d+):[^\n]*" + re.escape(PKG) + r"/androidx\.work\.", out)))
+    return ids, [line.strip() for line in out.splitlines() if PKG in line][:12]
 
 
 def background_sync():
@@ -368,10 +369,10 @@ def background_sync():
     sync_outcome()
     sh("input keyevent HOME")
     time.sleep(2)
-    jobs = work_jobs()
+    jobs, lines = work_jobs()
     # The periodic sync and the run after the day rollover.
     if len(jobs) < 2:
-        raise Failure(f"want 2 planned background jobs, the job scheduler has {jobs}")
+        raise Failure(f"want 2 planned background jobs, found {jobs}; job scheduler lines: {lines}")
     # Meanwhile another client adds a card on the server.
     col, auth = server_client()
     note = col.new_note(col.models.by_name("Basic") or col.models.by_name("Einfach"))

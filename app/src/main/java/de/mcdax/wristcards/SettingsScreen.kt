@@ -196,12 +196,6 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                 item { Toggle(R.string.set_sync_open, s.syncOnOpen) { v -> store.update { it.copy(syncOnOpen = v) } } }
                 item { Toggle(R.string.set_sync_exit, s.syncOnDeckExit) { v -> store.update { it.copy(syncOnDeckExit = v) } } }
                 if (!s.syncOnOpen && !s.syncOnDeckExit) item { Note(R.string.set_sync_manual_hint) }
-                item {
-                    Toggle(R.string.set_background_sync, s.backgroundSync, R.string.set_background_sync_hint) { v ->
-                        store.update { it.copy(backgroundSync = v) }
-                        BackgroundSync.schedule(context)
-                    }
-                }
                 item { Toggle(R.string.set_cellular_sync, s.cellularSync, R.string.set_cellular_sync_hint) { v -> store.update { it.copy(cellularSync = v) } } }
                 item { ChoiceRow(mediaChoice, s, onNavigate) }
                 item {
@@ -211,6 +205,12 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                         Account.SignedOut -> stringResource(R.string.account_signed_out)
                     }
                     NavRow(R.string.set_account, label) { onNavigate("settings/account") }
+                }
+                item {
+                    Toggle(R.string.set_background_sync, s.backgroundSync, R.string.set_background_sync_hint) { v ->
+                        store.update { it.copy(backgroundSync = v) }
+                        BackgroundSync.schedule(context)
+                    }
                 }
             }
 
