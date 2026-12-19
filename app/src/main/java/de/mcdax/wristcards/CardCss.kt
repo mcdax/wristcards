@@ -449,13 +449,17 @@ internal const val INDENT_GUARD = '\u2060'
 
 /**
  * Writes text that keeps its whitespace in a form Html.fromHtml does not collapse: line breaks become `<br>`,
- * tabs become spaces up to the next tab stop, and a space that Html.fromHtml would drop (at the start of a line or
- * after another space) becomes `&nbsp;`. The other spaces stay normal, so long lines can still wrap there.
+ * tabs become spaces up to the next tab stop, and a run of spaces becomes `&nbsp;`s followed by one normal space.
+ * Long lines can still wrap at that last space, so a wrapped line starts with the next word, not with spaces.
+ * Indentation at the start of a line is all `&nbsp;`s.
  * [column] and [lastWasSpace] follow the text as Html.fromHtml will show it, across tags and modes.
  */
 internal class PreservedText(private val out: StringBuilder) {
     private var column = 0
     private var lastWasSpace = false
+    // Spaces not yet written, so a run can end in a normal space; written before anything else.
+    private var pending = 0
+    private var pendingAtLineStart = false
 
     fun newLine() {
         column = 0
@@ -519,13 +523,17 @@ internal class PreservedText(private val out: StringBuilder) {
                 }
                 c == BLOCK_MARKER_START -> {
                     // An image or audio becomes a block of its own; the text after it starts a new line.
+                    flush()
                     val close = (i until end).firstOrNull { text[it] == BLOCK_MARKER_END } ?: (end - 1)
                     out.append(text, i, close + 1)
                     newLine()
                     i = close
                 }
                 // Cloze markers and other private-use characters take no column.
-                c in '\uE000'..'\uF8FF' -> out.append(c)
+                c in '\uE000'..'\uF8FF' -> {
+                    flush()
+                    out.append(c)
+                }
                 c == '\u00A0' -> noBreakSpace(c.toString())
                 c.isHighSurrogate() && i + 1 < end && text[i + 1].isLowSurrogate() -> {
                     visible(text.substring(i, i + 2))
@@ -535,9 +543,12 @@ internal class PreservedText(private val out: StringBuilder) {
             }
             i++
         }
+        // A tag follows; the next text may be in another mode.
+        flush()
     }
 
     private fun lineBreak() {
+        flush()
         out.append("<br>")
         newLine()
     }
@@ -547,21 +558,36 @@ internal class PreservedText(private val out: StringBuilder) {
     }
 
     private fun space() {
-        if (column == 0) {
-            out.append(INDENT_GUARD).append("&nbsp;")
-            lastWasSpace = false
-        } else if (lastWasSpace) {
-            out.append("&nbsp;")
-            lastWasSpace = false
-        } else {
-            out.append(' ')
-            lastWasSpace = true
-        }
+        if (pending == 0) pendingAtLineStart = column == 0
+        pending++
         column++
+    }
+
+    private fun flush() {
+        if (pending == 0) return
+        when {
+            pendingAtLineStart -> {
+                out.append(INDENT_GUARD)
+                repeat(pending) { out.append("&nbsp;") }
+                lastWasSpace = false
+            }
+            // Html.fromHtml would drop a normal space right after another one.
+            lastWasSpace -> {
+                repeat(pending) { out.append("&nbsp;") }
+                lastWasSpace = false
+            }
+            else -> {
+                repeat(pending - 1) { out.append("&nbsp;") }
+                out.append(' ')
+                lastWasSpace = true
+            }
+        }
+        pending = 0
     }
 
     /** pre-line: spaces and tabs collapse like normal text; Html.fromHtml does that for a plain space. */
     private fun collapsibleSpace() {
+        flush()
         out.append(' ')
         if (column > 0 && !lastWasSpace) {
             column++
@@ -571,11 +597,12 @@ internal class PreservedText(private val out: StringBuilder) {
 
     /** A no-break space written by the editor; at the start of a line it is indentation, too. */
     private fun noBreakSpace(text: String) {
-        if (column == 0) out.append(INDENT_GUARD)
+        if (column == 0 && pending == 0) out.append(INDENT_GUARD)
         visible(text)
     }
 
     private fun visible(text: String) {
+        flush()
         out.append(text)
         column++
         lastWasSpace = false

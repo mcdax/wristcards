@@ -120,6 +120,12 @@ class CodeBlockTest {
         assertTrue(html.contains("word word"))
     }
 
+    @Test fun `a wrapped line starts with the next word`() {
+        // The only break opportunity in a run of spaces is its last one.
+        assertEquals("<pre>main.cpp&nbsp;&nbsp;&nbsp; #include</pre>", prepareStyledPage("<pre>main.cpp    #include</pre>").html)
+        assertEquals("<pre>a&nbsp;&nbsp; b</pre>", prepareStyledPage("<pre>a\tb</pre>").html)
+    }
+
     @Test fun `css white-space pre and pre-line`() {
         assertEquals("a  b\nc", shownPage("<div style=\"white-space: pre-wrap\">a  b\nc</div>"))
         assertEquals("a b\nc", shownPage("<span class=\"x\">a  b\nc</span>", ".x { white-space: pre-line }"))
