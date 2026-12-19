@@ -108,7 +108,7 @@ suspend fun dueCounts(context: Context): DueCounts = withContext(Dispatchers.IO)
     val cache = DueCache(context)
     if (!AnkiRepository.isLoaded) cache.counts(System.currentTimeMillis())?.let { return@withContext it }
     val snapshot = AnkiRepository.get(context).dueSnapshot()
-    cache.store(snapshot)
+    cache.store(context, snapshot)
     snapshot.counts
 }
 
@@ -155,12 +155,33 @@ class DueCache(context: Context) {
         prefs.edit().putLong("plannedDue", if (delay == null) 0 else due).apply()
     }
 
-    fun store(snapshot: DueSnapshot) {
+    fun invalidateTime(context: Context) {
+        prefs.edit().remove("at").remove("nextDayAt").remove("plannedDue").apply()
+        WorkManager.getInstance(context).cancelUniqueWork(DUE_REFRESH)
+    }
+
+    /** A foreground sync can change rollover even without an active complication. Drop pre-sync counts. */
+    fun synced(context: Context, day: AnkiDay) {
+        val previous = AnkiDay(nextDayAt, rolloverHour)
+        prefs.edit().remove("at").remove("nextDue")
+            .putLong("nextDayAt", day.nextDayAt).putInt("rolloverHour", day.rolloverHour).apply()
+        replanIfChanged(context, System.currentTimeMillis(), previous, day)
+    }
+
+    fun store(context: Context, snapshot: DueSnapshot) {
         val (now, counts, day, due) = snapshot
+        val previous = AnkiDay(nextDayAt, rolloverHour)
         prefs.edit().putLong("at", now).putLong("nextDue", due)
             .putLong("nextDayAt", day.nextDayAt).putInt("rolloverHour", day.rolloverHour)
             .putInt("new", counts.new).putInt("learn", counts.learn).putInt("review", counts.review)
             .putInt("studied", counts.studied).apply()
+        replanIfChanged(context, now, previous, day)
+    }
+
+    private fun replanIfChanged(context: Context, now: Long, previous: AnkiDay, day: AnkiDay) {
+        if (rolloverChanged(now, previous, day, java.time.ZoneId.systemDefault())) {
+            BackgroundSync.scheduleRollover(context, ExistingWorkPolicy.REPLACE)
+        }
     }
 }
 

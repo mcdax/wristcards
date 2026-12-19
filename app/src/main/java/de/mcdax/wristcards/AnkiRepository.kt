@@ -337,7 +337,15 @@ class AnkiRepository private constructor(private val context: Context) {
             else ->
                 return SyncResult.Failed(context.getString(R.string.unknown_sync, result.required.toString())) to null
         }
-        if (allowFullSync) refreshDueComplication(context) // Workers refresh after counting.
+        if (allowFullSync) {
+            // No active watch face is required to learn the collection's rollover on first download.
+            // A scheduling failure must not turn a completed sync into a sync error.
+            runCatching {
+                val day = AnkiDay(backend.schedTimingToday().nextDayAt * 1000, backend.getPreferences().scheduling.rollover)
+                DueCache(context).synced(context, day)
+            }.onFailure { android.util.Log.w("Wristcards", "Could not update rollover", it) }
+            refreshDueComplication(context)
+        }
         return SyncResult.Ok to auth
     }
 

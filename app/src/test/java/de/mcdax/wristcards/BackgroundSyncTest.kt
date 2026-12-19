@@ -131,4 +131,14 @@ class BackgroundSyncTest {
         assertTrue(canUseNetwork(false, false))
         assertTrue(canUseNetwork(true, true))
     }
+
+    @Test fun `replace a future fallback when the core reports a different boundary`() {
+        val now = at("2026-12-19T13:00")
+        val end = at("2026-12-20T04:00")
+        assertTrue(rolloverChanged(now, AnkiDay(0, 4), AnkiDay(end + hour, 5), berlin))
+        assertTrue(rolloverChanged(now, AnkiDay(end, 4), AnkiDay(end - hour, 4), berlin))
+        assertFalse(rolloverChanged(now, AnkiDay(0, 4), AnkiDay(end, 4), berlin))
+        // Do not cancel today's still pending refresh when counts are read in the five-minute margin.
+        assertFalse(rolloverChanged(end + 1, AnkiDay(end, 4), AnkiDay(end + 24 * hour, 4), berlin))
+    }
 }
