@@ -433,6 +433,7 @@ private fun entityCodePoint(name: String): Int? = when {
     name.startsWith("#") -> name.substring(1).toIntOrNull()
     name == "Tab" -> 9
     name == "NewLine" -> 10
+    name == "nbsp" -> 0xA0
     else -> null
 }
 
@@ -463,9 +464,12 @@ internal class PreservedText(private val out: StringBuilder) {
 
     /** Text with normal whitespace: only follows what Html.fromHtml will make of it. */
     fun followNormal(text: CharSequence, start: Int, end: Int) {
-        for (i in start until end) {
+        var i = start
+        while (i < end) {
             val c = text[i]
-            if (c == ' ' || c == '\n' || c == '\r' || c == '\t') {
+            val entity = if (c == '&') ENTITY.matchAt(text, i)?.takeIf { it.range.last < end } else null
+            val code = entity?.groupValues?.get(1)?.let { entityCodePoint(it) } ?: c.code
+            if (code == ' '.code || code == '\n'.code || code == '\r'.code || code == '\t'.code) {
                 if (column > 0 && !lastWasSpace) {
                     column++
                     lastWasSpace = true
@@ -474,6 +478,7 @@ internal class PreservedText(private val out: StringBuilder) {
                 column++
                 lastWasSpace = false
             }
+            i = (entity?.range?.last ?: i) + 1
         }
     }
 
@@ -497,6 +502,7 @@ internal class PreservedText(private val out: StringBuilder) {
                         10 -> lineBreak()
                         13 -> Unit // A carriage return reference shows nothing; a line break follows it.
                         32 -> if (mode == WhiteSpace.LINES) collapsibleSpace() else space()
+                        0xA0 -> noBreakSpace(entity.value)
                         else -> visible(entity.value)
                     }
                     if (entity != null) i = entity.range.last
@@ -510,6 +516,7 @@ internal class PreservedText(private val out: StringBuilder) {
                 }
                 // Cloze markers and other private-use characters take no column.
                 c in '\uE000'..'\uF8FF' -> out.append(c)
+                c == '\u00A0' -> noBreakSpace(c.toString())
                 c.isHighSurrogate() && i + 1 < end && text[i + 1].isLowSurrogate() -> {
                     visible(text.substring(i, i + 2))
                     i++
@@ -550,6 +557,12 @@ internal class PreservedText(private val out: StringBuilder) {
             column++
             lastWasSpace = true
         }
+    }
+
+    /** A no-break space written by the editor; at the start of a line it is indentation, too. */
+    private fun noBreakSpace(text: String) {
+        if (column == 0) out.append(INDENT_GUARD)
+        visible(text)
     }
 
     private fun visible(text: String) {

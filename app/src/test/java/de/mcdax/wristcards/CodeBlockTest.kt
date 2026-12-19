@@ -151,10 +151,16 @@ class CodeBlockTest {
         assertTrue(html.startsWith("<pre>$INDENT_GUARD&nbsp;"))
         assertFalse(INDENT_GUARD.isWhitespace())
         assertEquals("    x\n  y", shown(html))
+        // The editor writes indentation as no-break spaces.
+        assertTrue(prepareStyledPage("<pre>&nbsp;&nbsp;return x;</pre>").html.startsWith("<pre>$INDENT_GUARD&nbsp;&nbsp;"))
+        assertTrue(prepareStyledPage("<pre>&#160;x</pre>").html.startsWith("<pre>$INDENT_GUARD&#160;"))
+        assertTrue(prepareStyledPage("<pre>\u00A0x</pre>").html.startsWith("<pre>$INDENT_GUARD\u00A0"))
+        assertEquals("<p>&nbsp;x</p>", prepareStyledPage("<p>&nbsp;x</p>").html)
     }
 
     @Test fun `normal text inside a code block counts for tab stops`() {
         assertEquals("abc x", shownPage("<pre>a<span style=\"white-space:normal\">bc</span>\tx</pre>"))
+        assertEquals("<   x", shownPage("<pre><span style=\"white-space:normal\">&lt;</span>\tx</pre>"))
         assertEquals("a b c   x", shownPage("<pre>a<span style=\"white-space:normal\"> b \n c</span>\tx</pre>"))
     }
 
