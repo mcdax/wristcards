@@ -10,13 +10,44 @@ Unknown words are reported on stderr and make the run fail, so typos do not sile
 """
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from screens_config import CONFIG, DEVICES, displays  # noqa: E402
+from screens_config import CONFIG, DEVICES, displays, slug  # noqa: E402
+
+screens = CONFIG["screens"]
+# screens.json comes from the pull request (possibly a fork). Its names end up in file names, artifact names, job
+# names and the PR comment, so only plain names are accepted; the other jobs get this checked copy.
+SCREEN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ,.%()+-]{0,59}")
+GROUP_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
+problems = []
+if not isinstance(screens, list) or not 0 < len(screens) <= 100:
+    problems.append("screens must be a list of 1 to 100 screens")
+    screens = []
+for s in screens:
+    if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not SCREEN_NAME.fullmatch(s["name"]):
+        problems.append(f"screen name {s.get('name') if isinstance(s, dict) else s!r} (allowed: {SCREEN_NAME.pattern})")
+    elif not isinstance(s.get("group"), str) or not GROUP_NAME.fullmatch(s["group"]):
+        problems.append(f"group {s.get('group')!r} of {s['name']!r} (allowed: {GROUP_NAME.pattern})")
+try:
+    all_displays = displays()
+except (KeyError, TypeError, AttributeError) as e:
+    sys.exit(f"screens.json: invalid displays ({e!r})")
+if not 0 < len(all_displays) <= 20:
+    problems.append("1 to 20 displays")
+for d in all_displays:
+    if not isinstance(d.get("name"), str) or not SCREEN_NAME.fullmatch(d["name"]):
+        problems.append(f"display name {d.get('name')!r} (allowed: {SCREEN_NAME.pattern})")
+if not problems:
+    for kind, items in (("screen", [s["name"] for s in screens]), ("display", [d["name"] for d in all_displays])):
+        slugs = [slug(n) for n in items]
+        if len(set(slugs)) != len(slugs):
+            problems.append(f"two {kind}s with the same file name: {', '.join(sorted(items))}")
+if problems:
+    sys.exit("screens.json rejected: " + "; ".join(problems))
 
 words = [w.lower() for w in sys.argv[1].replace("/screens", " ").split()]
-screens = CONFIG["screens"]
 groups = sorted({s["group"] for s in screens}, key=[s["group"] for s in screens].index)
 names = {s["name"].lower().replace(" ", "-"): s["name"] for s in screens}
 

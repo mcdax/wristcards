@@ -8,6 +8,14 @@ name: Screenshots (before/after)
 # Besides the round Wear OS watch there are two emulators without a round display (ci/screens_config.py): a
 # square Wear OS watch and an upright Android watch without Wear OS. Each takes all chosen screens on one
 # runner of its own, parallel to the groups.
+#
+# Pull requests from forks work the same way. The pull request's code is untrusted, so permissions are per job:
+# - Jobs that build or run it (apks, shots) get a read-only token, no secrets, no stored git credentials, and
+#   never write a cache: caches written here (run on the default branch) would be restored by later runs.
+# - Only "ack" (reaction to the comment) and "publish" can write. They never check out or run code of the pull
+#   request; publish takes the screenshots as data and checks every file before using it (ci/screens_check.py).
+# - The pull request's ci/screens.json is data as well: the plan job checks it (ci/screens_plan.py) and hands the
+#   checked copy to the other jobs.
 on:
   issue_comment:
     types: [created]
@@ -21,11 +29,9 @@ on:
         required: false
         default: ""
 
+# Read-only by default; jobs that write ask for it themselves.
 permissions:
-  contents: write        # collages are stored on the pr-screenshots branch
-  pull-requests: write
-  issues: write
-  actions: write         # removes the intermediate artifacts of the run
+  contents: read
 
 concurrency:
   # Every PR comment starts this workflow; only real "/screens" runs share a group, so other comments
@@ -36,76 +42,113 @@ concurrency:
 env:
   EMULATOR_OPTIONS: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -camera-back none
   ANDROID_AVD_HOME: /home/runner/.android/avd
-  GH_TOKEN: ${{ github.token }}
 
 jobs:
+  # Rocket on the "/screens" comment. Own job: it is the only write the start of a run needs.
+  ack:
+    if: >-
+      github.event.issue.pull_request && startsWith(github.event.comment.body, '/screens') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: React to the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=rocket > /dev/null \
+            || echo "Could not react to the comment" >&2
+
   plan:
-    # Only for "/screens" comments on pull requests by people with write access (the PR code is built and run).
+    # Only for "/screens" comments on pull requests by people with write access (the PR code is built and run),
+    # or from the Actions tab (write access as well).
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.issue.pull_request && startsWith(github.event.comment.body, '/screens') &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     outputs:
       number: ${{ steps.pr.outputs.number }}
       head: ${{ steps.pr.outputs.head }}
       base: ${{ steps.pr.outputs.base }}
+      fork: ${{ steps.pr.outputs.fork }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Pull request
         id: pr
+        env:
+          PR: ${{ github.event.issue.number || inputs.pr }}
         run: |
-          pr=${{ github.event.issue.number || inputs.pr }}
-          gh api "repos/${{ github.repository }}/pulls/$pr" > pr.json
-          # Code from forks is never built here.
-          if [ "$(jq -r .head.repo.full_name pr.json)" != "${{ github.repository }}" ]; then
-            echo "Pull request from a fork; not building it." >&2; exit 1
-          fi
-          echo "number=$pr" >> "$GITHUB_OUTPUT"
-          echo "head=$(jq -r .head.sha pr.json)" >> "$GITHUB_OUTPUT"
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "Not a pull request number: $PR" >&2; exit 1; }
+          gh api "repos/${{ github.repository }}/pulls/$PR" > pr.json
+          head=$(jq -r .head.sha pr.json)
           # "Before" is where the pull request branched off, so only its own changes show up (the base
           # branch may have moved on since).
-          base=$(gh api "repos/${{ github.repository }}/compare/$(jq -r .base.sha pr.json)...$(jq -r .head.sha pr.json)" --jq .merge_base_commit.sha)
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event_name }}" = issue_comment ]; then
-            gh api "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=rocket > /dev/null || echo "Could not react to the comment" >&2
-          fi
+          base=$(gh api "repos/${{ github.repository }}/compare/$(jq -r .base.sha pr.json)...$head" --jq .merge_base_commit.sha)
+          [[ "$head" =~ ^[0-9a-f]{40}$ && "$base" =~ ^[0-9a-f]{40}$ ]] || { echo "Unexpected commits: $head $base" >&2; exit 1; }
+          # Pull requests from forks are built too (read-only, see the top), but must not fill shared caches.
+          fork=$([ "$(jq -r .head.repo.full_name pr.json)" = "${{ github.repository }}" ] && echo false || echo true)
+          { echo "number=$PR"; echo "head=$head"; echo "base=$base"; echo "fork=$fork"; } >> "$GITHUB_OUTPUT"
+          echo "Pull request #$PR, head $head, base $base, fork: $fork"
       - name: Plan
         id: plan
         env:
           SELECTION: ${{ github.event.comment.body || inputs.only }}
         run: |
           # The pull request's list of screens, so it can choose screens it adds itself (data only; the scripts
-          # stay those of main).
+          # stay those of main, and screens_plan.py rejects names that could be misused in paths or the comment).
           gh api "repos/${{ github.repository }}/contents/ci/screens.json?ref=${{ steps.pr.outputs.head }}" \
             -H "Accept: application/vnd.github.raw" > ci/screens.json
           # Separate assignment: inside echo "$(...)" a failing plan (unknown screen) would go unnoticed.
-          matrix=$(python3 ci/screens_plan.py "$(echo "$SELECTION" | head -1)")
+          matrix=$(python3 -I ci/screens_plan.py "$(echo "$SELECTION" | head -1)")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          mkdir -p plan && cp ci/screens.json plan/
+      # The checked screens.json for the other jobs, so they never fetch the pull request's copy themselves.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screens-json
+          path: plan/screens.json
+          retention-days: 1
 
+  # Builds the pull request's code: read-only token, no credentials kept, caches only read for forks.
   apks:
     needs: plan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
           path: tools
+          persist-credentials: false
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.plan.outputs.head }}
           path: after
+          persist-credentials: false
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.plan.outputs.base }}
           path: before
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
       # The runner image's SDK belongs to root; without this the cache cannot be restored into it.
       - run: sudo chown -R "$USER" /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: sdk-cache
         with:
           path: |
             /usr/local/lib/android/sdk/platforms/android-37.1
@@ -114,7 +157,18 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-37.1 build-tools;37.0.0"
+      # Saved right away, before any code of the pull request has run, and never for forks.
+      - uses: actions/cache/save@v6
+        if: steps.sdk-cache.outputs.cache-hit != 'true' && needs.plan.outputs.fork != 'true'
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-37.1
+            /usr/local/lib/android/sdk/build-tools/37.0.0
+          key: android-sdk-37.1-bt37.0.0
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Gradle's cache is saved after the build; a fork's build must not write it (default branch scope).
+          cache-read-only: ${{ needs.plan.outputs.fork == 'true' || github.ref_name != github.event.repository.default_branch }}
       # Built only if no APK of the same sources is cached; the base side is usually cached after the first run.
       # Neutral built-in account: it prefills the sign-in form in the screenshots; nothing is contacted.
       - name: APK before
@@ -125,6 +179,7 @@ jobs:
           sync-endpoint: https://sync.example.org/
           sync-user: demo
           sync-password: demo
+          save: ${{ needs.plan.outputs.fork != 'true' }}
       - name: APK after
         id: after
         uses: ./tools/.github/actions/debug-apk
@@ -133,6 +188,7 @@ jobs:
           sync-endpoint: https://sync.example.org/
           sync-user: demo
           sync-password: demo
+          save: ${{ needs.plan.outputs.fork != 'true' }}
       - name: Collect
         run: mkdir -p apks && cp "${{ steps.before.outputs.apk }}" apks/before.apk && cp "${{ steps.after.outputs.apk }}" apks/after.apk
       - uses: actions/upload-artifact@v7
@@ -150,14 +206,19 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: shots (${{ matrix.name }})
+    # Runs the pull request's APKs (in the emulator): read-only token, no credentials kept.
+    permissions:
+      contents: read
     env:
       SYSTEM_IMAGE: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v7
-      - name: Screens of the pull request
-        run: |
-          gh api "repos/${{ github.repository }}/contents/ci/screens.json?ref=${{ needs.plan.outputs.head }}" \
-            -H "Accept: application/vnd.github.raw" > ci/screens.json
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: screens-json
+          path: ci
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
@@ -214,8 +275,9 @@ jobs:
           sleep 20
           adb emu kill
           while pgrep -f qemu-system > /dev/null; do sleep 2; done
+      # Before the pull request's APKs run, and never for forks.
       - name: Save AVD cache
-        if: steps.avd-cache.outputs.cache-hit != 'true'
+        if: steps.avd-cache.outputs.cache-hit != 'true' && needs.plan.outputs.fork != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -236,36 +298,54 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell am get-config | head -1
       - name: Screenshots
+        env:
+          SCREENS: ${{ matrix.screens }}
+          DEVICE: ${{ matrix.device }}
         run: |
-          python3 ci/screens.py emulator-5554 apks/before.apk /tmp/demo/collection.anki2 shots/before "${{ matrix.screens }}" ${{ matrix.device }}
-          python3 ci/screens.py emulator-5554 apks/after.apk /tmp/demo/collection.anki2 shots/after "${{ matrix.screens }}" ${{ matrix.device }}
+          python3 -I ci/screens.py emulator-5554 apks/before.apk /tmp/demo/collection.anki2 shots/before "$SCREENS" "$DEVICE"
+          python3 -I ci/screens.py emulator-5554 apks/after.apk /tmp/demo/collection.anki2 shots/after "$SCREENS" "$DEVICE"
       - uses: actions/upload-artifact@v7
         with:
           name: shots-${{ matrix.name }}
           path: shots
           retention-days: 7
 
+  # The only job that writes to the repository. It checks out the default branch only (scripts from there) and
+  # never runs anything from the pull request: screenshots and screens.json are data, checked before use.
   publish:
     needs: [plan, shots]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # collages are stored on the pr-screenshots branch
+      pull-requests: write   # the comment with the collages
+      issues: write
+      actions: write         # removes the intermediate artifacts of the run
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
+      # Default branch for comments; the dispatched branch for runs from the Actions tab (write access needed).
       - uses: actions/checkout@v7
-      - name: Screens of the pull request
-        run: |
-          gh api "repos/${{ github.repository }}/contents/ci/screens.json?ref=${{ needs.plan.outputs.head }}" \
-            -H "Accept: application/vnd.github.raw" > ci/screens.json
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: screens-json
+          path: ci
       - uses: actions/download-artifact@v8
         with:
           pattern: shots-*
           merge-multiple: true
           path: shots
+      # Only <before|after>/<display>/<screen>.png of known displays and screens, real PNGs of sane size.
+      - name: Check screenshots
+        run: python3 -I ci/screens_check.py shots
       - name: Collages
         run: |
           python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow
-          /tmp/py/bin/python ci/collage.py shots/before shots/after collages
+          /tmp/py/bin/python -I ci/collage.py shots/before shots/after collages
       - name: Bundle
-        run: python3 ci/screens_bundle.py shots collages bundle
+        run: python3 -I ci/screens_bundle.py shots collages bundle
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots-pr-${{ needs.plan.outputs.number }}
@@ -275,7 +355,7 @@ jobs:
       - name: Remove intermediate artifacts
         run: |
           gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
-            --jq '.artifacts[] | select(.name | test("^(shots-|screens-apks$)")) | .id' \
+            --jq '.artifacts[] | select(.name | test("^(shots-|screens-apks$|screens-json$)")) | .id' \
             | xargs -r -I{} gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/{}"
       - name: Post collages
         run: |
@@ -291,7 +371,7 @@ jobs:
           existing=$(gh api "repos/${{ github.repository }}/issues/$pr/comments" --paginate \
             --jq '.[] | select(.body | startswith("<!-- wristcards-screens -->")) | .id' | tail -1)
           if [ -n "$existing" ]; then gh api "repos/${{ github.repository }}/issues/comments/$existing" --jq .body > old.md; fi
-          python3 ci/screens_comment.py "${existing:+old.md}" collages \
+          python3 -I ci/screens_comment.py "${existing:+old.md}" collages \
             "https://raw.githubusercontent.com/${{ github.repository }}/pr-screenshots/$dir" "${head:0:7}" > comment.md
           # Always a new comment at the end of the PR (with a notification); the previous one is removed afterwards.
           # Screens not taken in this run keep their block from it, and older images stay on the pr-screenshots branch.
