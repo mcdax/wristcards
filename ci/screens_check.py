@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Checks the screenshots of a /screens run before the publish job uses them.
+"""Checks the files a /screens run passes between jobs before they are used.
 
-Usage: screens_check.py <shots dir>
-The screenshots come from runners that ran the pull request's APKs, possibly from a fork, so the publish job
-(which can write to the repository) treats them as untrusted data. Accepted is only
-<shots dir>/<before|after>/<display>/<screen>.png for displays and screens of the checked ci/screens.json,
-as regular files (no links), real PNGs of limited file and pixel size. Anything else fails the run.
+Usage: screens_check.py shots <dir>       screenshots, before the collages job decodes them
+       screens_check.py collages <dir>    collages, before the publish job (which can write) posts them
+The screenshots come from runners that ran the pull request's APKs, possibly from a fork, so they are untrusted
+data, and so are the collages made from them. Accepted is only
+  shots:    <dir>/<before|after>/<display>/<screen>.png, real PNGs of limited file and pixel size
+  collages: <dir>/<screen>.jpg (real JPEGs of limited size) and <dir>/changes.json, {"<screen>": ["<display>", ...]}
+for screens and displays of the checked ci/screens.json, as regular files (no links). Anything else fails the run.
 """
+import json
 import os
 import struct
 import sys
@@ -16,44 +19,74 @@ from screens_config import CONFIG, displays, slug  # noqa: E402
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_SIDE = 4096
+MAX_FILES = 2000
 PNG = b"\x89PNG\r\n\x1a\n"
+JPEG = b"\xff\xd8\xff"
 
-root = sys.argv[1]
-display_slugs = {slug(d["name"]) for d in displays()}
+mode, root = sys.argv[1:3]
+display_names = [d["name"] for d in displays()]
+display_slugs = {slug(n) for n in display_names}
 screen_slugs = {slug(s["name"]) for s in CONFIG["screens"]}
 problems = []
-count = 0
+files = []
 if not os.path.isdir(root) or os.path.islink(root):
-    sys.exit(f"{root}: no screenshots")
+    sys.exit(f"{root}: missing")
+# Directories allowed at each depth below root, and the depth at which files are.
+dir_levels = {"shots": [{"before", "after"}, display_slugs], "collages": []}[mode]
 for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
     rel = os.path.relpath(dirpath, root)
-    parts = [] if rel == "." else rel.split(os.sep)
+    depth = 0 if rel == "." else len(rel.split(os.sep))
     for name in dirnames:
         path = os.path.join(dirpath, name)
-        allowed = {0: {"before", "after"}, 1: display_slugs}.get(len(parts), set())
+        allowed = dir_levels[depth] if depth < len(dir_levels) else set()
         if os.path.islink(path) or name not in allowed:
             problems.append(f"unexpected directory {os.path.relpath(path, root)}")
     dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
     for name in filenames:
         path = os.path.join(dirpath, name)
         shown = os.path.relpath(path, root)
-        if len(parts) != 2 or os.path.islink(path) or not os.path.isfile(path) \
-                or not name.endswith(".png") or name[:-4] not in screen_slugs:
+        if depth != len(dir_levels) or os.path.islink(path) or not os.path.isfile(path):
             problems.append(f"unexpected file {shown}")
-            continue
-        if os.path.getsize(path) > MAX_BYTES:
+        elif os.path.getsize(path) > MAX_BYTES:
             problems.append(f"{shown}: larger than {MAX_BYTES} bytes")
-            continue
-        with open(path, "rb") as f:
-            head = f.read(24)
+        else:
+            files.append((name, path, shown))
+if len(files) > MAX_FILES:
+    problems.append(f"{len(files)} files, at most {MAX_FILES}")
+    files = []
+
+jpgs = set()
+changes = None
+for name, path, shown in files:
+    with open(path, "rb") as f:
+        head = f.read(24)
+    if mode == "shots" and name.endswith(".png") and name[:-4] in screen_slugs:
         if len(head) < 24 or head[:8] != PNG or head[12:16] != b"IHDR":
             problems.append(f"{shown}: not a PNG")
             continue
         width, height = struct.unpack(">II", head[16:24])
         if not (0 < width <= MAX_SIDE and 0 < height <= MAX_SIDE):
             problems.append(f"{shown}: {width} x {height} px")
-            continue
-        count += 1
+    elif mode == "collages" and name.endswith(".jpg") and name[:-4] in screen_slugs:
+        if head[:3] != JPEG:
+            problems.append(f"{shown}: not a JPEG")
+        jpgs.add(name[:-4])
+    elif mode == "collages" and name == "changes.json" and os.path.getsize(path) <= 256 * 1024:
+        try:
+            changes = json.load(open(path))
+        except ValueError:
+            problems.append(f"{shown}: not JSON")
+    else:
+        problems.append(f"unexpected file {shown}")
+
+if mode == "collages" and not problems:
+    ok = isinstance(changes, dict) and all(
+        key in screen_slugs and isinstance(sizes, list) and all(s in display_names for s in sizes)
+        for key, sizes in changes.items())
+    if not ok:
+        problems.append("changes.json: not {screen: [display, ...]} of known screens and displays")
+    elif set(changes) != jpgs:
+        problems.append("changes.json and the collages name different screens")
 if problems:
-    sys.exit("Screenshots rejected:\n  " + "\n  ".join(problems))
-print("screenshots checked:", count)
+    sys.exit(f"{mode} rejected:\n  " + "\n  ".join(problems))
+print(f"{mode} checked:", len(files))

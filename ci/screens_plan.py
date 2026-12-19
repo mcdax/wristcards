@@ -19,7 +19,8 @@ from screens_config import CONFIG, DEVICES, displays, slug  # noqa: E402
 screens = CONFIG["screens"]
 # screens.json comes from the pull request (possibly a fork). Its names end up in file names, artifact names, job
 # names and the PR comment, so only plain names are accepted; the other jobs get this checked copy.
-SCREEN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ,.%()+-]{0,59}")
+SCREEN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .%()+-]{0,59}")  # no comma: the matrix lists screens with commas
+DISPLAY_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ,.%()+-]{0,59}")
 GROUP_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 problems = []
 if not isinstance(screens, list) or not 0 < len(screens) <= 100:
@@ -37,8 +38,8 @@ except (KeyError, TypeError, AttributeError) as e:
 if not 0 < len(all_displays) <= 20:
     problems.append("1 to 20 displays")
 for d in all_displays:
-    if not isinstance(d.get("name"), str) or not SCREEN_NAME.fullmatch(d["name"]):
-        problems.append(f"display name {d.get('name')!r} (allowed: {SCREEN_NAME.pattern})")
+    if not isinstance(d.get("name"), str) or not DISPLAY_NAME.fullmatch(d["name"]):
+        problems.append(f"display name {d.get('name')!r} (allowed: {DISPLAY_NAME.pattern})")
 if not problems:
     for kind, items in (("screen", [s["name"] for s in screens]), ("display", [d["name"] for d in all_displays])):
         slugs = [slug(n) for n in items]

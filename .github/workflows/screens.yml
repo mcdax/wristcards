@@ -13,7 +13,8 @@ name: Screenshots (before/after)
 # - Jobs that build or run it (apks, shots) get a read-only token, no secrets, no stored git credentials, and
 #   never write a cache: caches written here (run on the default branch) would be restored by later runs.
 # - Only "ack" (reaction to the comment) and "publish" can write. They never check out or run code of the pull
-#   request; publish takes the screenshots as data and checks every file before using it (ci/screens_check.py).
+#   request. The screenshots are decoded in the read-only "collages" job; publish only checks and posts the
+#   finished collages (ci/screens_check.py).
 # - The pull request's ci/screens.json is data as well: the plan job checks it (ci/screens_plan.py) and hands the
 #   checked copy to the other jobs.
 on:
@@ -36,7 +37,8 @@ permissions:
 concurrency:
   # Every PR comment starts this workflow; only real "/screens" runs share a group, so other comments
   # (e.g. "/test") cannot cancel a running screenshot run.
-  group: screens-${{ github.event.issue.number || inputs.pr }}-${{ github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/screens') }}
+  # Comments by people without write access get a group of their own and cannot cancel anything.
+  group: screens-${{ github.event.issue.number || inputs.pr }}-${{ github.event_name != 'issue_comment' || (startsWith(github.event.comment.body, '/screens') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) }}
   cancel-in-progress: true
 
 env:
@@ -310,10 +312,51 @@ jobs:
           path: shots
           retention-days: 7
 
-  # The only job that writes to the repository. It checks out the default branch only (scripts from there) and
-  # never runs anything from the pull request: screenshots and screens.json are data, checked before use.
-  publish:
+  # Decodes the screenshots (untrusted data from the runners that ran the pull request's APKs) into collages.
+  # Read-only, so a malformed image cannot reach a write token; publish gets only the finished collages.
+  collages:
     needs: [plan, shots]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: screens-json
+          path: ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: shots-*
+          merge-multiple: true
+          path: shots
+      # Only <before|after>/<display>/<screen>.png of known displays and screens, real PNGs of sane size.
+      - name: Check screenshots
+        run: python3 -I ci/screens_check.py shots shots
+      - name: Collages
+        run: |
+          python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow
+          /tmp/py/bin/python -I ci/collage.py shots/before shots/after collages
+      - name: Bundle
+        run: python3 -I ci/screens_bundle.py shots collages bundle
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-pr-${{ needs.plan.outputs.number }}
+          path: bundle
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screens-collages
+          path: collages
+          retention-days: 1
+
+  # The only job that writes to the repository. It checks out the workflow's own commit (default branch for
+  # comments) and runs nothing from the pull request; the collages are checked again before they are used.
+  publish:
+    needs: [plan, collages]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     permissions:
@@ -329,47 +372,38 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
+        if: needs.collages.result == 'success'
         with:
           name: screens-json
           path: ci
       - uses: actions/download-artifact@v8
+        if: needs.collages.result == 'success'
         with:
-          pattern: shots-*
-          merge-multiple: true
-          path: shots
-      # Only <before|after>/<display>/<screen>.png of known displays and screens, real PNGs of sane size.
-      - name: Check screenshots
-        run: python3 -I ci/screens_check.py shots
-      - name: Collages
-        run: |
-          python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow
-          /tmp/py/bin/python -I ci/collage.py shots/before shots/after collages
-      - name: Bundle
-        run: python3 -I ci/screens_bundle.py shots collages bundle
-      - uses: actions/upload-artifact@v7
-        with:
-          name: screenshots-pr-${{ needs.plan.outputs.number }}
-          path: bundle
-          retention-days: 14
-      # Only the bundle above is meant for people; the per-group and APK artifacts were just for passing data on.
-      - name: Remove intermediate artifacts
-        run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
-            --jq '.artifacts[] | select(.name | test("^(shots-|screens-apks$|screens-json$)")) | .id' \
-            | xargs -r -I{} gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/{}"
+          name: screens-collages
+          path: collages
+      # Only <screen>.jpg of known screens and a changes.json naming known screens and displays.
+      - name: Check collages
+        if: needs.collages.result == 'success'
+        run: python3 -I ci/screens_check.py collages collages
       - name: Post collages
+        if: needs.collages.result == 'success'
         run: |
           pr=${{ needs.plan.outputs.number }}; head=${{ needs.plan.outputs.head }}; dir="pr-$pr/${head:0:7}"
-          git clone --quiet --depth 1 --branch pr-screenshots "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" store \
+          # Token as a header for this command only, not stored in the clone's remote URL.
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0); echo "::add-mask::$auth"
+          header="http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"
+          url="https://github.com/${{ github.repository }}"
+          git -c "$header" clone --quiet --depth 1 --branch pr-screenshots "$url" store \
             || { git init --quiet store && git -C store checkout --quiet --orphan pr-screenshots \
-                 && git -C store remote add origin "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}"; }
+                 && git -C store remote add origin "$url"; }
           mkdir -p "store/$dir" && cp collages/*.jpg "store/$dir/"
           git -C store add -A
           git -C store -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -m "Screenshots for #$pr at ${head:0:7}"
-          git -C store push --quiet origin HEAD:pr-screenshots
+          git -C store -c "$header" push --quiet origin HEAD:pr-screenshots
+          # Only the bot's own comment: anyone can post a comment with the marker.
           existing=$(gh api "repos/${{ github.repository }}/issues/$pr/comments" --paginate \
-            --jq '.[] | select(.body | startswith("<!-- wristcards-screens -->")) | .id' | tail -1)
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- wristcards-screens -->"))) | .id' | tail -1)
           if [ -n "$existing" ]; then gh api "repos/${{ github.repository }}/issues/comments/$existing" --jq .body > old.md; fi
           python3 -I ci/screens_comment.py "${existing:+old.md}" collages \
             "https://raw.githubusercontent.com/${{ github.repository }}/pr-screenshots/$dir" "${head:0:7}" > comment.md
@@ -377,3 +411,10 @@ jobs:
           # Screens not taken in this run keep their block from it, and older images stay on the pr-screenshots branch.
           gh api "repos/${{ github.repository }}/issues/$pr/comments" -F body=@comment.md > /dev/null
           if [ -n "$existing" ]; then gh api -X DELETE "repos/${{ github.repository }}/issues/comments/$existing"; fi
+      # Only the bundle of the collages job is meant for people; the others were just for passing data on.
+      - name: Remove intermediate artifacts
+        if: always()
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+            --jq '.artifacts[] | select(.name | test("^(shots-|screens-apks$|screens-json$|screens-collages$)")) | .id' \
+            | xargs -r -I{} gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/{}"
