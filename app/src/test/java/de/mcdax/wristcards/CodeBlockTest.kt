@@ -127,8 +127,10 @@ class CodeBlockTest {
         // Also when a tag (syntax highlighting) splits the run; spaces at the end of a line are dropped.
         assertEquals("<pre>a<b>&nbsp;&nbsp;&nbsp; b</b></pre>", prepareStyledPage("<pre>a <b>   b</b></pre>").html)
         assertEquals("<pre>a<br>b</pre>", prepareStyledPage("<pre>a  \nb  </pre>").html)
-        assertEquals("<pre>if (a&nbsp; < b)</pre>", prepareStyledPage("<pre>if (a  < b)</pre>").html)
-        assertEquals("<pre>a<&nbsp; b</pre>", prepareStyledPage("<pre>a<\tb</pre>").html)
+        assertEquals("<pre>if (a&nbsp; &lt; b)</pre>", prepareStyledPage("<pre>if (a  < b)</pre>").html)
+        assertEquals("<pre>a&lt;&nbsp; b</pre>", prepareStyledPage("<pre>a<\tb</pre>").html)
+        // Outside code a plain "<" stays as it was.
+        assertEquals("<p>a < b</p>", prepareStyledPage("<p>a < b</p>").html)
     }
 
     @Test fun `css white-space pre and pre-line`() {

@@ -539,6 +539,8 @@ internal class PreservedText(private val out: StringBuilder) {
                     out.append(c)
                 }
                 c == '\u00A0' -> noBreakSpace(c.toString())
+                // A plain "<" (no tag): escaped, so the HTML parser cannot take it with the following spaces as a tag.
+                c == '<' -> visible("&lt;")
                 c.isHighSurrogate() && i + 1 < end && text[i + 1].isLowSurrogate() -> {
                     visible(text.substring(i, i + 2))
                     i++
