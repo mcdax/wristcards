@@ -46,6 +46,8 @@
     <string name="set_sync_open">Beim Start abgleichen</string>
     <string name="set_sync_exit">Nach dem Lernen abgleichen</string>
     <string name="set_sync_manual_hint">Nur manuell: Sync antippen oder in der Deckliste nach unten ziehen.</string>
+    <string name="set_background_sync">Im Hintergrund abgleichen</string>
+    <string name="set_background_sync_hint">Hält die Zahlen auf dem Zifferblatt aktuell</string>
     <string name="set_cellular_sync">Auch über Mobilfunk abgleichen</string>
     <string name="set_cellular_sync_hint">WLAN und Handy-Verbindung werden immer genutzt</string>
     <string name="set_media">Bilder und Töne laden</string>

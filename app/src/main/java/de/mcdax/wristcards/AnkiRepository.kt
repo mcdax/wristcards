@@ -265,16 +265,17 @@ class AnkiRepository private constructor(private val context: Context) {
      * A full upload from the watch is deliberately never triggered, it would overwrite the server.
      * The core lock only covers the collection sync; waiting for Wi-Fi and the media sync
      * run alongside so you can keep studying meanwhile.
+     * [background]: no full sync at all (also not the first download) and no media; the app does those when opened.
      */
-    suspend fun sync(resolve: ConflictChoice? = null): SyncResult = withContext(Dispatchers.IO) {
+    suspend fun sync(resolve: ConflictChoice? = null, background: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
         networkLock.withLock {
             try {
                 onWifi {
                     val (result, auth) = lock.withLock {
                         invalidateRenderedCards()
-                        syncCollectionLocked(resolve)
+                        syncCollectionLocked(resolve, allowFullSync = !background)
                     }
-                    if (result == SyncResult.Ok && auth != null && settings.current.mediaMode != MediaMode.NONE) syncMedia(auth)
+                    if (!background && result == SyncResult.Ok && auth != null && settings.current.mediaMode != MediaMode.NONE) syncMedia(auth)
                     result
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -288,7 +289,7 @@ class AnkiRepository private constructor(private val context: Context) {
     }
 
     /** Collection sync under [lock]; also returns the sign-in (possibly switched to the AnkiWeb host). */
-    private fun syncCollectionLocked(resolve: ConflictChoice?): Pair<SyncResult, SyncAuth?> {
+    private fun syncCollectionLocked(resolve: ConflictChoice?, allowFullSync: Boolean): Pair<SyncResult, SyncAuth?> {
         var auth = login()
         val result = backend.syncCollection(auth, false)
         // On the first sync AnkiWeb names the responsible sync host. Full sync and media must go there,
@@ -303,7 +304,7 @@ class AnkiRepository private constructor(private val context: Context) {
             // FULL_DOWNLOAD: the watch has nothing of its own (first sync), downloading loses nothing.
             // FULL_SYNC: both sides have changes; one side loses, so only after asking.
             ChangesRequired.FULL_DOWNLOAD, ChangesRequired.FULL_SYNC -> {
-                if (result.required == ChangesRequired.FULL_SYNC && resolve == null) {
+                if (!allowFullSync || (result.required == ChangesRequired.FULL_SYNC && resolve == null)) {
                     return SyncResult.NeedsFullDownload to null
                 }
                 // Upload only if the user explicitly confirmed it for a conflict; never otherwise.
@@ -369,6 +370,11 @@ class AnkiRepository private constructor(private val context: Context) {
             "select count(distinct cid) from revlog where id > ? and type in (0, 1, 2, 3)", arrayOf(dayStartMs),
         ).result
         result.rowsList.firstOrNull()?.getFields(0)?.longValue?.toInt() ?: 0
+    }
+
+    /** When the current Anki day ends and the collection's rollover hour ("Next day starts at"). */
+    suspend fun ankiDay(): AnkiDay = io {
+        AnkiDay(backend.schedTimingToday().nextDayAt * 1000, backend.getPreferences().scheduling.rollover)
     }
 
     /** Once when choosing a deck; writes the config, so not per card. */

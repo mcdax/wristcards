@@ -63,30 +63,58 @@ fun visibleDueCounts(decks: List<anki.decks.DeckTreeNode>, hidden: Set<Long>): D
 
 /**
  * If the app is running anyway, the core computes fresh. Otherwise the last stored numbers apply,
- * as long as they are from the same day and at most [CACHE_MAX_AGE_MS] old: for three numbers, don't load
+ * as long as they are from the same Anki day and at most [CACHE_MAX_AGE_MS] old: for three numbers, don't load
  * the native library and open the collection every time.
  */
 suspend fun dueCounts(context: Context): DueCounts {
-    val prefs = context.getSharedPreferences("due_cache", Context.MODE_PRIVATE)
+    val cache = DueCache(context)
     val now = System.currentTimeMillis()
-    val today = java.time.LocalDate.now().toEpochDay()
-    if (!AnkiRepository.isLoaded && prefs.getLong("day", -1) == today && now - prefs.getLong("at", 0) < CACHE_MAX_AGE_MS) {
-        return DueCounts(prefs.getInt("new", 0), prefs.getInt("learn", 0), prefs.getInt("review", 0), prefs.getInt("studied", 0))
-    }
+    if (!AnkiRepository.isLoaded) cache.counts(now)?.let { return it }
     val hidden = SettingsStore.get(context).current.hiddenDecks
     val repo = withContext(Dispatchers.IO) { AnkiRepository.get(context) }
+    // The day first: if it rolls over while counting, the stored end of day has passed and the next request recounts.
+    val day = repo.ankiDay()
     val counts = visibleDueCounts(repo.decks(), hidden).copy(studied = repo.studiedToday())
-    prefs.edit().putLong("day", today).putLong("at", now)
-        .putInt("new", counts.new).putInt("learn", counts.learn).putInt("review", counts.review)
-        .putInt("studied", counts.studied).apply()
+    cache.store(now, counts, day)
     return counts
 }
 
-private const val CACHE_MAX_AGE_MS = 2 * 60 * 60 * 1000L
+/** Stored numbers may be shown only within the Anki day they were counted in and for at most this long. */
+const val CACHE_MAX_AGE_MS = 2 * 60 * 60 * 1000L
+
+/**
+ * Whether numbers counted at [cachedAt] still apply at [now]: same Anki day (before [nextDayAt]; 0 = unknown, as in
+ * caches from older versions) and at most [CACHE_MAX_AGE_MS] old. A clock set back makes them stale too.
+ */
+fun dueCacheFresh(now: Long, cachedAt: Long, nextDayAt: Long): Boolean =
+    now in cachedAt until nextDayAt && now - cachedAt < CACHE_MAX_AGE_MS
+
+/** Start of the next Anki day (epoch ms) and the collection's rollover hour. */
+data class AnkiDay(val nextDayAt: Long, val rolloverHour: Int)
+
+/** Last numbers for the watch face and the collection's day boundary, so neither needs the collection opened. */
+class DueCache(context: Context) {
+    private val prefs = context.getSharedPreferences("due_cache", Context.MODE_PRIVATE)
+
+    val nextDayAt: Long get() = prefs.getLong("nextDayAt", 0)
+    val rolloverHour: Int get() = prefs.getInt("rolloverHour", DEFAULT_ROLLOVER_HOUR)
+
+    fun counts(now: Long): DueCounts? =
+        if (!dueCacheFresh(now, prefs.getLong("at", 0), nextDayAt)) null
+        else DueCounts(prefs.getInt("new", 0), prefs.getInt("learn", 0), prefs.getInt("review", 0), prefs.getInt("studied", 0))
+
+    fun store(now: Long, counts: DueCounts, day: AnkiDay) {
+        prefs.edit().putLong("at", now)
+            .putLong("nextDayAt", day.nextDayAt).putInt("rolloverHour", day.rolloverHour)
+            .putInt("new", counts.new).putInt("learn", counts.learn).putInt("review", counts.review)
+            .putInt("studied", counts.studied).apply()
+    }
+}
 
 /**
  * Watch-face complication: number of open cards; tapping opens the app.
- * Updates after studying (leaving the app), after syncs (see [refreshDueComplication]) and otherwise every 30 min.
+ * Updates after studying (leaving the app), after syncs (see [refreshDueComplication], also from [BackgroundSync]),
+ * shortly after Anki's day rollover and otherwise every 30 min.
  */
 class DueComplicationService : SuspendingComplicationDataSourceService() {
 

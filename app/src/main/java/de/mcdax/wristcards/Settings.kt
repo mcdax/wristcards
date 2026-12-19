@@ -51,6 +51,8 @@ data class AppSettings(
     // Sync; both triggers off = manual only (tap/pull down)
     val syncOnOpen: Boolean = true,
     val syncOnDeckExit: Boolean = true,
+    // Every few hours and after Anki's day rollover, so the watch face counts what was studied elsewhere.
+    val backgroundSync: Boolean = true,
     // Wi-Fi and phone (Bluetooth) always work; the watch's own LTE only if allowed.
     val cellularSync: Boolean = false,
     val mediaMode: MediaMode = MediaMode.ALL,
@@ -121,6 +123,7 @@ class SettingsStore private constructor(context: Context) {
             .putBoolean("hideStatusBar", s.hideStatusBar)
             .putBoolean("syncOnOpen", s.syncOnOpen)
             .putBoolean("syncOnDeckExit", s.syncOnDeckExit)
+            .putBoolean("backgroundSync", s.backgroundSync)
             .putBoolean("cellularSync", s.cellularSync)
             .putString("mediaMode", s.mediaMode.name)
             .putBoolean("confirmExit", s.confirmExit)
@@ -175,6 +178,7 @@ private fun read(p: SharedPreferences): AppSettings {
         hideStatusBar = p.getBoolean("hideStatusBar", d.hideStatusBar),
         syncOnOpen = p.getBoolean("syncOnOpen", d.syncOnOpen),
         syncOnDeckExit = p.getBoolean("syncOnDeckExit", d.syncOnDeckExit),
+        backgroundSync = p.getBoolean("backgroundSync", d.backgroundSync),
         // The earlier switch "wifiOnly" has nothing to migrate: LTE is now off by default.
         cellularSync = p.getBoolean("cellularSync", d.cellularSync),
         mediaMode = enum("mediaMode", d.mediaMode, MediaMode.entries.toTypedArray()),

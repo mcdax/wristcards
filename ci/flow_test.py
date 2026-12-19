@@ -83,6 +83,15 @@ def start(deck=None):
 
 def device_revlog():
     """(count, last ease) of the review log in the app's collection; the app is stopped first."""
+    db = device_db()
+    count, ease = db.execute(f"select count(*), (select ease from revlog where {REVIEWS} order by id desc limit 1)"
+                             f" from revlog where {REVIEWS}").fetchone()
+    db.close()
+    return count, ease
+
+
+def device_db():
+    """The app's collection, pulled from the device; the app is stopped first."""
     sh(f"am force-stop {PKG}")
     local = os.path.join(TMP, "device.anki2")
     for suffix in ("", "-wal"):
@@ -95,11 +104,7 @@ def device_revlog():
             continue
         if data:
             open(path, "wb").write(data)
-    db = sqlite3.connect(local)
-    count, ease = db.execute(f"select count(*), (select ease from revlog where {REVIEWS} order by id desc limit 1)"
-                             f" from revlog where {REVIEWS}").fetchone()
-    db.close()
-    return count, ease
+    return sqlite3.connect(local)
 
 
 def server_client():
@@ -350,6 +355,46 @@ def conflict():
         raise Failure(f"after using the server version the device has {count} reviews, want the server's 1")
 
 
+def work_jobs():
+    """Ids of the jobs WorkManager has planned for the app in the system's job scheduler."""
+    out = sh(f"dumpsys jobscheduler {PKG}")
+    return sorted(set(re.findall(r"JOB #\S+/(\d+):[^\n]*" + re.escape(PKG) + r"/androidx\.work\.", out)))
+
+
+def background_sync():
+    # The app only goes to the background: a force stop would drop its planned work until the next start.
+    start()
+    wait_for(r"Languages")
+    sync_outcome()
+    sh("input keyevent HOME")
+    time.sleep(2)
+    jobs = work_jobs()
+    # The periodic sync and the run after the day rollover.
+    if len(jobs) < 2:
+        raise Failure(f"want 2 planned background jobs, the job scheduler has {jobs}")
+    # Meanwhile another client adds a card on the server.
+    col, auth = server_client()
+    note = col.new_note(col.models.by_name("Basic") or col.models.by_name("Einfach"))
+    note.fields[0], note.fields[1] = "Added elsewhere", "arrives in the background"
+    col.add_note(note, col.decks.id("Languages::Spanish"))
+    col.sync_collection(auth, sync_media=False)
+    col.close()
+    # Run the planned jobs now instead of waiting hours (-f ignores the network and battery constraints).
+    sh("logcat -c")
+    for job in jobs:
+        sh(f"cmd jobscheduler run -f {PKG} {job}")
+    end = time.time() + 120
+    while "background sync: Ok" not in (log := sh("logcat -d -s Wristcards:I")):
+        if time.time() > end:
+            raise Failure(f"no successful background sync; log: {log[-1500:]!r}")
+        time.sleep(3)
+    db = device_db()
+    found = db.execute("select count() from notes where flds like 'Added elsewhere%'").fetchone()[0]
+    db.close()
+    if found != 1:
+        raise Failure(f"the card added on the server is {found} times in the app's collection, want 1")
+
+
 SDK = int(sh("getprop ro.build.version.sdk").strip())
 sh("cmd wifi set-wifi-enabled enabled >/dev/null 2>&1; cmd wifi connect-network AndroidWifi open >/dev/null 2>&1; true")
 print("Android", sh("getprop ro.build.version.release").strip(), "| server", ENDPOINT, flush=True)
@@ -368,6 +413,7 @@ step("conflict asks which version wins", conflict)
 # Undo first: it brings the card back for the second step.
 step("undo of the last card works on the finished screen", done_undo)
 step("back to decks is reachable after the last card", done_back_reachable)
+step("background sync brings changes from elsewhere", background_sync)
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"SUMMARY {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

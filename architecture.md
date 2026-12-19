@@ -10,6 +10,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 |---|---|---|
 | Data | `AnkiRepository.kt` | The only access to the core. All core calls are serialized via `lock` on `Dispatchers.IO`. Renders cards (with a small cache), rating, undo, sync, sign-in, deck list as `StateFlow`. |
 | | `SyncController.kt` | Starts syncs in the process scope (they survive an activity rebuild), holds `SyncState`. |
+| | `BackgroundSync.kt` | WorkManager: normal sync every 6 h and shortly after Anki's day rollover (no full sync, no media, not while the app is shown), then refreshes the complication; rollover planning as pure functions. |
 | | `CardText.kt` | HTML of a card page → `CardSide` made of `Block`s (text, image, IO image, audio). Pure functions. |
 | | `Media.kt` | `CardImages` (decoding, masks, native IO, LRU cache), `CardAudio` (playback, headphone rules). |
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
@@ -21,7 +22,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
 | | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |
 | | `FlatTransformation.kt`, `ScrollBar.kt` | Lists without edge effects and a straight scroll bar on displays that are not round. |
-| | `DueComplication.kt` | Watch-face complication (stored numbers, fresh only while the app is running or after 2 h). |
+| | `DueComplication.kt` | Watch-face complication (stored numbers, fresh while the app is running, after 2 h or once the Anki day rolls over). |
 
 ## Rules
 

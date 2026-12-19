@@ -46,6 +46,8 @@
     <string name="set_sync_open">Synchr. przy starcie aplikacji</string>
     <string name="set_sync_exit">Synchr. po wyjściu z talii</string>
     <string name="set_sync_manual_hint">Tylko ręcznie: dotknij Synchr. lub pociągnij w dół na liście talii.</string>
+    <string name="set_background_sync">Synchr. w tle</string>
+    <string name="set_background_sync_hint">Tarcza zegarka zawsze aktualna</string>
     <string name="set_cellular_sync">Synchr. przez sieć komórkową</string>
     <string name="set_cellular_sync_hint">Wi-Fi i telefon zawsze działają</string>
     <string name="set_media">Pobieraj multimedia</string>

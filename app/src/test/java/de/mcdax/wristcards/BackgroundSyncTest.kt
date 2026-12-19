@@ -1,0 +1,84 @@
+package de.mcdax.wristcards
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+class BackgroundSyncTest {
+    private val berlin = ZoneId.of("Europe/Berlin")
+    private fun at(text: String) = LocalDateTime.parse(text).atZone(berlin).toInstant().toEpochMilli()
+    private val hour = 60 * 60 * 1000L
+
+    @Test fun `the next rollover is the one the core reported while it lies ahead`() {
+        assertEquals(at("2026-12-20T05:00"), nextRolloverAt(at("2026-12-19T13:00"), at("2026-12-20T05:00"), 4, berlin))
+    }
+
+    @Test fun `without a known day end the rollover hour of today is used if still ahead`() {
+        assertEquals(at("2026-12-19T04:00"), nextRolloverAt(at("2026-12-19T01:30"), 0, 4, berlin))
+    }
+
+    @Test fun `after today's rollover the next one is tomorrow`() {
+        assertEquals(at("2026-12-20T04:00"), nextRolloverAt(at("2026-12-19T04:00"), 0, 4, berlin))
+        assertEquals(at("2026-12-20T04:00"), nextRolloverAt(at("2026-12-19T13:00"), 0, 4, berlin))
+    }
+
+    @Test fun `a day end that has passed falls back to the rollover hour`() {
+        // The stored end of yesterday's Anki day; the collection was not opened since.
+        assertEquals(at("2026-12-20T04:00"), nextRolloverAt(at("2026-12-19T13:00"), at("2026-12-19T04:00"), 4, berlin))
+    }
+
+    @Test fun `an implausibly distant day end is ignored`() {
+        assertEquals(at("2026-12-20T04:00"), nextRolloverAt(at("2026-12-19T13:00"), at("2026-12-25T04:00"), 4, berlin))
+    }
+
+    @Test fun `the rollover hour follows daylight saving time`() {
+        // Night of the switch to summer time (2027-03-28): 4:00 local is only 23 hours after the previous 4:00.
+        assertEquals(at("2027-03-28T04:00"), nextRolloverAt(at("2027-03-27T04:00"), 0, 4, berlin))
+        assertEquals(23 * hour, at("2027-03-28T04:00") - at("2027-03-27T04:00"))
+    }
+
+    @Test fun `the rollover run starts a few minutes after the new day`() {
+        val now = at("2026-12-19T23:00")
+        assertEquals(5 * hour + ROLLOVER_MARGIN_MS, rolloverDelay(now, 0, 4, berlin))
+    }
+
+    @Test fun `stored numbers apply within the same Anki day`() {
+        val counted = at("2026-12-19T13:00")
+        assertTrue(dueCacheFresh(at("2026-12-19T14:00"), counted, at("2026-12-20T04:00")))
+    }
+
+    @Test fun `stored numbers are stale after the Anki day rollover even if recent`() {
+        // Counted shortly before 4:00, asked shortly after: the old numbers must not be shown.
+        val counted = at("2026-12-20T03:50")
+        assertFalse(dueCacheFresh(at("2026-12-20T04:01"), counted, at("2026-12-20T04:00")))
+    }
+
+    @Test fun `stored numbers still apply after midnight before the rollover`() {
+        // The calendar day changed, the Anki day did not.
+        val counted = at("2026-12-19T23:30")
+        assertTrue(dueCacheFresh(at("2026-12-20T00:30"), counted, at("2026-12-20T04:00")))
+    }
+
+    @Test fun `stored numbers expire after two hours`() {
+        val counted = at("2026-12-19T10:00")
+        assertFalse(dueCacheFresh(counted + CACHE_MAX_AGE_MS, counted, at("2026-12-20T04:00")))
+    }
+
+    @Test fun `numbers without a known day end are stale`() {
+        // Caches written by older versions have no day end.
+        val counted = at("2026-12-19T10:00")
+        assertFalse(dueCacheFresh(counted + 60_000, counted, 0))
+    }
+
+    @Test fun `numbers from the future are stale`() {
+        // The clock was set back.
+        assertFalse(dueCacheFresh(at("2026-12-19T10:00"), at("2026-12-19T11:00"), at("2026-12-20T04:00")))
+    }
+
+    @Test fun `background sync is on by default`() {
+        assertTrue(AppSettings().backgroundSync)
+    }
+}

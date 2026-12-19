@@ -116,6 +116,8 @@ dependencies {
     implementation("androidx.wear.compose:compose-navigation:1.7.2")
     implementation("com.caverock:androidsvg-aar:1.4")
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
+    // Background sync for the watch face (periodic and after the day rollover); Apache 2.0.
+    implementation("androidx.work:work-runtime:2.12.0")
 
     // Pure JVM tests for logic without Android (deck list, numbers, text processing).
     testImplementation("junit:junit:4.13.2")

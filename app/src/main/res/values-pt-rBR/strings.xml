@@ -46,6 +46,8 @@
     <string name="set_sync_open">Sincr. ao abrir o app</string>
     <string name="set_sync_exit">Sincr. ao sair de um baralho</string>
     <string name="set_sync_manual_hint">Somente manual: toque em Sincr. ou puxe para baixo na lista de baralhos.</string>
+    <string name="set_background_sync">Sincr. em segundo plano</string>
+    <string name="set_background_sync_hint">Mantém o mostrador atualizado</string>
     <string name="set_cellular_sync">Sincr. por dados móveis</string>
     <string name="set_cellular_sync_hint">Wi-Fi e celular sempre funcionam</string>
     <string name="set_media">Baixar mídia</string>

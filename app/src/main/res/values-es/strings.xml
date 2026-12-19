@@ -46,6 +46,8 @@
     <string name="set_sync_open">Sincr. al abrir la app</string>
     <string name="set_sync_exit">Sincr. al salir de un mazo</string>
     <string name="set_sync_manual_hint">Solo manual: toca Sincr. o desliza hacia abajo en la lista de mazos.</string>
+    <string name="set_background_sync">Sincr. en segundo plano</string>
+    <string name="set_background_sync_hint">Mantiene la esfera al día</string>
     <string name="set_cellular_sync">Sincr. por datos móviles</string>
     <string name="set_cellular_sync_hint">Wi-Fi y teléfono siempre funcionan</string>
     <string name="set_media">Descargar multimedia</string>

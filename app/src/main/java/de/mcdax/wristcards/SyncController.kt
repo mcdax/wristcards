@@ -26,6 +26,9 @@ class SyncController private constructor(private val repo: AnkiRepository) {
     companion object {
         @Volatile private var instance: SyncController? = null
 
+        /** Whether the app is on screen; it syncs on its own then, so the background sync stays out. */
+        @Volatile var appVisible = false
+
         /** Debug builds only (screenshots): the deck list starts with the conflict prompt. */
         @Volatile var previewConflictOnStart = false
 
@@ -54,6 +57,30 @@ class SyncController private constructor(private val repo: AnkiRepository) {
             // Numbers after the sync; an error while reloading must not overwrite the sync status.
             runCatching { repo.decks() }
         }
+    }
+
+    /**
+     * Sync from [BackgroundSync], waiting for the result; null if a sync is already running (it is not repeated).
+     * The deck list sees it as running; afterwards it shows "Synced" only on success. Anything else leaves the
+     * previous state: a conflict is asked about by the app's own next sync, and an error in the background is
+     * nothing the user has to read later.
+     */
+    suspend fun syncInBackground(): SyncResult? {
+        val before: SyncState
+        synchronized(this) {
+            if (_state.value == SyncState.Running) return null
+            before = _state.value
+            _state.value = SyncState.Running
+        }
+        val result = try {
+            repo.sync(background = true)
+        } catch (e: Throwable) {
+            _state.compareAndSet(SyncState.Running, before)
+            throw e
+        }
+        _state.compareAndSet(SyncState.Running, if (result == SyncResult.Ok) SyncState.Done else before)
+        runCatching { repo.decks() }
+        return result
     }
 
     /** Debug builds only (screenshots): show the conflict prompt as if a sync had asked for it. */

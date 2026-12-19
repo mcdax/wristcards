@@ -46,6 +46,8 @@
     <string name="set_sync_open">앱 시작 시 동기화</string>
     <string name="set_sync_exit">덱을 나갈 때 동기화</string>
     <string name="set_sync_manual_hint">수동만: 동기화를 탭하거나 덱 목록에서 아래로 당기세요.</string>
+    <string name="set_background_sync">백그라운드에서 동기화</string>
+    <string name="set_background_sync_hint">워치 페이스를 최신 상태로 유지합니다</string>
     <string name="set_cellular_sync">모바일 데이터로 동기화</string>
     <string name="set_cellular_sync_hint">Wi-Fi와 휴대폰은 항상 사용됩니다</string>
     <string name="set_media">미디어 다운로드</string>

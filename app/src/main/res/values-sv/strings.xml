@@ -46,6 +46,8 @@
     <string name="set_sync_open">Synka vid appstart</string>
     <string name="set_sync_exit">Synka när du lämnar en kortlek</string>
     <string name="set_sync_manual_hint">Endast manuellt: tryck på Synk eller dra nedåt i kortlekslistan.</string>
+    <string name="set_background_sync">Synka i bakgrunden</string>
+    <string name="set_background_sync_hint">Håller urtavlan uppdaterad</string>
     <string name="set_cellular_sync">Synk via mobilnät</string>
     <string name="set_cellular_sync_hint">Wi-Fi och telefon fungerar alltid</string>
     <string name="set_media">Hämta media</string>
