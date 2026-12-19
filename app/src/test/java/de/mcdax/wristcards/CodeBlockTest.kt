@@ -1,6 +1,7 @@
 package de.mcdax.wristcards
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +18,7 @@ class CodeBlockTest {
             when {
                 token.startsWith("<br", ignoreCase = true) -> out.append('\n')
                 token.startsWith("<") -> Unit
-                token == "&nbsp;" -> out.append(' ')
+                token == "&nbsp;" -> out.append('\u00A0')
                 token == "&amp;" -> out.append('&')
                 token == "&lt;" -> out.append('<')
                 token == "&gt;" -> out.append('>')
@@ -26,7 +27,8 @@ class CodeBlockTest {
                 else -> out.append(token)
             }
         }
-        return out.toString().replace(' ', ' ')
+        // Image and audio markers become blocks of their own; the indentation guard has no width.
+        return out.toString().replace('\u00A0', ' ').replace(Regex("\uE010\\d+\uE011"), "|").replace("$INDENT_GUARD", "")
     }
 
     private fun shownPage(html: String, css: String = "") = shown(prepareStyledPage(html, css).html)
@@ -134,5 +136,42 @@ class CodeBlockTest {
         val page = prepareStyledPage(html)
         assertEquals(html, page.html.replace(Regex("""<wc[se]\d+/>"""), ""))
         assertNull(page.spans.values.firstNotNullOfOrNull { it.sizeEm })
+    }
+
+    @Test fun `code inside html size tags keeps the body text size`() {
+        assertEquals(listOf(1f), sizes("<pre><small>x</small></pre>"))
+        assertEquals(listOf(1f), sizes("<small><code>x</code></small>"))
+        assertEquals(listOf(1f), sizes("<sup><span><code>x</code></span></sup>"))
+        assertEquals(emptyList<Float>(), sizes("<small>x</small>"))
+    }
+
+    @Test fun `the indentation of the first line survives trimming`() {
+        // CardText trims whitespace at the edges of a text block, no-break spaces included.
+        val html = prepareStyledPage("<pre>    x\n  y</pre>").html
+        assertTrue(html.startsWith("<pre>$INDENT_GUARD&nbsp;"))
+        assertFalse(INDENT_GUARD.isWhitespace())
+        assertEquals("    x\n  y", shown(html))
+    }
+
+    @Test fun `normal text inside a code block counts for tab stops`() {
+        assertEquals("abc x", shownPage("<pre>a<span style=\"white-space:normal\">bc</span>\tx</pre>"))
+        assertEquals("a b c   x", shownPage("<pre>a<span style=\"white-space:normal\"> b \n c</span>\tx</pre>"))
+    }
+
+    @Test fun `pre-line collapses tabs and spaces`() {
+        assertEquals("a b\nc", shownPage("<div style=\"white-space:pre-line\">a\t\t b\nc</div>"))
+        assertEquals("a b\nc", shownPage("<div style=\"white-space:pre-line\">a&#9; b&#10;c</div>"))
+    }
+
+    @Test fun `numeric whitespace references`() {
+        assertEquals("a  b", shownPage("<pre>a&#32; b</pre>"))
+        assertEquals("a   b", shownPage("<pre>a&#009;b</pre>"))
+        assertEquals("a\nb", shownPage("<pre>a&#00010;b</pre>"))
+        assertEquals("a\nb", shownPage("<pre>a&#13;&#10;b</pre>"))
+        assertEquals("a\nb", shownPage("<pre>a&#x0A;b</pre>"))
+    }
+
+    @Test fun `an image inside a code block starts a new line`() {
+        assertEquals("ab|ab  c", shownPage("<pre>ab\uE0100\uE011ab\tc</pre>"))
     }
 }

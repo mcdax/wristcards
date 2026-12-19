@@ -95,6 +95,7 @@ private val CODE_OPEN = Regex("""<code\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val CODE_CLOSE = Regex("""</code>""", RegexOption.IGNORE_CASE)
 private val PRE_OPEN = Regex("""<pre\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val PRE_CLOSE = Regex("""</pre\s*>""", RegexOption.IGNORE_CASE)
+private val CODE_TAG = Regex("""<(/?)(pre|code)\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val HR_ANY = Regex("""<hr\b[^>]*>""", RegexOption.IGNORE_CASE)
 
 // Ultimate Geography uses these semantic classes for all four templates.
@@ -194,14 +195,22 @@ fun parseSide(html: String, css: String = "", audio: List<String?>, isAnswer: Bo
 private fun toBlocks(html: String, special: List<Block>, offsets: StyleOffsets): List<Block> {
     val out = mutableListOf<Block>()
     var pos = 0
+    // Code blocks and inline code continue after an image or audio inside them.
+    val openCode = ArrayList<String>()
     for (m in MARKER.findAll(html)) {
-        addText(out, html.substring(pos, m.range.first), offsets)
+        val part = html.substring(pos, m.range.first)
+        addText(out, openCode.joinToString("") + part, offsets)
+        for (tag in CODE_TAG.findAll(part)) {
+            if (tag.groupValues[1].isEmpty()) openCode += tag.value
+            else openCode.indexOfLast { it.startsWith("<" + tag.groupValues[2], ignoreCase = true) }
+                .takeIf { it >= 0 }?.let { openCode.removeAt(it) }
+        }
         val block = special[m.groupValues[1].toInt()]
         // Audio directly after text: its own line, but keep several audios together.
         out += block
         pos = m.range.last + 1
     }
-    addText(out, html.substring(pos), offsets)
+    addText(out, openCode.joinToString("") + html.substring(pos), offsets)
     return out
 }
 
