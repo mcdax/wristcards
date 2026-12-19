@@ -91,8 +91,10 @@ private val HIDDEN_DIV = Regex("""<div style="display:\s*none">[\s\S]*?</div>"""
 private val WHITESPACE = Regex("\\s+")
 private val LI_OPEN = Regex("""<li[^>]*>""", RegexOption.IGNORE_CASE)
 private val LIST_TAGS = Regex("""</?(ul|ol|li)[^>]*>""", RegexOption.IGNORE_CASE)
-private val CODE_OPEN = Regex("""<(code|pre)\b[^>]*>""", RegexOption.IGNORE_CASE)
-private val CODE_CLOSE = Regex("""</(code|pre)>""", RegexOption.IGNORE_CASE)
+private val CODE_OPEN = Regex("""<code\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val CODE_CLOSE = Regex("""</code>""", RegexOption.IGNORE_CASE)
+private val PRE_OPEN = Regex("""<pre\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val PRE_CLOSE = Regex("""</pre\s*>""", RegexOption.IGNORE_CASE)
 private val HR_ANY = Regex("""<hr\b[^>]*>""", RegexOption.IGNORE_CASE)
 
 // Ultimate Geography uses these semantic classes for all four templates.
@@ -259,7 +261,10 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
     val prepared = markClozes(html)
         .replace(LI_OPEN, "<br>• ")
         .replace(LIST_TAGS, "")
-        // Code as monospace; Html.fromHtml only knows <tt>.
+        // Code as monospace; Html.fromHtml only knows <tt>. A code block is a block of its own; its line breaks
+        // and spaces were already turned into <br> and &nbsp; by prepareStyledPage.
+        .replace(PRE_OPEN, "<div><tt>")
+        .replace(PRE_CLOSE, "</tt></div>")
         .replace(CODE_OPEN, "<tt>")
         .replace(CODE_CLOSE, "</tt>")
         .replace(HR_ANY, "<br>")

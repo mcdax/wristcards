@@ -1,0 +1,138 @@
+package de.mcdax.wristcards
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CodeBlockTest {
+    /**
+     * The text Html.fromHtml makes of [html], with `&nbsp;` shown as a space: `<br>` is a line break, other tags
+     * vanish, and a space or line break in the source is dropped after another one or at the start.
+     */
+    private fun shown(html: String): String {
+        val out = StringBuilder()
+        val tokens = Regex("""<br\s*/?>|<[^>]*>|&nbsp;|&amp;|&lt;|&gt;|&quot;|[\s\S]""", RegexOption.IGNORE_CASE)
+        for (token in tokens.findAll(html).map { it.value }) {
+            when {
+                token.startsWith("<br", ignoreCase = true) -> out.append('\n')
+                token.startsWith("<") -> Unit
+                token == "&nbsp;" -> out.append(' ')
+                token == "&amp;" -> out.append('&')
+                token == "&lt;" -> out.append('<')
+                token == "&gt;" -> out.append('>')
+                token == "&quot;" -> out.append('"')
+                token == " " || token == "\n" -> if (out.isNotEmpty() && out.last() != ' ' && out.last() != '\n') out.append(' ')
+                else -> out.append(token)
+            }
+        }
+        return out.toString().replace(' ', ' ')
+    }
+
+    private fun shownPage(html: String, css: String = "") = shown(prepareStyledPage(html, css).html)
+
+    private fun sizes(html: String, css: String = "") = prepareStyledPage(html, css).spans.values.mapNotNull { it.sizeEm }
+
+    // --- Size ---
+
+    @Test fun `a small code block is shown at the body text size`() {
+        // 14px would be 0.7, clamped to 0.75: too small on the watch.
+        assertEquals(emptyList<Float>(), sizes("""<pre style="font-size:14px">int x;</pre>"""))
+        assertEquals(emptyList<Float>(), sizes("""<code style="font-size:0.95em">x</code>"""))
+        assertEquals(emptyList<Float>(), sizes("<pre>x</pre>", "pre { font-size: 12px }"))
+    }
+
+    @Test fun `code in small text grows back to the body text size`() {
+        assertEquals(listOf(0.75f, 1f), sizes("""<div style="font-size:14px">a <code>b</code></div>"""))
+    }
+
+    @Test fun `elements inside a code block do not shrink it`() {
+        assertEquals(emptyList<Float>(), sizes("""<pre><span style="font-size:10px">x</span></pre>"""))
+        assertEquals(emptyList<Float>(), sizes("""<pre style="font-size:14px"><code style="font-size:80%">x</code></pre>"""))
+    }
+
+    @Test fun `large code keeps its size up to the usual limit`() {
+        assertEquals(listOf(1.2f), sizes("""<pre style="font-size:24px">x</pre>"""))
+        assertEquals(listOf(1.4f), sizes("""<code style="font-size:40px">x</code>"""))
+    }
+
+    @Test fun `text outside code keeps its small size`() {
+        assertEquals(listOf(0.75f), sizes("""<span style="font-size:14px">x</span>"""))
+    }
+
+    @Test fun `inline code keeps its background`() {
+        val style = prepareStyledPage("""<code style="background-color:#333">x</code>""").spans.values.single()
+        assertEquals(0xFF333333L, style.background)
+    }
+
+    // --- Whitespace ---
+
+    @Test fun `line breaks and aligned columns in a code block stay`() {
+        val code = "main.cpp    #include \"display.h\"\ndisplay.cpp #include \"display.h\"\ndisplay.h   #include \"gpio.h\""
+        assertEquals(code, shownPage("""<pre style="font-size:14px">$code</pre>"""))
+    }
+
+    @Test fun `without the fix the lines run together`() {
+        // What Html.fromHtml made of the same block before: one line, single spaces.
+        assertEquals("a b c", shown("<pre>a    b\nc</pre>"))
+        assertEquals("a    b\nc", shownPage("<pre>a    b\nc</pre>"))
+    }
+
+    @Test fun `the line break right after the pre tag is dropped`() {
+        assertEquals("x\ny", shownPage("<pre>\nx\ny</pre>"))
+        assertEquals("x", shownPage("<pre>\r\nx</pre>"))
+    }
+
+    @Test fun `windows and old mac line endings become one line break`() {
+        assertEquals("a\nb\nc", shownPage("<pre>a\r\nb\rc</pre>"))
+    }
+
+    @Test fun `empty lines stay`() {
+        assertEquals("a\n\nb", shownPage("<pre>a\n\nb</pre>"))
+    }
+
+    @Test fun `leading spaces of a line stay`() {
+        assertEquals("if (x) {\n    y();\n}", shownPage("<pre>if (x) {\n    y();\n}</pre>"))
+        assertEquals("a\n b", shownPage("<pre>a\n b</pre>"))
+    }
+
+    @Test fun `tabs go to the next tab stop`() {
+        assertEquals("ab  c\n    d", shownPage("<pre>ab\tc\n\td</pre>"))
+        assertEquals("ab  c", shownPage("<pre>ab&#9;c</pre>"))
+        // Entities and tags take one column or none.
+        assertEquals("&b  c", shownPage("<pre>&amp;b\tc</pre>"))
+        assertEquals("ab  c", shownPage("<pre><b>a</b>b\tc</pre>"))
+    }
+
+    @Test fun `existing non-breaking spaces stay`() {
+        assertEquals("a  b", shownPage("<pre>a&nbsp; b</pre>"))
+    }
+
+    @Test fun `spaces split by tags stay`() {
+        assertEquals("a  b", shownPage("<pre>a <b> b</b></pre>"))
+        assertEquals("int x;\nint y;", shownPage("<pre><code class=\"cpp\"><span>int</span> x;\n<span>int</span> y;</code></pre>"))
+    }
+
+    @Test fun `a long line keeps normal spaces so it can wrap`() {
+        val html = prepareStyledPage("<pre>" + "word ".repeat(40) + "</pre>").html
+        assertTrue(html.contains("word word"))
+    }
+
+    @Test fun `css white-space pre and pre-line`() {
+        assertEquals("a  b\nc", shownPage("<div style=\"white-space: pre-wrap\">a  b\nc</div>"))
+        assertEquals("a b\nc", shownPage("<span class=\"x\">a  b\nc</span>", ".x { white-space: pre-line }"))
+        assertEquals("a b c", shownPage("<pre style=\"white-space: normal\">a  b\nc</pre>"))
+    }
+
+    @Test fun `white-space of the page itself is ignored`() {
+        val html = "<div>\n  <div>a</div>\n</div>"
+        assertEquals(html, prepareStyledPage(html, ".card { white-space: pre-wrap }").html)
+    }
+
+    @Test fun `pages without a code block are unchanged`() {
+        val html = "<div>a  \n  b</div>\t<code>x  y</code> <span style=\"color:red\"> c\n</span>"
+        val page = prepareStyledPage(html)
+        assertEquals(html, page.html.replace(Regex("""<wc[se]\d+/>"""), ""))
+        assertNull(page.spans.values.firstNotNullOfOrNull { it.sizeEm })
+    }
+}

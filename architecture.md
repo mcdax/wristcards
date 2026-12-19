@@ -12,7 +12,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `SyncController.kt` | Starts syncs in the process scope (they survive an activity rebuild), holds `SyncState`. |
 | | `BackgroundSync.kt` | WorkManager: normal sync every 6 h and shortly after Anki's day rollover (no full sync, no media, not while the app is shown), then refreshes the complication; rollover planning as pure functions. |
 | | `CardText.kt` | HTML of a card page → `CardSide` made of `Block`s (text, image, IO image, audio). Pure functions. |
-| | `CardCss.kt` | Text colors, sizes and decorations from inline styles and the note type's CSS, readable on the dark display. Pure functions, covered by the JVM tests. |
+| | `CardCss.kt` | Text colors, sizes and decorations from inline styles and the note type's CSS, readable on the dark display; line breaks and spaces of code blocks (`<pre>`, `white-space`). Pure functions, covered by the JVM tests. |
 | | `Media.kt` | `CardImages` (decoding, masks, native IO, LRU cache), `CardAudio` (playback, headphone rules). |
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
 | State | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
