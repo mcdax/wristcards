@@ -35,6 +35,9 @@ The emulator tests and screenshots run on GitHub only. Do not try to run `ci/*.p
   right away. Merging requires it. A comment `/test` runs the tests again.
 - A comment `/screens` produces before/after collages on three round watch sizes, a square Wear OS watch and an
   upright Android watch without Wear OS.
+- Pull requests from forks: pushes run the tests read-only and cannot set `tests`; a maintainer's `/test` does.
+  CI jobs that run pull request code never get write permissions, secrets or (for forks) cache writes; keep it
+  that way when you touch `.github/workflows/`.
 - After your last push, wait for `tests` and report the result. If anything visible changed and you are allowed to
   comment on the pull request, comment `/screens`; otherwise state in the pull request that it has not run.
 - Never report a check as passed unless you have seen it pass.

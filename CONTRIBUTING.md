@@ -27,6 +27,8 @@ Pick the cheapest test that would fail without the change:
   3 and Android 11 without Wear OS) on the latest commit; docs-only changes pass right away. Comment `/test` to run
   it again.
 - Comment `/screens` for before/after collages when anything visible changes.
+- Pull requests from forks: the tests run on every push, but only a maintainer's `/test` sets the `tests` status
+  (and only maintainers can comment `/test` or `/screens`). Ask for it in the pull request when you are done.
 - New or changed strings go into every `app/src/main/res/values*/strings.xml`.
 - Pull requests are squash-merged.
 - Commits and code comments in English.

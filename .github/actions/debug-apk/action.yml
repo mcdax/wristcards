@@ -15,6 +15,12 @@ inputs:
     required: true
   sync-password:
     required: true
+  save:
+    description: >-
+      "false" to only read the cache. Runs that build untrusted code (pull requests from forks) must not store
+      their APK: the cache is shared with later runs.
+    required: false
+    default: "true"
 
 outputs:
   apk:
@@ -55,7 +61,7 @@ runs:
         mkdir -p "$(dirname "${{ steps.paths.outputs.apk }}")"
         cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.paths.outputs.apk }}"
     - name: Save
-      if: steps.cache.outputs.cache-hit != 'true'
+      if: steps.cache.outputs.cache-hit != 'true' && inputs.save == 'true'
       uses: actions/cache/save@v6
       with:
         path: ${{ steps.paths.outputs.apk }}

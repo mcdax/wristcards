@@ -64,6 +64,10 @@ The debug build can contain a built-in test account from `local.properties` (`sy
   collages as a PR comment (each run posts a new one at the end of the pull request and removes the previous one;
   `/screens study cards` or `/screens answer` takes only those groups or screens, one runner per group in parallel
   plus one each for the square and the upright watch). Adding a screen is one entry in that file.
+- **Pull requests from forks** get the same checks. Pushes run the tests with a read-only token, which cannot set
+  the `tests` status; a maintainer comments `/test` (and `/screens`) after reading the changes. Jobs that build or
+  run pull request code have read-only access, no secrets and do not write caches for forks; only the jobs that
+  post results can write, and they treat the results as data.
 
 Which test a change needs: [CONTRIBUTING.md](CONTRIBUTING.md). Architecture notes: [architecture.md](architecture.md).
 
