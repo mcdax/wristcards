@@ -124,6 +124,9 @@ class CodeBlockTest {
         // The only break opportunity in a run of spaces is its last one.
         assertEquals("<pre>main.cpp&nbsp;&nbsp;&nbsp; #include</pre>", prepareStyledPage("<pre>main.cpp    #include</pre>").html)
         assertEquals("<pre>a&nbsp;&nbsp; b</pre>", prepareStyledPage("<pre>a\tb</pre>").html)
+        // Also when a tag (syntax highlighting) splits the run; spaces at the end of a line are dropped.
+        assertEquals("<pre>a<b>&nbsp;&nbsp;&nbsp; b</b></pre>", prepareStyledPage("<pre>a <b>   b</b></pre>").html)
+        assertEquals("<pre>a<br>b</pre>", prepareStyledPage("<pre>a  \nb  </pre>").html)
     }
 
     @Test fun `css white-space pre and pre-line`() {

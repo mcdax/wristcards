@@ -223,6 +223,7 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
         val mode = stack.lastOrNull()?.whiteSpace ?: WhiteSpace.NORMAL
         if (mode != WhiteSpace.NORMAL) preserved.append(clean, from, end, mode)
         else if (from < end) {
+            preserved.flush()
             out.append(clean, from, end)
             preserved.followNormal(clean, from, end)
         }
@@ -457,13 +458,15 @@ internal const val INDENT_GUARD = '\u2060'
 internal class PreservedText(private val out: StringBuilder) {
     private var column = 0
     private var lastWasSpace = false
-    // Spaces not yet written, so a run can end in a normal space; written before anything else.
+    // Spaces not yet written, so a run can end in a normal space. They are written right before the next visible
+    // text, even across inline tags (syntax highlighting), and dropped at the end of a line.
     private var pending = 0
     private var pendingAtLineStart = false
 
     fun newLine() {
         column = 0
         lastWasSpace = false
+        pending = 0
     }
 
     /** Text with normal whitespace: only follows what Html.fromHtml will make of it. */
@@ -543,12 +546,9 @@ internal class PreservedText(private val out: StringBuilder) {
             }
             i++
         }
-        // A tag follows; the next text may be in another mode.
-        flush()
     }
 
     private fun lineBreak() {
-        flush()
         out.append("<br>")
         newLine()
     }
@@ -563,7 +563,7 @@ internal class PreservedText(private val out: StringBuilder) {
         column++
     }
 
-    private fun flush() {
+    fun flush() {
         if (pending == 0) return
         when {
             pendingAtLineStart -> {
