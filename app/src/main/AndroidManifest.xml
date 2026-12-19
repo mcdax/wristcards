@@ -30,6 +30,15 @@
             </intent-filter>
         </activity>
 
+        <!-- WorkManager handles reboot; delays also need rebasing when the wall clock changes. -->
+        <receiver android:name=".SyncScheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+
         <!-- Complication: open cards for the watch face -->
         <service
             android:name=".DueComplicationService"

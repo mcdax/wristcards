@@ -70,13 +70,13 @@ class AnkiRepository private constructor(private val context: Context) {
             instance ?: synchronized(this) {
                 instance ?: AnkiRepository(context.applicationContext).also { instance = it }
             }
+    }
 
-        // The backend artifact does not load its native library itself (AnkiDroid does that at app start).
-        init {
-            val start = android.os.SystemClock.elapsedRealtime()
-            System.loadLibrary("rsdroid")
-            if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "native=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
-        }
+    // Reading isLoaded for a cache hit must not load the native library.
+    init {
+        val start = android.os.SystemClock.elapsedRealtime()
+        System.loadLibrary("rsdroid")
+        if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "native=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
     }
 
     // Watch language, so the core translates intervals ("2 d") and messages like Anki itself.
@@ -186,13 +186,14 @@ class AnkiRepository private constructor(private val context: Context) {
             // No Wi-Fi within 15 s: use the default network, usually the phone via Bluetooth.
             // If that is the watch's own LTE, only with "Also sync over cellular".
             val target = network ?: cm.activeNetwork?.also { fallback ->
-                val caps = cm.getNetworkCapabilities(fallback)
-                val cellular = caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
-                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)
-                if (cellular && !settings.current.cellularSync) error(context.getString(R.string.no_wifi))
+                val cellular = cm.getNetworkCapabilities(fallback)?.let { caps ->
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                        !caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)
+                }
+                if (!canUseNetwork(cellular, settings.current.cellularSync)) error(context.getString(R.string.no_wifi))
             }
-            // Bind firmly so the core does not switch to another network (e.g. LTE) mid-sync.
-            if (target != null) cm.bindProcessToNetwork(target)
+            // Never silently fall back to an unbound socket (possibly LTE) if a network disappeared.
+            if (target == null || !cm.bindProcessToNetwork(target)) error(context.getString(R.string.no_wifi))
             return block()
         } finally {
             cm.bindProcessToNetwork(null)
@@ -260,21 +261,30 @@ class AnkiRepository private constructor(private val context: Context) {
     /** Current sign-in state; the UI shows only the welcome screen while signed out. */
     val accountState: kotlinx.coroutines.flow.StateFlow<Account> get() = _accountState
 
+    suspend fun sync(resolve: ConflictChoice? = null): SyncResult =
+        checkNotNull(sync(resolve, background = false))
+
+    suspend fun syncInBackground(): SyncResult? = sync(null, background = true)
+
     /**
      * Normal sync; the first time (empty collection on the watch) a full sync as download.
      * A full upload from the watch is deliberately never triggered, it would overwrite the server.
      * The core lock only covers the collection sync; waiting for Wi-Fi and the media sync
      * run alongside so you can keep studying meanwhile.
+     * [background]: no full sync at all (also not the first download) and no media; the app does those when opened.
      */
-    suspend fun sync(resolve: ConflictChoice? = null): SyncResult = withContext(Dispatchers.IO) {
+    private suspend fun sync(resolve: ConflictChoice?, background: Boolean): SyncResult? = withContext(Dispatchers.IO) {
         networkLock.withLock {
             try {
+                if (background && !SyncController.canSyncInBackground(context)) return@withContext null
                 onWifi {
                     val (result, auth) = lock.withLock {
+                        // The watch may have woken up while Wi-Fi was being requested.
+                        if (background && !SyncController.canSyncInBackground(context)) return@onWifi null
                         invalidateRenderedCards()
-                        syncCollectionLocked(resolve)
+                        syncCollectionLocked(resolve, allowFullSync = !background)
                     }
-                    if (result == SyncResult.Ok && auth != null && settings.current.mediaMode != MediaMode.NONE) syncMedia(auth)
+                    if (!background && result == SyncResult.Ok && auth != null && settings.current.mediaMode != MediaMode.NONE) syncMedia(auth)
                     result
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -288,7 +298,7 @@ class AnkiRepository private constructor(private val context: Context) {
     }
 
     /** Collection sync under [lock]; also returns the sign-in (possibly switched to the AnkiWeb host). */
-    private fun syncCollectionLocked(resolve: ConflictChoice?): Pair<SyncResult, SyncAuth?> {
+    private fun syncCollectionLocked(resolve: ConflictChoice?, allowFullSync: Boolean): Pair<SyncResult, SyncAuth?> {
         var auth = login()
         val result = backend.syncCollection(auth, false)
         // On the first sync AnkiWeb names the responsible sync host. Full sync and media must go there,
@@ -303,7 +313,7 @@ class AnkiRepository private constructor(private val context: Context) {
             // FULL_DOWNLOAD: the watch has nothing of its own (first sync), downloading loses nothing.
             // FULL_SYNC: both sides have changes; one side loses, so only after asking.
             ChangesRequired.FULL_DOWNLOAD, ChangesRequired.FULL_SYNC -> {
-                if (result.required == ChangesRequired.FULL_SYNC && resolve == null) {
+                if (!allowFullSync || (result.required == ChangesRequired.FULL_SYNC && resolve == null)) {
                     return SyncResult.NeedsFullDownload to null
                 }
                 // Upload only if the user explicitly confirmed it for a conflict; never otherwise.
@@ -327,7 +337,15 @@ class AnkiRepository private constructor(private val context: Context) {
             else ->
                 return SyncResult.Failed(context.getString(R.string.unknown_sync, result.required.toString())) to null
         }
-        refreshDueComplication(context)
+        if (allowFullSync) {
+            // No active watch face is required to learn the collection's rollover on first download.
+            // A scheduling failure must not turn a completed sync into a sync error.
+            runCatching {
+                val day = AnkiDay(backend.schedTimingToday().nextDayAt * 1000, backend.getPreferences().scheduling.rollover)
+                DueCache(context).synced(context, day)
+            }.onFailure { android.util.Log.w("Wristcards", "Could not update rollover", it) }
+            refreshDueComplication(context)
+        }
         return SyncResult.Ok to auth
     }
 
@@ -347,28 +365,55 @@ class AnkiRepository private constructor(private val context: Context) {
     /** Most recently loaded deck list; every [decks] query updates it, the UI observes it. */
     val deckTree: kotlinx.coroutines.flow.StateFlow<List<DeckTreeNode>> get() = _deckTree
 
-    suspend fun decks(): List<DeckTreeNode> = withContext(Dispatchers.IO) {
-        lock.withLock {
-            val start = android.os.SystemClock.elapsedRealtime()
-            val root = backend.deckTree(System.currentTimeMillis() / 1000)
-            val out = mutableListOf<DeckTreeNode>()
-            fun walk(node: DeckTreeNode) {
-                node.childrenList.forEach { out += it; walk(it) }
-            }
-            walk(root)
-            if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "decks=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
-            _deckTree.value = out
-            out
+    suspend fun decks(): List<DeckTreeNode> = io { decksLocked(System.currentTimeMillis()) }
+
+    private fun decksLocked(now: Long): List<DeckTreeNode> {
+        val start = android.os.SystemClock.elapsedRealtime()
+        val root = backend.deckTree(now / 1000)
+        val out = mutableListOf<DeckTreeNode>()
+        fun walk(node: DeckTreeNode) {
+            node.childrenList.forEach { out += it; walk(it) }
         }
+        walk(root)
+        if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "decks=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
+        _deckTree.value = out
+        return out
+    }
+
+    /** Use one timestamp and lock for both the displayed counts and their expiry. */
+    suspend fun dueSnapshot(): DueSnapshot = io {
+        val now = System.currentTimeMillis()
+        val scheduling = backend.getPreferences().scheduling
+        val day = AnkiDay(backend.schedTimingToday().nextDayAt * 1000, scheduling.rollover)
+        val hidden = settings.current.hiddenDecks
+        val decks = decksLocked(now)
+        val counts = visibleDueCounts(decks, hidden).copy(studied = studiedTodayLocked(day))
+        val next = nextCountChangeLocked(now, scheduling.learnAheadSecs, hiddenDeckIds(decks, hidden))
+        DueSnapshot(now, counts, day, next)
     }
 
     /** Cards reviewed since the start of today's Anki day (manual rescheduling excluded). */
-    suspend fun studiedToday(): Int = io {
-        val dayStartMs = (backend.schedTimingToday().nextDayAt - 86_400) * 1000
+    private fun studiedTodayLocked(day: AnkiDay): Int {
         val result = backend.fullQueryProto(
-            "select count(distinct cid) from revlog where id > ? and type in (0, 1, 2, 3)", arrayOf(dayStartMs),
+            "select count(distinct cid) from revlog where id > ? and type in (0, 1, 2, 3)",
+            arrayOf(day.nextDayAt - 86_400_000L),
         ).result
-        result.rowsList.firstOrNull()?.getFields(0)?.longValue?.toInt() ?: 0
+        return result.rowsList.firstOrNull()?.getFields(0)?.longValue?.toInt() ?: 0
+    }
+
+    /** Mirror Anki's storage/deck/due_counts.sql. Only learning (1) and preview (4) use epoch seconds;
+     * reviews (2) and interday learning (3) use day numbers and change at rollover. */
+    private fun nextCountChangeLocked(now: Long, ahead: Int, hidden: Set<Long>): Long {
+        val cutoff = now / 1000 + ahead
+        // Only numeric deck IDs from the core, including descendants of hidden decks.
+        val visible = if (hidden.isEmpty()) "" else " and did not in (${hidden.joinToString()})"
+        val row = backend.fullQueryProto(
+            "select coalesce(min(case when queue = 1 then due end), 0), " +
+                "coalesce(min(case when queue = 4 and due > ? then due end), 0) " +
+                "from cards where queue in (1, 4) and due >= ?" + visible,
+            arrayOf(cutoff, cutoff),
+        ).result.rowsList.first()
+        return countChangesAt(row.getFields(0).longValue, row.getFields(1).longValue, ahead)
     }
 
     /** Once when choosing a deck; writes the config, so not per card. */

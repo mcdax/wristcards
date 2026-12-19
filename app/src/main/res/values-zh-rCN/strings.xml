@@ -46,6 +46,8 @@
     <string name="set_sync_open">启动应用时同步</string>
     <string name="set_sync_exit">离开牌组后同步</string>
     <string name="set_sync_manual_hint">仅手动：点按“同步”或在牌组列表下拉。</string>
+    <string name="set_background_sync">后台同步</string>
+    <string name="set_background_sync_hint">让表盘上的数字保持最新</string>
     <string name="set_cellular_sync">通过移动网络同步</string>
     <string name="set_cellular_sync_hint">Wi-Fi 和手机始终可用</string>
     <string name="set_media">下载媒体</string>

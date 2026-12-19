@@ -46,6 +46,8 @@
     <string name="set_sync_open">Sinc. all\'avvio dell\'app</string>
     <string name="set_sync_exit">Sinc. dopo aver lasciato un mazzo</string>
     <string name="set_sync_manual_hint">Solo manuale: tocca Sinc. o trascina verso il basso nell\'elenco mazzi.</string>
+    <string name="set_background_sync">Sinc. in background</string>
+    <string name="set_background_sync_hint">Mantiene aggiornato il quadrante</string>
     <string name="set_cellular_sync">Sinc. con rete mobile</string>
     <string name="set_cellular_sync_hint">Wi-Fi e telefono sempre disponibili</string>
     <string name="set_media">Scarica media</string>

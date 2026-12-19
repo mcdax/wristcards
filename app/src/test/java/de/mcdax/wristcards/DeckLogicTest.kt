@@ -59,4 +59,10 @@ class DeckLogicTest {
         val capped = listOf(deck(1, 1, "A", 0, 0, 3), deck(11, 2, "A1", 0, 0, 5))
         assertEquals(DueCounts(0, 0, 0), visibleDueCounts(capped, setOf(11L)))
     }
+
+    @Test fun `hidden decks and descendants never trigger a due refresh`() {
+        assertEquals(setOf(1L, 11L, 12L), hiddenDeckIds(decks, setOf(1L)))
+        assertEquals(setOf(11L), hiddenDeckIds(decks, setOf(11L)))
+        assertEquals(emptySet<Long>(), hiddenDeckIds(decks, emptySet()))
+    }
 }

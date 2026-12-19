@@ -46,6 +46,8 @@
     <string name="set_sync_open">Uygulama açılışında eşitle</string>
     <string name="set_sync_exit">Desteden çıkınca eşitle</string>
     <string name="set_sync_manual_hint">Yalnızca elle: Eşitle\'ye dokunun veya deste listesinde aşağı çekin.</string>
+    <string name="set_background_sync">Arka planda eşitle</string>
+    <string name="set_background_sync_hint">Saat kadranını güncel tutar</string>
     <string name="set_cellular_sync">Mobil ağda eşitle</string>
     <string name="set_cellular_sync_hint">Wi-Fi ve telefon her zaman çalışır</string>
     <string name="set_media">Medyayı indir</string>

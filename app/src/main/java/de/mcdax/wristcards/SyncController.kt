@@ -7,6 +7,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What the deck list shows about the sync. */
 sealed interface SyncState {
@@ -25,6 +26,15 @@ sealed interface SyncState {
 class SyncController private constructor(private val repo: AnkiRepository) {
     companion object {
         @Volatile private var instance: SyncController? = null
+
+        // Activities can overlap. A stopped activity can still hold a card with old scheduling states.
+        val startedActivities = AtomicInteger()
+        val openReviews = AtomicInteger()
+
+        fun canSyncInBackground(context: Context) = backgroundAllowed(
+            SettingsStore.get(context).current, SyncCredentials(context).account,
+            startedActivities.get() > 0, openReviews.get() > 0,
+        )
 
         /** Debug builds only (screenshots): the deck list starts with the conflict prompt. */
         @Volatile var previewConflictOnStart = false
@@ -53,6 +63,22 @@ class SyncController private constructor(private val repo: AnkiRepository) {
             }
             // Numbers after the sync; an error while reloading must not overwrite the sync status.
             runCatching { repo.decks() }
+        }
+    }
+
+    private var backgroundRunning = false
+
+    /** Coalesce workers, but never swallow a foreground request (it also handles conflicts and media).
+     * The repository serializes both under networkLock. Only foreground work owns the UI state. */
+    suspend fun syncInBackground(): SyncResult? {
+        synchronized(this) {
+            if (backgroundRunning || _state.value == SyncState.Running) return null
+            backgroundRunning = true
+        }
+        try {
+            return repo.syncInBackground()
+        } finally {
+            synchronized(this) { backgroundRunning = false }
         }
     }
 

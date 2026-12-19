@@ -46,6 +46,8 @@
     <string name="set_sync_open">アプリ起動時に同期</string>
     <string name="set_sync_exit">デッキを閉じたときに同期</string>
     <string name="set_sync_manual_hint">手動のみ: 「同期」をタップするか、デッキ一覧で下に引っ張ります。</string>
+    <string name="set_background_sync">バックグラウンドで同期</string>
+    <string name="set_background_sync_hint">文字盤の数字を最新に保ちます</string>
     <string name="set_cellular_sync">モバイル通信で同期</string>
     <string name="set_cellular_sync_hint">Wi-Fiとスマホは常に使えます</string>
     <string name="set_media">メディアをダウンロード</string>

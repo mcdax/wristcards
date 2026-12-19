@@ -46,6 +46,8 @@
     <string name="set_sync_open">Synchro au lancement</string>
     <string name="set_sync_exit">Synchro en quittant un paquet</string>
     <string name="set_sync_manual_hint">Manuel uniquement : touchez Synchro ou tirez vers le bas dans la liste des paquets.</string>
+    <string name="set_background_sync">Synchro en arrière-plan</string>
+    <string name="set_background_sync_hint">Garde le cadran à jour</string>
     <string name="set_cellular_sync">Synchro réseau mobile</string>
     <string name="set_cellular_sync_hint">Wi-Fi et téléphone toujours OK</string>
     <string name="set_media">Télécharger les médias</string>

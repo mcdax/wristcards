@@ -59,6 +59,8 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) android.util.Log.d("AnkiResume", "create restored=${savedInstanceState != null}")
         // Prepare in parallel to the first UI composition, not only after the loading frame.
         val startup = lifecycleScope.async(Dispatchers.IO) { openRepository(applicationContext) }
+        // Plan the background sync (and the run after the day rollover); a planned run stays as it is.
+        BackgroundSync.schedule(applicationContext)
         // Keep the splash until the first real screen is composed, so no empty frame shows in between.
         var contentReady = false
         splash.setKeepOnScreenCondition { !contentReady }
@@ -109,8 +111,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (BuildConfig.DEBUG) android.util.Log.d("AnkiResume", "resume")
     }
+    override fun onStart() {
+        super.onStart()
+        SyncController.startedActivities.incrementAndGet()
+    }
+
     override fun onStop() {
         super.onStop()
+        SyncController.startedActivities.decrementAndGet()
         if (BuildConfig.DEBUG) android.util.Log.d("AnkiResume", "stop")
         // Update the watch face only now, not after every single rating.
         refreshDueComplication(this)

@@ -48,6 +48,8 @@
     <string name="set_sync_open">Sync on app start</string>
     <string name="set_sync_exit">Sync after studying</string>
     <string name="set_sync_manual_hint">Manual only: tap Sync or pull down in the deck list.</string>
+    <string name="set_background_sync">Sync in background</string>
+    <string name="set_background_sync_hint">Keeps the watch face up to date</string>
     <string name="set_cellular_sync">Also sync over cellular</string>
     <string name="set_cellular_sync_hint">Wi-Fi and phone connection are always used</string>
     <string name="set_media">Download images and sounds</string>

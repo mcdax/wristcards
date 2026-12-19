@@ -46,6 +46,8 @@
     <string name="set_sync_open">Синхр. під час запуску</string>
     <string name="set_sync_exit">Синхр. після виходу з колоди</string>
     <string name="set_sync_manual_hint">Лише вручну: торкніться «Синхр.» або потягніть униз у списку колод.</string>
+    <string name="set_background_sync">Синхр. у фоні</string>
+    <string name="set_background_sync_hint">Циферблат завжди актуальний</string>
     <string name="set_cellular_sync">Синхр. через мобільну мережу</string>
     <string name="set_cellular_sync_hint">Wi-Fi і телефон працюють завжди</string>
     <string name="set_media">Завантажувати медіа</string>
