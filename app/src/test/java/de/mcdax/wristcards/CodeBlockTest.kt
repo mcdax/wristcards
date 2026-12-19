@@ -182,4 +182,15 @@ class CodeBlockTest {
         val html = prepareStyledPage("x\uE0100\uE011<span style=\"white-space:pre-wrap\">    y</span>").html
         assertTrue(html, html.contains("\uE011<span style=\"white-space:pre-wrap\">$INDENT_GUARD&nbsp;"))
     }
+
+    @Test fun `block edges keep the first line's indentation but not lines of indentation alone`() {
+        val g = INDENT_GUARD
+        assertEquals(0..3, visibleEdges("$g\u00A0 x\n"))
+        assertEquals(3..3, visibleEdges("\n  x  "))
+        // Indentation before an image, or of the template after the last line: nothing to show.
+        assertNull(visibleEdges("\n$g\u00A0 \u00A0 "))
+        assertEquals(5..7, visibleEdges("$g\u00A0 \n\n$g\u00A0x\n$g\u00A0 "))
+        // Without code blocks, the edges are where they always were.
+        assertEquals(2..4, visibleEdges("\u00A0 a b \n"))
+    }
 }

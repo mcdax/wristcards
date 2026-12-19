@@ -312,9 +312,9 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
     map[raw.length] = text.length
 
     // Trim only at the edges so positions stay stable.
-    val lead = text.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) text.length else it }
-    val trail = text.indexOfLast { !it.isWhitespace() } + 1
-    if (lead >= trail) return AnnotatedString("")
+    val edges = visibleEdges(text) ?: return AnnotatedString("")
+    val lead = edges.first
+    val trail = edges.last + 1
 
     val b = AnnotatedString.Builder(text.substring(lead, trail))
     fun range(s: Int, e: Int): IntRange? {
@@ -382,6 +382,19 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
         b.addStringAnnotation(CLOZE_TAG, "", r.first, r.last + 1)
     }
     return b.toAnnotatedString().withHangingBullets()
+}
+
+/**
+ * The part of [text] between leading and trailing whitespace, or null if nothing visible is left. Indentation of a
+ * code line ([INDENT_GUARD] before it) stays, but a line of indentation alone does not count as visible.
+ */
+internal fun visibleEdges(text: CharSequence): IntRange? {
+    fun visible(c: Char) = !c.isWhitespace() && c != INDENT_GUARD
+    val first = text.indexOfFirst(::visible)
+    if (first < 0) return null
+    val lineStart = text.lastIndexOf('\n', first - 1) + 1
+    val guard = text.indexOf(INDENT_GUARD, lineStart).takeIf { it in lineStart until first }
+    return (guard ?: first)..text.indexOfLast(::visible)
 }
 
 /** Maps a style from [CardCss] to Compose; null when it would not change anything. */
