@@ -19,7 +19,8 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 
 <table>
 <tr><td align="center" width="33%"><img src="docs/screenshots/01-decks.png" width="170" alt="Deck list"><br><sub>Deck list</sub></td><td align="center" width="33%"><img src="docs/screenshots/02-question.png" width="170" alt="Question"><br><sub>Question</sub></td><td align="center" width="33%"><img src="docs/screenshots/03-answer.png" width="170" alt="Answer"><br><sub>Answer</sub></td></tr>
-<tr><td align="center" width="33%"><img src="docs/screenshots/04-undo.png" width="170" alt="Undo"><br><sub>Undo</sub></td><td align="center" width="33%"><img src="docs/screenshots/05-cloze-q.png" width="170" alt="Cloze"><br><sub>Cloze</sub></td><td align="center" width="33%"><img src="docs/screenshots/11-complication.png" width="170" alt="Complication"><br><sub>Complication</sub></td></tr>
+<tr><td align="center" width="33%"><img src="docs/screenshots/04-undo.png" width="170" alt="Undo"><br><sub>Undo</sub></td><td align="center" width="33%"><img src="docs/screenshots/05-cloze.png" width="170" alt="Cloze"><br><sub>Cloze</sub></td><td align="center" width="33%"><img src="docs/screenshots/06-image-occlusion.png" width="170" alt="Image Occlusion"><br><sub>Image Occlusion</sub></td></tr>
+<tr><td align="center" width="33%"><img src="docs/screenshots/07-image.png" width="170" alt="Image card"><br><sub>Image card</sub></td><td align="center" width="33%"><img src="docs/screenshots/08-complication.png" width="170" alt="Complication"><br><sub>Complication</sub></td><td></td></tr>
 </table>
 
 ## Features
