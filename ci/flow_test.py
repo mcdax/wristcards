@@ -356,10 +356,12 @@ def conflict():
 
 
 def work_jobs():
-    """Ids of the jobs WorkManager has planned for the app, and the job scheduler's lines about the app."""
+    """(namespace, id) of the jobs WorkManager has planned for the app, and the job scheduler's lines about the app.
+    From Android 14 on WorkManager puts its jobs in a namespace: "JOB androidx.work.systemjobscheduler:u0a93/1: ...",
+    before "JOB #u0a93/1: ..."."""
     out = sh("dumpsys jobscheduler")
-    ids = sorted(set(re.findall(r"JOB [^\s:]*/(\d+):[^\n]*" + re.escape(PKG) + r"/androidx\.work\.", out)))
-    return ids, [line.strip() for line in out.splitlines() if PKG in line][:12]
+    jobs = sorted(set(re.findall(r"JOB (?:(\S+?):)?[^\s/]+/(\d+):[^\n]*" + re.escape(PKG) + r"/androidx\.work\.", out)))
+    return jobs, [line.strip() for line in out.splitlines() if PKG in line][:12]
 
 
 def background_sync():
@@ -382,8 +384,8 @@ def background_sync():
     col.close()
     # Run the planned jobs now instead of waiting hours (-f ignores the network and battery constraints).
     sh("logcat -c")
-    for job in jobs:
-        sh(f"cmd jobscheduler run -f {PKG} {job}")
+    for namespace, job in jobs:
+        sh("cmd jobscheduler run -f" + (f" -n {namespace}" if namespace else "") + f" {PKG} {job}")
     end = time.time() + 120
     while "background sync: Ok" not in (log := sh("logcat -d -s Wristcards:I")):
         if time.time() > end:
