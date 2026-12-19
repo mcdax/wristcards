@@ -2,16 +2,20 @@ package de.mcdax.wristcards
 
 import android.graphics.Typeface
 import android.text.Html
+import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
+import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.RelativeSizeSpan
+import android.text.style.SubscriptSpan
+import android.text.style.SuperscriptSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
@@ -117,8 +121,8 @@ private fun prepareGeography(html: String): String = GEO_DIV.replace(html) { div
         content = IMG.replace(content) { if (index++ in discard) "" else it.value }
     }
     content = when {
-        "type" in classes -> "<small><b>$content</b></small>"
-        "info" in classes -> "<small><i>$content</i></small>"
+        "type" in classes -> "<b>$content</b>"
+        "info" in classes -> "<i>$content</i>"
         else -> content
     }
     "<div${div.groupValues[1]}>$content</div>"
@@ -135,13 +139,20 @@ fun answerPart(answerHtml: String): String {
 
 /**
  * [html] is the rendered page, in which audio already appears as [anki:play:q:N] (extractAvTags),
- * [isAnswer] controls whether native IO shapes are drawn uncovered.
+ * [isAnswer] controls whether native IO shapes are drawn uncovered. [css] is the note type's CSS;
+ * `<style>` blocks of the page are merged into it, so colors from classes and `.nightMode` apply.
  */
-fun parseSide(html: String, audio: List<String?>, isAnswer: Boolean): CardSide {
-    var h = STRIP_BLOCKS.replace(html, "")
-    if (isGeography(h)) h = prepareGeography(h)
+fun parseSide(html: String, css: String = "", audio: List<String?>, isAnswer: Boolean): CardSide {
+    // Include styles before the answer separator exactly once, even when answerPart drops the front.
+    val pageCss = appendStyleBlocks(css, html)
+    var h = STRIP_BLOCKS.replace(if (isAnswer) answerPart(html) else html, "")
+    val geography = isGeography(h)
+    if (geography) h = prepareGeography(h)
     h = BUTTON.replace(h, "")
-    val hints = HINT_FIELD.findAll(h).map { toAnnotated(it.groupValues[1]) }.toList()
+    val hints = HINT_FIELD.findAll(h).map { hint ->
+        val page = prepareStyledPage(hint.groupValues[1], pageCss)
+        toAnnotated(page.html, StyleOffsets(page.spans))
+    }.toList()
     h = HINT_FIELD.replace(h, "")
 
     // Replace special blocks with placeholders so text before/after is preserved.
@@ -164,31 +175,36 @@ fun parseSide(html: String, audio: List<String?>, isAnswer: Boolean): CardSide {
     // Don't show the hidden cloze data of native IO as text.
     h = h.replace(HIDDEN_DIV, "")
 
+    // After the special blocks: their patterns expect plain tags, and colors only concern text.
+    val styled = prepareStyledPage(h, pageCss, geography)
+    val offsets = StyleOffsets(styled.spans)
+    h = styled.html
+
     val parts = HR_EXTRA.split(h, limit = 2)
     return CardSide(
-        main = toBlocks(parts[0], special),
-        extra = parts.getOrNull(1)?.let { toBlocks(it, special) } ?: emptyList(),
+        main = toBlocks(parts[0], special, offsets),
+        extra = parts.getOrNull(1)?.let { toBlocks(it, special, offsets) } ?: emptyList(),
         hints = hints,
         audio = audio,
     )
 }
 
-private fun toBlocks(html: String, special: List<Block>): List<Block> {
+private fun toBlocks(html: String, special: List<Block>, offsets: StyleOffsets): List<Block> {
     val out = mutableListOf<Block>()
     var pos = 0
     for (m in MARKER.findAll(html)) {
-        addText(out, html.substring(pos, m.range.first))
+        addText(out, html.substring(pos, m.range.first), offsets)
         val block = special[m.groupValues[1].toInt()]
         // Audio directly after text: its own line, but keep several audios together.
         out += block
         pos = m.range.last + 1
     }
-    addText(out, html.substring(pos))
+    addText(out, html.substring(pos), offsets)
     return out
 }
 
-private fun addText(out: MutableList<Block>, html: String) {
-    val t = toAnnotated(html)
+private fun addText(out: MutableList<Block>, html: String, offsets: StyleOffsets) {
+    val t = toAnnotated(html, offsets)
     if (t.isNotBlank()) out += Block.Text(t)
 }
 
@@ -239,7 +255,7 @@ private fun markClozes(html: String): String {
     return out.toString()
 }
 
-private fun toAnnotated(html: String): AnnotatedString {
+private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
     val prepared = markClozes(html)
         .replace(LI_OPEN, "<br>• ")
         .replace(LIST_TAGS, "")
@@ -247,7 +263,10 @@ private fun toAnnotated(html: String): AnnotatedString {
         .replace(CODE_OPEN, "<tt>")
         .replace(CODE_CLOSE, "</tt>")
         .replace(HR_ANY, "<br>")
-    val spanned = Html.fromHtml(prepared, Html.FROM_HTML_MODE_COMPACT)
+    val spanned = Html.fromHtml(prepared, Html.FROM_HTML_MODE_COMPACT, null) { opening, tag, output, _ ->
+        if (opening) offsets.record(tag, output.length)
+    }
+    val styledRanges = offsets.finishBlock(spanned.length)
 
     // Remove markers, convert positions, remember gap ranges.
     val raw = spanned.toString()
@@ -289,29 +308,88 @@ private fun toAnnotated(html: String): AnnotatedString {
         val z = (e - lead).coerceAtMost(trail - lead)
         return if (a < z) a until z else null
     }
+    // Sizes and colors (paints) are resolved into runs below, the other styles are applied as they are.
+    val applications = mutableListOf<StyledApplication<SpanStyle>>()
+    val paints = mutableListOf<StyledApplication<CssTextStyle>>()
+    // The same spans one by one in the order of Html.fromHtml, for pages without CSS (see below).
+    val htmlInOrder = mutableListOf<Pair<IntRange, SpanStyle>>()
     for (span in spanned.getSpans(0, spanned.length, Any::class.java)) {
+        val r = range(map[spanned.getSpanStart(span)], map[spanned.getSpanEnd(span)]) ?: continue
+        val paint = when (span) {
+            is RelativeSizeSpan -> CssTextStyle(sizeEm = span.sizeChange)
+            is SuperscriptSpan, is SubscriptSpan -> CssTextStyle(sizeEm = 0.75f)
+            is BackgroundColorSpan ->
+                visibleBackground(span.backgroundColor.toLong() and 0xFFFFFFFFL)?.let { CssTextStyle(background = it) }
+            is ForegroundColorSpan -> CssTextStyle(color = span.foregroundColor.toLong() and 0xFFFFFFFFL)
+            else -> null
+        }
+        if (paint != null) {
+            val application = StyledApplication(r, paint, priority = -1)
+            paints += application
+            resolveRuns(listOf(application)).singleOrNull()?.value?.toSpanStyle()?.let { htmlInOrder += r to it }
+        }
         val style = when {
             span is StyleSpan && span.style == Typeface.BOLD -> SpanStyle(fontWeight = FontWeight.SemiBold)
             span is StyleSpan && span.style == Typeface.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
             span is StyleSpan && span.style == Typeface.BOLD_ITALIC ->
                 SpanStyle(fontWeight = FontWeight.SemiBold, fontStyle = FontStyle.Italic)
-            span is RelativeSizeSpan -> SpanStyle(fontSize = span.sizeChange.em)
             span is UnderlineSpan -> SpanStyle(textDecoration = TextDecoration.Underline)
+            span is StrikethroughSpan -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+            span is SuperscriptSpan -> SpanStyle(baselineShift = BaselineShift.Superscript)
+            span is SubscriptSpan -> SpanStyle(baselineShift = BaselineShift.Subscript)
             span is TypefaceSpan && span.family == "monospace" -> SpanStyle(fontFamily = FontFamily.Monospace)
-            // Keep syntax colors from code blocks; they are meant for a dark background.
-            // Very dark template colors (meant for a white background) would vanish on black.
-            span is ForegroundColorSpan && Color(span.foregroundColor).luminance() > 0.2f ->
-                SpanStyle(color = Color(span.foregroundColor))
             else -> null
         } ?: continue
-        val r = range(map[spanned.getSpanStart(span)], map[spanned.getSpanEnd(span)]) ?: continue
-        b.addStyle(style, r.first, r.last + 1)
+        applications += StyledApplication(r, style, priority = -1)
+        htmlInOrder += r to style
+    }
+    if (styledRanges.isEmpty() && !anyOverlap(paints)) {
+        // No CSS on this text and no nested sizes or colors: every span stands for itself. Keep Html.fromHtml's
+        // order, so pages without styles give exactly the same text as before CSS was supported.
+        for ((r, style) in htmlInOrder) b.addStyle(style, r.first, r.last + 1)
+    } else {
+        for ((rawRange, css, id) in styledRanges) {
+            val r = range(map[rawRange.first], map[rawRange.last + 1]) ?: continue
+            paints += StyledApplication(r, css, id)
+            val decoration = css.copy(color = null, background = null, sizeEm = null).toSpanStyle() ?: continue
+            applications += StyledApplication(r, decoration, priority = id)
+        }
+        for ((r, paint) in resolveRuns(paints)) {
+            paint.toSpanStyle()?.let { b.addStyle(it, r.first, r.last + 1) }
+        }
+        // Outer ranges first, so a nested element overrides what it inherits from its parents.
+        for (application in orderStyleApplications(applications)) {
+            val r = application.range
+            b.addStyle(application.value, r.first, r.last + 1)
+        }
     }
     for (c in clozes) {
         val r = range(c.first, c.last + 1) ?: continue
         b.addStringAnnotation(CLOZE_TAG, "", r.first, r.last + 1)
     }
     return b.toAnnotatedString().withHangingBullets()
+}
+
+/** Maps a style from [CardCss] to Compose; null when it would not change anything. */
+private fun CssTextStyle.toSpanStyle(): SpanStyle? {
+    var style = SpanStyle()
+    var set = false
+    color?.let { style = style.copy(color = Color(it)); set = true }
+    background?.let { style = style.copy(background = Color(it)); set = true }
+    sizeEm?.let { style = style.copy(fontSize = it.em); set = true }
+    bold?.let { style = style.copy(fontWeight = if (it) FontWeight.SemiBold else FontWeight.Normal); set = true }
+    italic?.let { style = style.copy(fontStyle = if (it) FontStyle.Italic else FontStyle.Normal); set = true }
+    val decorations = ArrayList<TextDecoration>(2)
+    if (underline == true) decorations += TextDecoration.Underline
+    if (strike == true) decorations += TextDecoration.LineThrough
+    if (decorations.isNotEmpty()) {
+        style = style.copy(textDecoration = TextDecoration.combine(decorations))
+        set = true
+    } else if (underline == false || strike == false) {
+        style = style.copy(textDecoration = TextDecoration.None)
+        set = true
+    }
+    return if (set) style else null
 }
 
 /**

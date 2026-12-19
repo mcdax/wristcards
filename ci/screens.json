@@ -509,6 +509,78 @@
       "group": "cards",
       "deck": "Flags",
       "steps": []
+    },
+    {
+      "name": "colors question",
+      "group": "cards",
+      "deck": "Colors",
+      "steps": []
+    },
+    {
+      "name": "colors answer",
+      "group": "cards",
+      "deck": "Colors",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "nested question",
+      "group": "cards",
+      "deck": "Nested",
+      "steps": []
+    },
+    {
+      "name": "nested answer",
+      "group": "cards",
+      "deck": "Nested",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "atlas question",
+      "group": "cards",
+      "deck": "Atlas",
+      "steps": []
+    },
+    {
+      "name": "atlas answer",
+      "group": "cards",
+      "deck": "Atlas",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "board question",
+      "group": "cards",
+      "deck": "Board",
+      "steps": []
+    },
+    {
+      "name": "board answer",
+      "group": "cards",
+      "deck": "Board",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
     }
   ]
 }

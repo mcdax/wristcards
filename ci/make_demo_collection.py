@@ -29,6 +29,16 @@ fr = deck("Languages::French")
 for q, a in [("the cat", "le chat"), ("good morning", "bonjour"), ("the book", "le livre")]:
     add(basic, fr, [q, f"<b>{a}</b>"])
 
+# Colors from inline styles in the formats Anki's editor writes: rgb(), 3-digit hex, no space after ';'.
+colors = deck("Colors")
+add(basic, colors, [
+    '<div style="font-size:22px">Color <span style="color: rgb(0, 85, 255)">blue</span></div>'
+    '<div style="font-size:16px;color:#666">Subtitle</div>'
+    '<div style="color:#b00">Warning</div>',
+    '<div style="color:#1a6">Green answer</div>'
+    '<span style="background-color:#ffcc00">Highlighted</span>',
+])
+
 geo = deck("Geography::Capitals")
 for c, cap in [("Portugal", "Lisbon"), ("Canada", "Ottawa"), ("Australia", "Canberra"), ("Kenya", "Nairobi"),
                ("Japan", "Tokyo"), ("Chile", "Santiago"), ("Norway", "Oslo"), ("Vietnam", "Hanoi")]:
@@ -45,6 +55,44 @@ sci = deck("Science::Physics")
 add(basic, sci, ["Name the three laws of motion: inertia · acceleration · action and reaction.",
                  "Isaac Newton, <i>Principia</i> (1687)<hr id=extra>• An object stays at rest unless a force acts on it<br>• F = m · a<br>• Every action has an equal and opposite reaction"])
 add(basic, sci, ["Speed of light in vacuum?", "≈ 300,000 km/s"])
+
+# Regression cards for spacing, nested highlights and template-wide font sizes.
+def styled_model(name, css, front, back):
+    m = col.models.copy(basic)
+    m["name"] = name
+    m["css"] = css
+    m["tmpls"][0]["qfmt"] = front
+    m["tmpls"][0]["afmt"] = back
+    col.models.update_dict(m)
+    return col.models.by_name(name)
+
+add(basic, deck("Stress::Nested"), [
+    '<div style="color:#b00"><div>Line A</div><div>Line B</div></div><div>After</div>'
+    '<div style="color:red"></div>foo <span style="color:#c00"> bar</span> baz',
+    'Normal <span style="background-color: rgb(255, 255, 0);">highlighted</span> text'
+    '<br><span style="background-color:#ff0"><font color="#000000">font on yellow</font></span>'
+    '<br><span style="background-color: rgb(255, 255, 255); color: rgb(34, 34, 34);">pasted from a web page</span>',
+])
+ug_css = """.card { padding: 1em 0; background-color: white; color: black; font-family: Verdana; font-size: 16px; text-align: center; }
+.type { margin-bottom: 0.25em; color: #333; font-size: 70%; font-weight: bold; text-transform: uppercase; }
+.info { max-width: 30em; margin: 0.75em auto; color: #333; font-size: 90%; font-style: italic; }
+.value { font-size: 150%; }
+.value--top { margin-top: 1em; }
+.night_mode .info, .night_mode .type, .nightMode .info, .nightMode .type { color: #ccc; }
+hr { margin: 1.5em 0; }"""
+ug = styled_model("Atlas template", ug_css,
+    '<div dir="ltr">\n  <div class="value value--top">{{Front}}</div>\n  <div class="info">Island country in South Asia</div>\n\n  <hr>\n\n  <div class="type">Capital</div>\n  <div class="value">?</div>\n</div>',
+    '<div dir="ltr">\n<div class="value value--top">{{Front}}</div>\n<div class="info">Island country in South Asia</div>\n\n<hr id=answer>\n\n<div class="type">Capital</div>\n<div class="value">{{Back}}</div>\n<div class="info">Official capital; Colombo is the largest city</div>\n</div>')
+add(ug, deck("Stress::Atlas"), ["Sri Lanka", "Sri Jayawardenepura Kotte"])
+ank_css = """html { font-size: 28px; }
+.card { color: black; background-color: #D1CFCE; text-align: center; font-size: 1rem; }
+.nightMode.card, .night_mode .card { color: #FFFAFA !important; }
+.nightMode #extra, .night_mode #extra { color: magenta; }
+.front { color: #036; }"""
+ank = styled_model("Board template", ank_css,
+    '<div class="front">\n  {{Front}}\n</div>',
+    '{{FrontSide}}\n<hr id=answer>\n<div id="text">\n  {{Back}}\n</div>\n<div id="extra">Pathognomonic finding: intranuclear inclusion bodies</div>')
+add(ank, deck("Stress::Board"), ["Which enzyme is deficient in classic galactosemia?", "Galactose-1-phosphate uridyltransferase"])
 
 
 def png(width, height, pixel):
