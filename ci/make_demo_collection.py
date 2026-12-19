@@ -93,6 +93,20 @@ ank = styled_model("Board template", ank_css,
     '<div class="front">\n  {{Front}}\n</div>',
     '{{FrontSide}}\n<hr id=answer>\n<div id="text">\n  {{Back}}\n</div>\n<div id="extra">Pathognomonic finding: intranuclear inclusion bodies</div>')
 add(ank, deck("Stress::Board"), ["Which enzyme is deficient in classic galactosemia?", "Galactose-1-phosphate uridyltransferase"])
+# Code block with aligned columns and a small font size from the editor, inline code with a dark background.
+code_css = """.card { font-family: arial; font-size: 20px; color: black; background-color: white; }
+code { background-color: #333; color: #eee; font-size: 0.95em; }"""
+code = styled_model("Code template", code_css, "{{Front}}", "{{FrontSide}}\n<hr id=answer>\n{{Back}}")
+add(code, deck("Stress::Code"), [
+    '<pre style="font-size:14px">main.cpp    #include "display.h"\n'
+    'display.cpp #include "display.h"\n'
+    'display.h   #include "gpio.h"\n'
+    'gpio.cpp    #include "gpio.h"</pre>'
+    'Which files are recompiled when <code>gpio.h</code> changes?',
+    'All three <code>.cpp</code> files:<ul>'
+    '<li><code>gpio.cpp</code> includes it directly</li>'
+    '<li><code>display.cpp</code> and <code>main.cpp</code> through <code>display.h</code></li></ul>',
+])
 
 
 def png(width, height, pixel):

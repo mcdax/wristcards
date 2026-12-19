@@ -91,8 +91,11 @@ private val HIDDEN_DIV = Regex("""<div style="display:\s*none">[\s\S]*?</div>"""
 private val WHITESPACE = Regex("\\s+")
 private val LI_OPEN = Regex("""<li[^>]*>""", RegexOption.IGNORE_CASE)
 private val LIST_TAGS = Regex("""</?(ul|ol|li)[^>]*>""", RegexOption.IGNORE_CASE)
-private val CODE_OPEN = Regex("""<(code|pre)\b[^>]*>""", RegexOption.IGNORE_CASE)
-private val CODE_CLOSE = Regex("""</(code|pre)>""", RegexOption.IGNORE_CASE)
+private val CODE_OPEN = Regex("""<code\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val CODE_CLOSE = Regex("""</code>""", RegexOption.IGNORE_CASE)
+private val PRE_OPEN = Regex("""<pre\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val PRE_CLOSE = Regex("""</pre\s*>""", RegexOption.IGNORE_CASE)
+private val CODE_TAG = Regex("""<(/?)(pre|code)\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val HR_ANY = Regex("""<hr\b[^>]*>""", RegexOption.IGNORE_CASE)
 
 // Ultimate Geography uses these semantic classes for all four templates.
@@ -192,14 +195,22 @@ fun parseSide(html: String, css: String = "", audio: List<String?>, isAnswer: Bo
 private fun toBlocks(html: String, special: List<Block>, offsets: StyleOffsets): List<Block> {
     val out = mutableListOf<Block>()
     var pos = 0
+    // Code blocks and inline code continue after an image or audio inside them.
+    val openCode = ArrayList<String>()
     for (m in MARKER.findAll(html)) {
-        addText(out, html.substring(pos, m.range.first), offsets)
+        val part = html.substring(pos, m.range.first)
+        addText(out, openCode.joinToString("") + part, offsets)
+        for (tag in CODE_TAG.findAll(part)) {
+            if (tag.groupValues[1].isEmpty()) openCode += tag.value
+            else openCode.indexOfLast { it.startsWith("<" + tag.groupValues[2], ignoreCase = true) }
+                .takeIf { it >= 0 }?.let { openCode.removeAt(it) }
+        }
         val block = special[m.groupValues[1].toInt()]
         // Audio directly after text: its own line, but keep several audios together.
         out += block
         pos = m.range.last + 1
     }
-    addText(out, html.substring(pos), offsets)
+    addText(out, openCode.joinToString("") + html.substring(pos), offsets)
     return out
 }
 
@@ -259,7 +270,10 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
     val prepared = markClozes(html)
         .replace(LI_OPEN, "<br>• ")
         .replace(LIST_TAGS, "")
-        // Code as monospace; Html.fromHtml only knows <tt>.
+        // Code as monospace; Html.fromHtml only knows <tt>. A code block is a block of its own; its line breaks
+        // and spaces were already turned into <br> and &nbsp; by prepareStyledPage.
+        .replace(PRE_OPEN, "<div><tt>")
+        .replace(PRE_CLOSE, "</tt></div>")
         .replace(CODE_OPEN, "<tt>")
         .replace(CODE_CLOSE, "</tt>")
         .replace(HR_ANY, "<br>")
@@ -298,9 +312,9 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
     map[raw.length] = text.length
 
     // Trim only at the edges so positions stay stable.
-    val lead = text.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) text.length else it }
-    val trail = text.indexOfLast { !it.isWhitespace() } + 1
-    if (lead >= trail) return AnnotatedString("")
+    val edges = visibleEdges(text) ?: return AnnotatedString("")
+    val lead = edges.first
+    val trail = edges.last + 1
 
     val b = AnnotatedString.Builder(text.substring(lead, trail))
     fun range(s: Int, e: Int): IntRange? {
@@ -368,6 +382,19 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
         b.addStringAnnotation(CLOZE_TAG, "", r.first, r.last + 1)
     }
     return b.toAnnotatedString().withHangingBullets()
+}
+
+/**
+ * The part of [text] between leading and trailing whitespace, or null if nothing visible is left. Indentation of a
+ * code line ([INDENT_GUARD] before it) stays, but a line of indentation alone does not count as visible.
+ */
+internal fun visibleEdges(text: CharSequence): IntRange? {
+    fun visible(c: Char) = !c.isWhitespace() && c != INDENT_GUARD
+    val first = text.indexOfFirst(::visible)
+    if (first < 0) return null
+    val lineStart = text.lastIndexOf('\n', first - 1) + 1
+    val guard = text.indexOf(INDENT_GUARD, lineStart).takeIf { it in lineStart until first }
+    return (guard ?: first)..text.indexOfLast(::visible)
 }
 
 /** Maps a style from [CardCss] to Compose; null when it would not change anything. */

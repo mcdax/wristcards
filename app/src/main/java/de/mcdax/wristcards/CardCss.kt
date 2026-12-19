@@ -186,8 +186,8 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
     }
 
     // The page itself can carry colors (`.card { color: … }`); its background is always black.
-    val htmlStyle = styleOf(htmlElement, emptyList(), rules, "", "", BLACK, 1f, geography).first
-    val bodyStyle = styleOf(bodyElement, listOf(htmlElement), rules, "", "", BLACK, 1f, geography).first
+    val htmlStyle = styleOf(htmlElement, emptyList(), rules, "", "", BLACK, 1f, geography).style
+    val bodyStyle = styleOf(bodyElement, listOf(htmlElement), rules, "", "", BLACK, 1f, geography).style
     val htmlMarker = register(htmlStyle)
     val bodyMarker = register(bodyStyle)
     open(htmlMarker)
@@ -208,14 +208,35 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
         }
     }
 
+    // Text inside <pre> (or white-space: pre…) keeps its line breaks and spaces through Html.fromHtml.
+    val preserved = PreservedText(out)
+    // Like a browser, drop the line break that directly follows <pre>.
+    var afterPreStart = false
+
+    fun text(start: Int, end: Int) {
+        if (start >= end) return
+        var from = start
+        if (afterPreStart) {
+            if (clean.startsWith("\r\n", from)) from += 2 else if (clean[from] == '\n' || clean[from] == '\r') from++
+        }
+        afterPreStart = false
+        val mode = stack.lastOrNull()?.whiteSpace ?: WhiteSpace.NORMAL
+        if (mode != WhiteSpace.NORMAL) preserved.append(clean, from, end, mode)
+        else if (from < end) {
+            out.append(clean, from, end)
+            preserved.followNormal(clean, from, end)
+        }
+    }
+
     var i = 0
     while (i < clean.length) {
         val lt = clean.indexOf('<', i)
         if (lt < 0) {
-            out.append(clean, i, clean.length)
+            text(i, clean.length)
             break
         }
-        out.append(clean, i, lt)
+        text(i, lt)
+        afterPreStart = false
         if (clean.startsWith("<!--", lt)) {
             val end = clean.indexOf("-->", lt + 4).let { if (it < 0) clean.length else it + 3 }
             out.append(clean, lt, end)
@@ -231,6 +252,7 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
         val endTag = if (clean.startsWith("</", lt)) END_TAG.matchAt(clean, lt) else null
         if (endTag != null) {
             val tag = endTag.groupValues[1].lowercase()
+            if (tag in LINE_BREAKING_TAGS) preserved.newLine()
             val index = stack.indexOfLast { it.element.tag == tag }
             if (index >= 0) closeTo(index) else closeTo(stack.size) // unknown tag: only close what is open
             out.append(clean, lt, endTag.range.last + 1)
@@ -248,22 +270,33 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
         val selfClosing = attributes.trimEnd().endsWith("/")
         out.append(clean, lt, startTag.range.last + 1)
         i = startTag.range.last + 1
+        if (tag in LINE_BREAKING_TAGS) preserved.newLine()
         if (selfClosing || tag in VOID_TAGS) continue
         val element = CssElement(tag, attribute(attributes, "id"), classes(attributes))
-        val parentBackground = stack.lastOrNull()?.background ?: BLACK
-        val parentSize = stack.lastOrNull()?.size ?: 1f
+        val parent = stack.lastOrNull()
+        val parentBackground = parent?.background ?: BLACK
+        val parentSize = parent?.size ?: 1f
+        val code = tag in CODE_TAGS || parent?.code == true
+        // Html.fromHtml shrinks <small>, <sub> and <sup> on its own; code gets an explicit size against that.
+        val htmlShrunk = tag in HTML_SHRINKING_TAGS || parent?.htmlShrunk == true
+        val forceSize = code && (tag in HTML_SHRINKING_TAGS || (tag in CODE_TAGS && parent?.htmlShrunk == true))
         val fontColor = if (tag == "font") attribute(attributes, "color") else ""
-        val (ownStyle, ownBackground) = styleOf(
+        val (ownStyle, ownBackground, ownWhiteSpace) = styleOf(
             element, ancestors(), rules, attribute(attributes, "style"), fontColor, parentBackground, parentSize,
-            geography,
+            geography, code, forceSize,
         )
+        afterPreStart = tag == "pre"
         // The app draws cloze gaps itself (withClozeColors); the template's `.cloze` look does not apply.
         val cloze = "cloze" in element.classes
         val style = if (cloze) null else ownStyle
         val background = if (cloze) parentBackground else ownBackground
         val marker = register(style)
         open(marker)
-        stack += OpenElement(element, marker, background, style?.sizeEm ?: parentSize)
+        val whiteSpace = ownWhiteSpace ?: (if (tag == "pre") WhiteSpace.PRESERVE else parent?.whiteSpace)
+        stack += OpenElement(
+            element, marker, background, style?.sizeEm ?: parentSize, code, whiteSpace ?: WhiteSpace.NORMAL,
+            htmlShrunk,
+        )
     }
     closeTo(0)
     close(bodyMarker)
@@ -271,7 +304,14 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
     return StyledPage(out.toString(), spans)
 }
 
-/** Effective style of [element] and the background of its content. */
+/** Result of [styleOf]; [whiteSpace] is null when the element does not set it. */
+private data class ElementStyle(val style: CssTextStyle?, val background: Long, val whiteSpace: WhiteSpace?)
+
+/**
+ * Effective style of [element] and the background of its content. [code]: the element is or lies inside
+ * `<pre>`/`<code>`, whose text never gets smaller than the body text. [forceSize]: set the size even when it equals
+ * the parent's, because Html.fromHtml shrinks this element (or an ancestor) by itself.
+ */
 private fun styleOf(
     element: CssElement,
     ancestors: List<CssElement>,
@@ -281,7 +321,9 @@ private fun styleOf(
     parentBackground: Long,
     parentSize: Float,
     geography: Boolean,
-): Pair<CssTextStyle?, Long> {
+    code: Boolean = false,
+    forceSize: Boolean = false,
+): ElementStyle {
     val best = HashMap<String, Candidate>()
 
     fun consider(declaration: CssDeclaration, inline: Boolean, specificity: Int, order: Int) {
@@ -329,7 +371,8 @@ private fun styleOf(
         geography && ("type" in element.classes || "info" in element.classes) -> 0.8f
         geography && "value" in element.classes -> 1f
         else -> best["font-size"]?.value?.let { parseFontSize(it, parentSize) }
-    }?.takeUnless { it == parentSize }
+    }.let { if (code && !page) maxOf(CODE_MIN_SIZE, it ?: parentSize) else it }
+        ?.takeUnless { it == parentSize && !forceSize }
     val bold = best["font-weight"]?.value?.let { parseBold(it) }
     val italic = best["font-style"]?.value?.let { parseItalic(it) }
     val decoration = best["text-decoration"]?.value?.let { parseDecoration(it) }
@@ -343,7 +386,200 @@ private fun styleOf(
         underline = decoration?.underline,
         strike = decoration?.strike,
     )
-    return (if (style == CssTextStyle()) null else style) to background
+    // The page's own white-space would turn the template's indentation into visible lines; only elements count.
+    val whiteSpace = if (page) null else best["white-space"]?.value?.let { parseWhiteSpace(it) }
+    return ElementStyle(if (style == CssTextStyle()) null else style, background, whiteSpace)
+}
+
+/** How an element treats spaces and line breaks of its text (CSS `white-space`). */
+internal enum class WhiteSpace {
+    /** Spaces and line breaks collapse (normal, nowrap). */
+    NORMAL,
+
+    /** Line breaks stay, spaces collapse (pre-line). */
+    LINES,
+
+    /** Spaces, tabs and line breaks stay (pre, pre-wrap, break-spaces). Long lines still wrap on the watch. */
+    PRESERVE,
+}
+
+private fun parseWhiteSpace(value: String): WhiteSpace? = when (value.trim().lowercase()) {
+    "normal", "nowrap" -> WhiteSpace.NORMAL
+    "pre-line" -> WhiteSpace.LINES
+    "pre", "pre-wrap", "break-spaces" -> WhiteSpace.PRESERVE
+    else -> null
+}
+
+/** Code is shown at least at the body text size: a small code font is hard to read on a watch. */
+private const val CODE_MIN_SIZE = 1f
+
+/** Columns per tab stop; narrower than a browser's 8 to fit the watch, alignment stays the same. */
+private const val TAB_SIZE = 4
+
+private val CODE_TAGS = setOf("pre", "code")
+private val HTML_SHRINKING_TAGS = setOf("small", "sub", "sup")
+
+/** Tags after which preserved text starts a new line (for tab stops and leading spaces). */
+private val LINE_BREAKING_TAGS = setOf(
+    "br", "div", "p", "pre", "li", "ul", "ol", "tr", "table", "blockquote", "hr",
+    "h1", "h2", "h3", "h4", "h5", "h6",
+)
+
+private val ENTITY = Regex("""&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{1,31});""")
+
+/** Code point of a numeric or whitespace character reference, null for other named references. */
+private fun entityCodePoint(name: String): Int? = when {
+    name.startsWith("#x") || name.startsWith("#X") -> name.substring(2).toIntOrNull(16)
+    name.startsWith("#") -> name.substring(1).toIntOrNull()
+    name == "Tab" -> 9
+    name == "NewLine" -> 10
+    name == "nbsp" -> 0xA0
+    else -> null
+}
+
+/** Special blocks (images, audio) are marked as U+E010 index U+E011 in the text; see CardText. */
+private const val BLOCK_MARKER_START = '\uE010'
+private const val BLOCK_MARKER_END = '\uE011'
+
+/**
+ * Zero-width character before the indentation of a preserved line. CardText trims whitespace (including
+ * no-break spaces) at the edges of a text block; this keeps the first line's indentation.
+ */
+internal const val INDENT_GUARD = '\u2060'
+
+/**
+ * Writes text that keeps its whitespace in a form Html.fromHtml does not collapse: line breaks become `<br>`,
+ * tabs become spaces up to the next tab stop, and a space that Html.fromHtml would drop (at the start of a line or
+ * after another space) becomes `&nbsp;`. The other spaces stay normal, so long lines can still wrap there.
+ * [column] and [lastWasSpace] follow the text as Html.fromHtml will show it, across tags and modes.
+ */
+internal class PreservedText(private val out: StringBuilder) {
+    private var column = 0
+    private var lastWasSpace = false
+
+    fun newLine() {
+        column = 0
+        lastWasSpace = false
+    }
+
+    /** Text with normal whitespace: only follows what Html.fromHtml will make of it. */
+    fun followNormal(text: CharSequence, start: Int, end: Int) {
+        var i = start
+        while (i < end) {
+            val c = text[i]
+            if (c == BLOCK_MARKER_START) {
+                // An image or audio ends the line, as in append.
+                i = ((i until end).firstOrNull { text[it] == BLOCK_MARKER_END } ?: (end - 1)) + 1
+                newLine()
+                continue
+            }
+            if (c in '\uE000'..'\uF8FF') {
+                i++
+                continue
+            }
+            val entity = if (c == '&') ENTITY.matchAt(text, i)?.takeIf { it.range.last < end } else null
+            val code = entity?.groupValues?.get(1)?.let { entityCodePoint(it) } ?: c.code
+            if (code == ' '.code || code == '\n'.code || code == '\r'.code || code == '\t'.code) {
+                if (column > 0 && !lastWasSpace) {
+                    column++
+                    lastWasSpace = true
+                }
+            } else if (!c.isLowSurrogate()) {
+                column++
+                lastWasSpace = false
+            }
+            i = (entity?.range?.last ?: i) + 1
+        }
+    }
+
+    fun append(text: CharSequence, start: Int, end: Int, mode: WhiteSpace) {
+        var i = start
+        while (i < end) {
+            val c = text[i]
+            when {
+                c == '\r' -> {
+                    if (i + 1 < end && text[i + 1] == '\n') i++
+                    lineBreak()
+                }
+                c == '\n' -> lineBreak()
+                c == '\t' -> if (mode == WhiteSpace.LINES) collapsibleSpace() else tab()
+                c == ' ' -> if (mode == WhiteSpace.LINES) collapsibleSpace() else space()
+                c == '&' -> {
+                    val entity = ENTITY.matchAt(text, i)?.takeIf { it.range.last < end }
+                    when (entity?.groupValues?.get(1)?.let { entityCodePoint(it) }) {
+                        null -> visible(entity?.value ?: "&")
+                        9 -> if (mode == WhiteSpace.LINES) collapsibleSpace() else tab()
+                        10 -> lineBreak()
+                        13 -> Unit // A carriage return reference shows nothing; a line break follows it.
+                        32 -> if (mode == WhiteSpace.LINES) collapsibleSpace() else space()
+                        0xA0 -> noBreakSpace(entity.value)
+                        else -> visible(entity.value)
+                    }
+                    if (entity != null) i = entity.range.last
+                }
+                c == BLOCK_MARKER_START -> {
+                    // An image or audio becomes a block of its own; the text after it starts a new line.
+                    val close = (i until end).firstOrNull { text[it] == BLOCK_MARKER_END } ?: (end - 1)
+                    out.append(text, i, close + 1)
+                    newLine()
+                    i = close
+                }
+                // Cloze markers and other private-use characters take no column.
+                c in '\uE000'..'\uF8FF' -> out.append(c)
+                c == '\u00A0' -> noBreakSpace(c.toString())
+                c.isHighSurrogate() && i + 1 < end && text[i + 1].isLowSurrogate() -> {
+                    visible(text.substring(i, i + 2))
+                    i++
+                }
+                else -> visible(c.toString())
+            }
+            i++
+        }
+    }
+
+    private fun lineBreak() {
+        out.append("<br>")
+        newLine()
+    }
+
+    private fun tab() {
+        repeat(TAB_SIZE - column % TAB_SIZE) { space() }
+    }
+
+    private fun space() {
+        if (column == 0) {
+            out.append(INDENT_GUARD).append("&nbsp;")
+            lastWasSpace = false
+        } else if (lastWasSpace) {
+            out.append("&nbsp;")
+            lastWasSpace = false
+        } else {
+            out.append(' ')
+            lastWasSpace = true
+        }
+        column++
+    }
+
+    /** pre-line: spaces and tabs collapse like normal text; Html.fromHtml does that for a plain space. */
+    private fun collapsibleSpace() {
+        out.append(' ')
+        if (column > 0 && !lastWasSpace) {
+            column++
+            lastWasSpace = true
+        }
+    }
+
+    /** A no-break space written by the editor; at the start of a line it is indentation, too. */
+    private fun noBreakSpace(text: String) {
+        if (column == 0) out.append(INDENT_GUARD)
+        visible(text)
+    }
+
+    private fun visible(text: String) {
+        out.append(text)
+        column++
+        lastWasSpace = false
+    }
 }
 
 // --- CSS colors ---
@@ -569,7 +805,15 @@ private fun hslToRgb(hue: Float, saturation: Float, lightness: Float): Triple<Fl
 
 internal data class CssElement(val tag: String, val id: String?, val classes: Set<String>)
 
-private data class OpenElement(val element: CssElement, val marker: Int?, val background: Long, val size: Float)
+private data class OpenElement(
+    val element: CssElement,
+    val marker: Int?,
+    val background: Long,
+    val size: Float,
+    val code: Boolean,
+    val whiteSpace: WhiteSpace,
+    val htmlShrunk: Boolean,
+)
 
 private data class CssCompound(val tag: String?, val id: String?, val classes: Set<String>) {
     fun matches(element: CssElement): Boolean =
@@ -627,7 +871,7 @@ private data class Candidate(
 }
 
 private val SUPPORTED_PROPERTIES = setOf(
-    "color", "background", "font-size", "font-weight", "font-style", "text-decoration",
+    "color", "background", "font-size", "font-weight", "font-style", "text-decoration", "white-space",
 )
 
 internal fun appendStyleBlocks(css: String, html: String): String {
