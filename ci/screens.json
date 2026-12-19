@@ -527,6 +527,60 @@
           0.4
         ]
       ]
+    },
+    {
+      "name": "probe nested question",
+      "group": "cards",
+      "deck": "Nested",
+      "steps": []
+    },
+    {
+      "name": "probe nested answer",
+      "group": "cards",
+      "deck": "Nested",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "probe atlas question",
+      "group": "cards",
+      "deck": "Atlas",
+      "steps": []
+    },
+    {
+      "name": "probe atlas answer",
+      "group": "cards",
+      "deck": "Atlas",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "probe board question",
+      "group": "cards",
+      "deck": "Board",
+      "steps": []
+    },
+    {
+      "name": "probe board answer",
+      "group": "cards",
+      "deck": "Board",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
     }
   ]
 }

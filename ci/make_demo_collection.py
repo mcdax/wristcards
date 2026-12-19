@@ -56,6 +56,43 @@ add(basic, sci, ["Name the three laws of motion: inertia · acceleration · acti
                  "Isaac Newton, <i>Principia</i> (1687)<hr id=extra>• An object stays at rest unless a force acts on it<br>• F = m · a<br>• Every action has an equal and opposite reaction"])
 add(basic, sci, ["Speed of light in vacuum?", "≈ 300,000 km/s"])
 
+# PROBE ONLY (review of #57, not for merge): cards that stress the CSS handling.
+def styled_model(name, css, front, back):
+    m = col.models.copy(basic)
+    m["name"] = name
+    m["css"] = css
+    m["tmpls"][0]["qfmt"] = front
+    m["tmpls"][0]["afmt"] = back
+    col.models.update_dict(m)
+    return col.models.by_name(name)
+
+add(basic, deck("Stress::Nested"), [
+    '<div style="color:#b00"><div>Line A</div><div>Line B</div></div><div>After</div>'
+    'foo <span style="color:#c00"> bar</span> baz',
+    'Normal <span style="background-color: rgb(255, 255, 0);">highlighted</span> text'
+    '<br><span style="background-color:#ff0"><font color="#000000">font on yellow</font></span>',
+])
+ug_css = """.card { padding: 1em 0; background-color: white; color: black; font-family: Verdana; font-size: 16px; text-align: center; }
+.type { margin-bottom: 0.25em; color: #333; font-size: 70%; font-weight: bold; text-transform: uppercase; }
+.info { max-width: 30em; margin: 0.75em auto; color: #333; font-size: 90%; font-style: italic; }
+.value { font-size: 150%; }
+.value--top { margin-top: 1em; }
+.night_mode .info, .night_mode .type, .nightMode .info, .nightMode .type { color: #ccc; }
+hr { margin: 1.5em 0; }"""
+ug = styled_model("UG probe", ug_css,
+    '<div dir="ltr">\n  <div class="value value--top">{{Front}}</div>\n  <div class="info">Island country in South Asia</div>\n\n  <hr>\n\n  <div class="type">Capital</div>\n  <div class="value">?</div>\n</div>',
+    '<div dir="ltr">\n<div class="value value--top">{{Front}}</div>\n<div class="info">Island country in South Asia</div>\n\n<hr id=answer>\n\n<div class="type">Capital</div>\n<div class="value">{{Back}}</div>\n<div class="info">Official capital; Colombo is the largest city</div>\n</div>')
+add(ug, deck("Stress::Atlas"), ["Sri Lanka", "Sri Jayawardenepura Kotte"])
+ank_css = """html { font-size: 28px; }
+.card { color: black; background-color: #D1CFCE; text-align: center; font-size: 1rem; }
+.nightMode.card, .night_mode .card { color: #FFFAFA !important; }
+.nightMode #extra, .night_mode #extra { color: magenta; }
+.front { color: #036; }"""
+ank = styled_model("AnKing probe", ank_css,
+    '<div class="front">\n  {{Front}}\n</div>',
+    '{{FrontSide}}\n<hr id=answer>\n<div id="text">\n  {{Back}}\n</div>\n<div id="extra">Pathognomonic finding: intranuclear inclusion bodies</div>')
+add(ank, deck("Stress::Board"), ["Which enzyme is deficient in classic galactosemia?", "Galactose-1-phosphate uridyltransferase"])
+
 
 def png(width, height, pixel):
     """Minimal RGB PNG without extra dependencies; pixel(x, y) returns an (r, g, b) tuple."""
