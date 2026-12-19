@@ -7,6 +7,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What the deck list shows about the sync. */
 sealed interface SyncState {
@@ -26,8 +27,14 @@ class SyncController private constructor(private val repo: AnkiRepository) {
     companion object {
         @Volatile private var instance: SyncController? = null
 
-        /** Whether the app is on screen; it syncs on its own then, so the background sync stays out. */
-        @Volatile var appVisible = false
+        // Activities can overlap. A stopped activity can still hold a card with old scheduling states.
+        val startedActivities = AtomicInteger()
+        val openReviews = AtomicInteger()
+
+        fun canSyncInBackground(context: Context) = backgroundAllowed(
+            SettingsStore.get(context).current, SyncCredentials(context).account,
+            startedActivities.get() > 0, openReviews.get() > 0,
+        )
 
         /** Debug builds only (screenshots): the deck list starts with the conflict prompt. */
         @Volatile var previewConflictOnStart = false
@@ -59,28 +66,20 @@ class SyncController private constructor(private val repo: AnkiRepository) {
         }
     }
 
-    /**
-     * Sync from [BackgroundSync], waiting for the result; null if a sync is already running (it is not repeated).
-     * The deck list sees it as running; afterwards it shows "Synced" only on success. Anything else leaves the
-     * previous state: a conflict is asked about by the app's own next sync, and an error in the background is
-     * nothing the user has to read later.
-     */
+    private var backgroundRunning = false
+
+    /** Coalesce workers, but never swallow a foreground request (it also handles conflicts and media).
+     * The repository serializes both under networkLock. Only foreground work owns the UI state. */
     suspend fun syncInBackground(): SyncResult? {
-        val before: SyncState
         synchronized(this) {
-            if (_state.value == SyncState.Running) return null
-            before = _state.value
-            _state.value = SyncState.Running
+            if (backgroundRunning || _state.value == SyncState.Running) return null
+            backgroundRunning = true
         }
-        val result = try {
-            repo.sync(background = true)
-        } catch (e: Throwable) {
-            _state.compareAndSet(SyncState.Running, before)
-            throw e
+        try {
+            return repo.syncInBackground()
+        } finally {
+            synchronized(this) { backgroundRunning = false }
         }
-        _state.compareAndSet(SyncState.Running, if (result == SyncResult.Ok) SyncState.Done else before)
-        runCatching { repo.decks() }
-        return result
     }
 
     /** Debug builds only (screenshots): show the conflict prompt as if a sync had asked for it. */

@@ -186,13 +186,14 @@ class AnkiRepository private constructor(private val context: Context) {
             // No Wi-Fi within 15 s: use the default network, usually the phone via Bluetooth.
             // If that is the watch's own LTE, only with "Also sync over cellular".
             val target = network ?: cm.activeNetwork?.also { fallback ->
-                val caps = cm.getNetworkCapabilities(fallback)
-                val cellular = caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
-                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)
-                if (cellular && !settings.current.cellularSync) error(context.getString(R.string.no_wifi))
+                val cellular = cm.getNetworkCapabilities(fallback)?.let { caps ->
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                        !caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)
+                }
+                if (!canUseNetwork(cellular, settings.current.cellularSync)) error(context.getString(R.string.no_wifi))
             }
-            // Bind firmly so the core does not switch to another network (e.g. LTE) mid-sync.
-            if (target != null) cm.bindProcessToNetwork(target)
+            // Never silently fall back to an unbound socket (possibly LTE) if a network disappeared.
+            if (target == null || !cm.bindProcessToNetwork(target)) error(context.getString(R.string.no_wifi))
             return block()
         } finally {
             cm.bindProcessToNetwork(null)
@@ -260,6 +261,11 @@ class AnkiRepository private constructor(private val context: Context) {
     /** Current sign-in state; the UI shows only the welcome screen while signed out. */
     val accountState: kotlinx.coroutines.flow.StateFlow<Account> get() = _accountState
 
+    suspend fun sync(resolve: ConflictChoice? = null): SyncResult =
+        checkNotNull(sync(resolve, background = false))
+
+    suspend fun syncInBackground(): SyncResult? = sync(null, background = true)
+
     /**
      * Normal sync; the first time (empty collection on the watch) a full sync as download.
      * A full upload from the watch is deliberately never triggered, it would overwrite the server.
@@ -267,11 +273,14 @@ class AnkiRepository private constructor(private val context: Context) {
      * run alongside so you can keep studying meanwhile.
      * [background]: no full sync at all (also not the first download) and no media; the app does those when opened.
      */
-    suspend fun sync(resolve: ConflictChoice? = null, background: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+    private suspend fun sync(resolve: ConflictChoice?, background: Boolean): SyncResult? = withContext(Dispatchers.IO) {
         networkLock.withLock {
             try {
+                if (background && !SyncController.canSyncInBackground(context)) return@withContext null
                 onWifi {
                     val (result, auth) = lock.withLock {
+                        // The watch may have woken up while Wi-Fi was being requested.
+                        if (background && !SyncController.canSyncInBackground(context)) return@onWifi null
                         invalidateRenderedCards()
                         syncCollectionLocked(resolve, allowFullSync = !background)
                     }
@@ -328,7 +337,7 @@ class AnkiRepository private constructor(private val context: Context) {
             else ->
                 return SyncResult.Failed(context.getString(R.string.unknown_sync, result.required.toString())) to null
         }
-        refreshDueComplication(context)
+        if (allowFullSync) refreshDueComplication(context) // Workers refresh after counting.
         return SyncResult.Ok to auth
     }
 

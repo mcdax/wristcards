@@ -18,6 +18,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
+fun backgroundAllowed(settings: AppSettings, account: Account, visible: Boolean, reviewing: Boolean) =
+    settings.backgroundSync && account != Account.SignedOut && !visible && !reviewing
+
+fun canUseNetwork(cellular: Boolean?, allowCellular: Boolean) = allowCellular || cellular == false
+
 /** Anki's default start of the day (hour, local time) when the collection has not told us its own yet. */
 const val DEFAULT_ROLLOVER_HOUR = 4
 
@@ -87,9 +92,7 @@ class BackgroundSyncWorker(context: Context, params: WorkerParameters) : Corouti
     override suspend fun doWork(): Result {
         val context = applicationContext
         val rollover = inputData.getBoolean(BackgroundSync.KEY_ROLLOVER, false)
-        if (SettingsStore.get(context).current.backgroundSync &&
-            SyncCredentials(context).account != Account.SignedOut &&
-            !SyncController.appVisible &&
+        if (SyncController.canSyncInBackground(context) &&
             // The rollover run has no network constraint: without any network, only refresh the watch face.
             context.getSystemService(ConnectivityManager::class.java).activeNetwork != null
         ) {

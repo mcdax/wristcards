@@ -76,6 +76,11 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val session = remember(deck?.deckId, previewCard) {
         ReviewSession(repo, deck?.deckId, previewCard, scope, hintPrefs, revealedState, studiedState)
     }
+    // A card left on screen while the watch sleeps must not be changed by background sync.
+    DisposableEffect(session) {
+        SyncController.openReviews.incrementAndGet()
+        onDispose { SyncController.openReviews.decrementAndGet() }
+    }
     var lastShownCardId by rememberSaveable { mutableStateOf<Long?>(null) }
     var lastShownReps by rememberSaveable { mutableStateOf(-1) }
     var lastShownAnswer by rememberSaveable { mutableStateOf(false) }

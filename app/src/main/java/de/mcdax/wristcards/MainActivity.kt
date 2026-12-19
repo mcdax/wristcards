@@ -113,12 +113,12 @@ class MainActivity : ComponentActivity() {
     }
     override fun onStart() {
         super.onStart()
-        SyncController.appVisible = true
+        SyncController.startedActivities.incrementAndGet()
     }
 
     override fun onStop() {
         super.onStop()
-        SyncController.appVisible = false
+        SyncController.startedActivities.decrementAndGet()
         if (BuildConfig.DEBUG) android.util.Log.d("AnkiResume", "stop")
         // Update the watch face only now, not after every single rating.
         refreshDueComplication(this)

@@ -109,4 +109,26 @@ class BackgroundSyncTest {
         assertEquals(1_800_000L, countChangesAt(3100, 3000, 1200))
         assertEquals(0L, countChangesAt(0, 0, 1200))
     }
+
+    @Test fun `the manual only hint requires all three triggers to be off`() {
+        val noForeground = AppSettings(syncOnOpen = false, syncOnDeckExit = false)
+        assertFalse(noForeground.manualSyncOnly)
+        assertTrue(noForeground.copy(backgroundSync = false).manualSyncOnly)
+        assertFalse(AppSettings(backgroundSync = false).manualSyncOnly)
+    }
+
+    @Test fun `do not sync over a suspended card or after the app becomes visible`() {
+        assertTrue(backgroundAllowed(AppSettings(), Account.BuiltIn, false, false))
+        assertFalse(backgroundAllowed(AppSettings(), Account.SignedOut, false, false))
+        assertFalse(backgroundAllowed(AppSettings(backgroundSync = false), Account.BuiltIn, false, false))
+        assertFalse(backgroundAllowed(AppSettings(), Account.BuiltIn, true, false))
+        assertFalse(backgroundAllowed(AppSettings(), Account.BuiltIn, false, true))
+    }
+
+    @Test fun `unknown networks cannot bypass the cellular setting`() {
+        assertFalse(canUseNetwork(null, false))
+        assertFalse(canUseNetwork(true, false))
+        assertTrue(canUseNetwork(false, false))
+        assertTrue(canUseNetwork(true, true))
+    }
 }

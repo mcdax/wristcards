@@ -48,7 +48,7 @@ data class AppSettings(
     val lockOrientation: Boolean = false,
     // Android watches without Wear OS: hide the system status bar (swipe from the top shows it briefly)
     val hideStatusBar: Boolean = false,
-    // Sync; both triggers off = manual only (tap/pull down)
+    // Sync; all triggers off = manual only (tap/pull down)
     val syncOnOpen: Boolean = true,
     val syncOnDeckExit: Boolean = true,
     // Every few hours and after Anki's day rollover, so the watch face counts what was studied elsewhere.
@@ -68,6 +68,7 @@ data class AppSettings(
     // Decks whose collapsed state differs from the default
     val toggledDecks: Set<Long> = emptySet(),
 ) {
+    val manualSyncOnly: Boolean get() = !syncOnOpen && !syncOnDeckExit && !backgroundSync
     val swipeToRate: Boolean get() = swipeLeft != SwipeAction.NONE || swipeRight != SwipeAction.NONE
 
     fun isCollapsed(deckId: Long) = collapseSubdecks != (deckId in toggledDecks)
