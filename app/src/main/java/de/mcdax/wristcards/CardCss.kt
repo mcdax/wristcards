@@ -467,6 +467,16 @@ internal class PreservedText(private val out: StringBuilder) {
         var i = start
         while (i < end) {
             val c = text[i]
+            if (c == BLOCK_MARKER_START) {
+                // An image or audio ends the line, as in append.
+                i = ((i until end).firstOrNull { text[it] == BLOCK_MARKER_END } ?: (end - 1)) + 1
+                newLine()
+                continue
+            }
+            if (c in '\uE000'..'\uF8FF') {
+                i++
+                continue
+            }
             val entity = if (c == '&') ENTITY.matchAt(text, i)?.takeIf { it.range.last < end } else null
             val code = entity?.groupValues?.get(1)?.let { entityCodePoint(it) } ?: c.code
             if (code == ' '.code || code == '\n'.code || code == '\r'.code || code == '\t'.code) {

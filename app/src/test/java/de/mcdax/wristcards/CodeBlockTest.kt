@@ -179,5 +179,7 @@ class CodeBlockTest {
 
     @Test fun `an image inside a code block starts a new line`() {
         assertEquals("ab|ab  c", shownPage("<pre>ab\uE0100\uE011ab\tc</pre>"))
+        val html = prepareStyledPage("x\uE0100\uE011<span style=\"white-space:pre-wrap\">    y</span>").html
+        assertTrue(html, html.contains("\uE011<span style=\"white-space:pre-wrap\">$INDENT_GUARD&nbsp;"))
     }
 }
