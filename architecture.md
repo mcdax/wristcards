@@ -22,7 +22,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
 | | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |
 | | `FlatTransformation.kt`, `ScrollBar.kt` | Lists without edge effects and a straight scroll bar on displays that are not round. |
-| | `DueComplication.kt` | Watch-face complication (stored numbers, fresh while the app is running, after 2 h or once the Anki day rolls over). |
+| | `DueComplication.kt` | Watch-face complication (stored numbers, fresh while the app is running, at the next visible intraday count change, after 2 h or once the Anki day rolls over). |
 
 ## Rules
 

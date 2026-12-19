@@ -81,4 +81,32 @@ class BackgroundSyncTest {
     @Test fun `background sync is on by default`() {
         assertTrue(AppSettings().backgroundSync)
     }
+
+    @Test fun `a newly countable card expires even a recent cache at the exact second`() {
+        val counted = at("2026-12-19T13:00")
+        val end = at("2026-12-20T04:00")
+        val due = counted + 600_000
+        assertTrue(dueCacheFresh(due - 1, counted, end, due))
+        assertFalse(dueCacheFresh(due, counted, end, due))
+        assertTrue(dueCacheFresh(due, counted, end, 0))
+        assertFalse(dueCacheFresh(end, end - 1, end, end + hour))
+    }
+
+    @Test fun `refresh at next due but coalesce short steps and leave tomorrow to rollover`() {
+        val now = at("2026-12-19T13:00")
+        val end = now + hour
+        assertEquals(600_000L, dueRefreshDelay(now, now + 600_000, end))
+        assertEquals(300_000L, dueRefreshDelay(now, now + 60_000, end))
+        assertEquals(null, dueRefreshDelay(now, 0, end))
+        assertEquals(null, dueRefreshDelay(now, end, end))
+        assertEquals(null, dueRefreshDelay(end - 30_000, end - 1, end))
+    }
+
+    @Test fun `learn ahead is included and preview uses an inclusive cutoff`() {
+        // deckTree counts queue 1 at due < cutoff, queue 4 at due <= cutoff.
+        assertEquals(1_801_000L, countChangesAt(3000, 0, 1200))
+        assertEquals(1_800_000L, countChangesAt(0, 3000, 1200))
+        assertEquals(1_800_000L, countChangesAt(3100, 3000, 1200))
+        assertEquals(0L, countChangesAt(0, 0, 1200))
+    }
 }

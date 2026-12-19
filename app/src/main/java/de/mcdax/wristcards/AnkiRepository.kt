@@ -70,13 +70,13 @@ class AnkiRepository private constructor(private val context: Context) {
             instance ?: synchronized(this) {
                 instance ?: AnkiRepository(context.applicationContext).also { instance = it }
             }
+    }
 
-        // The backend artifact does not load its native library itself (AnkiDroid does that at app start).
-        init {
-            val start = android.os.SystemClock.elapsedRealtime()
-            System.loadLibrary("rsdroid")
-            if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "native=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
-        }
+    // Reading isLoaded for a cache hit must not load the native library.
+    init {
+        val start = android.os.SystemClock.elapsedRealtime()
+        System.loadLibrary("rsdroid")
+        if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "native=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
     }
 
     // Watch language, so the core translates intervals ("2 d") and messages like Anki itself.
@@ -348,33 +348,55 @@ class AnkiRepository private constructor(private val context: Context) {
     /** Most recently loaded deck list; every [decks] query updates it, the UI observes it. */
     val deckTree: kotlinx.coroutines.flow.StateFlow<List<DeckTreeNode>> get() = _deckTree
 
-    suspend fun decks(): List<DeckTreeNode> = withContext(Dispatchers.IO) {
-        lock.withLock {
-            val start = android.os.SystemClock.elapsedRealtime()
-            val root = backend.deckTree(System.currentTimeMillis() / 1000)
-            val out = mutableListOf<DeckTreeNode>()
-            fun walk(node: DeckTreeNode) {
-                node.childrenList.forEach { out += it; walk(it) }
-            }
-            walk(root)
-            if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "decks=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
-            _deckTree.value = out
-            out
+    suspend fun decks(): List<DeckTreeNode> = io { decksLocked(System.currentTimeMillis()) }
+
+    private fun decksLocked(now: Long): List<DeckTreeNode> {
+        val start = android.os.SystemClock.elapsedRealtime()
+        val root = backend.deckTree(now / 1000)
+        val out = mutableListOf<DeckTreeNode>()
+        fun walk(node: DeckTreeNode) {
+            node.childrenList.forEach { out += it; walk(it) }
         }
+        walk(root)
+        if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "decks=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
+        _deckTree.value = out
+        return out
+    }
+
+    /** Use one timestamp and lock for both the displayed counts and their expiry. */
+    suspend fun dueSnapshot(): DueSnapshot = io {
+        val now = System.currentTimeMillis()
+        val scheduling = backend.getPreferences().scheduling
+        val day = AnkiDay(backend.schedTimingToday().nextDayAt * 1000, scheduling.rollover)
+        val hidden = settings.current.hiddenDecks
+        val decks = decksLocked(now)
+        val counts = visibleDueCounts(decks, hidden).copy(studied = studiedTodayLocked(day))
+        val next = nextCountChangeLocked(now, scheduling.learnAheadSecs, hiddenDeckIds(decks, hidden))
+        DueSnapshot(now, counts, day, next)
     }
 
     /** Cards reviewed since the start of today's Anki day (manual rescheduling excluded). */
-    suspend fun studiedToday(): Int = io {
-        val dayStartMs = (backend.schedTimingToday().nextDayAt - 86_400) * 1000
+    private fun studiedTodayLocked(day: AnkiDay): Int {
         val result = backend.fullQueryProto(
-            "select count(distinct cid) from revlog where id > ? and type in (0, 1, 2, 3)", arrayOf(dayStartMs),
+            "select count(distinct cid) from revlog where id > ? and type in (0, 1, 2, 3)",
+            arrayOf(day.nextDayAt - 86_400_000L),
         ).result
-        result.rowsList.firstOrNull()?.getFields(0)?.longValue?.toInt() ?: 0
+        return result.rowsList.firstOrNull()?.getFields(0)?.longValue?.toInt() ?: 0
     }
 
-    /** When the current Anki day ends and the collection's rollover hour ("Next day starts at"). */
-    suspend fun ankiDay(): AnkiDay = io {
-        AnkiDay(backend.schedTimingToday().nextDayAt * 1000, backend.getPreferences().scheduling.rollover)
+    /** Mirror Anki's storage/deck/due_counts.sql. Only learning (1) and preview (4) use epoch seconds;
+     * reviews (2) and interday learning (3) use day numbers and change at rollover. */
+    private fun nextCountChangeLocked(now: Long, ahead: Int, hidden: Set<Long>): Long {
+        val cutoff = now / 1000 + ahead
+        // Only numeric deck IDs from the core, including descendants of hidden decks.
+        val visible = if (hidden.isEmpty()) "" else " and did not in (${hidden.joinToString()})"
+        val row = backend.fullQueryProto(
+            "select coalesce(min(case when queue = 1 then due end), 0), " +
+                "coalesce(min(case when queue = 4 and due > ? then due end), 0) " +
+                "from cards where queue in (1, 4) and due >= ?" + visible,
+            arrayOf(cutoff, cutoff),
+        ).result.rowsList.first()
+        return countChangesAt(row.getFields(0).longValue, row.getFields(1).longValue, ahead)
     }
 
     /** Once when choosing a deck; writes the config, so not per card. */

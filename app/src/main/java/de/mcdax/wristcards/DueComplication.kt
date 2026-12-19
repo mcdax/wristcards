@@ -1,6 +1,12 @@
 package de.mcdax.wristcards
 
 import android.app.PendingIntent
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
 import android.content.ComponentName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,22 +67,49 @@ fun visibleDueCounts(decks: List<anki.decks.DeckTreeNode>, hidden: Set<Long>): D
     return DueCounts(new, learn, review)
 }
 
-/**
- * If the app is running anyway, the core computes fresh. Otherwise the last stored numbers apply,
- * as long as they are from the same Anki day and at most [CACHE_MAX_AGE_MS] old: for three numbers, don't load
- * the native library and open the collection every time.
- */
-suspend fun dueCounts(context: Context): DueCounts {
+/** Include every child of a hidden parent, even if the child has no explicit setting. */
+fun hiddenDeckIds(decks: List<anki.decks.DeckTreeNode>, hidden: Set<Long>): Set<Long> {
+    if (hidden.isEmpty()) return emptySet()
+    return buildSet {
+        var hiddenBelow = Int.MAX_VALUE
+        for (deck in decks) {
+            if (deck.level <= hiddenBelow) hiddenBelow = if (deck.deckId in hidden) deck.level else Int.MAX_VALUE
+            if (hiddenBelow != Int.MAX_VALUE) add(deck.deckId)
+        }
+    }
+}
+
+/** First second when deckTree includes a new card: learning uses < cutoff, preview <= cutoff. */
+fun countChangesAt(learn: Long, preview: Long, ahead: Int): Long {
+    val first = minOf(if (learn > 0) learn + 1 else Long.MAX_VALUE, if (preview > 0) preview else Long.MAX_VALUE)
+    return if (first == Long.MAX_VALUE) 0 else (first - ahead) * 1000
+}
+
+fun dueRefreshDelay(now: Long, nextDue: Long, end: Long): Long? {
+    if (nextDue <= 0) return null
+    val delay = (nextDue - now).coerceAtLeast(5 * 60_000L)
+    return delay.takeIf { now + it < end }
+}
+
+/** No sync or network request. Only an active complication asks for new counts and plans another update. */
+class DueRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        refreshDueComplication(applicationContext)
+        return Result.success()
+    }
+}
+
+private const val DUE_REFRESH = "intraday-refresh"
+
+data class DueSnapshot(val at: Long, val counts: DueCounts, val day: AnkiDay, val nextDue: Long)
+
+/** Count fresh with an open collection; otherwise avoid even loading the native library on a cache hit. */
+suspend fun dueCounts(context: Context): DueCounts = withContext(Dispatchers.IO) {
     val cache = DueCache(context)
-    val now = System.currentTimeMillis()
-    if (!AnkiRepository.isLoaded) cache.counts(now)?.let { return it }
-    val hidden = SettingsStore.get(context).current.hiddenDecks
-    val repo = withContext(Dispatchers.IO) { AnkiRepository.get(context) }
-    // The day first: if it rolls over while counting, the stored end of day has passed and the next request recounts.
-    val day = repo.ankiDay()
-    val counts = visibleDueCounts(repo.decks(), hidden).copy(studied = repo.studiedToday())
-    cache.store(now, counts, day)
-    return counts
+    if (!AnkiRepository.isLoaded) cache.counts(System.currentTimeMillis())?.let { return@withContext it }
+    val snapshot = AnkiRepository.get(context).dueSnapshot()
+    cache.store(snapshot)
+    snapshot.counts
 }
 
 /** Stored numbers may be shown only within the Anki day they were counted in and for at most this long. */
@@ -86,8 +119,8 @@ const val CACHE_MAX_AGE_MS = 2 * 60 * 60 * 1000L
  * Whether numbers counted at [cachedAt] still apply at [now]: same Anki day (before [nextDayAt]; 0 = unknown, as in
  * caches from older versions) and at most [CACHE_MAX_AGE_MS] old. A clock set back makes them stale too.
  */
-fun dueCacheFresh(now: Long, cachedAt: Long, nextDayAt: Long): Boolean =
-    now in cachedAt until nextDayAt && now - cachedAt < CACHE_MAX_AGE_MS
+fun dueCacheFresh(now: Long, cachedAt: Long, nextDayAt: Long, nextDue: Long = 0): Boolean =
+    now in cachedAt until nextDayAt && now - cachedAt < CACHE_MAX_AGE_MS && (nextDue == 0L || now < nextDue)
 
 /** Start of the next Anki day (epoch ms) and the collection's rollover hour. */
 data class AnkiDay(val nextDayAt: Long, val rolloverHour: Int)
@@ -99,12 +132,32 @@ class DueCache(context: Context) {
     val nextDayAt: Long get() = prefs.getLong("nextDayAt", 0)
     val rolloverHour: Int get() = prefs.getInt("rolloverHour", DEFAULT_ROLLOVER_HOUR)
 
+    private val nextDue: Long get() = prefs.getLong("nextDue", 0)
+
     fun counts(now: Long): DueCounts? =
-        if (!dueCacheFresh(now, prefs.getLong("at", 0), nextDayAt)) null
+        if (!dueCacheFresh(now, prefs.getLong("at", 0), nextDayAt, nextDue)) null
         else DueCounts(prefs.getInt("new", 0), prefs.getInt("learn", 0), prefs.getInt("review", 0), prefs.getInt("studied", 0))
 
-    fun store(now: Long, counts: DueCounts, day: AnkiDay) {
-        prefs.edit().putLong("at", now)
+    /** Only an active watch face schedules extra work. KEEP avoids pushing a short step back on each request. */
+    fun scheduleRefresh(context: Context) {
+        val due = nextDue
+        val planned = prefs.getLong("plannedDue", 0)
+        val delay = dueRefreshDelay(System.currentTimeMillis(), due, nextDayAt)
+        val wm = WorkManager.getInstance(context)
+        if (delay == null) {
+            if (planned != 0L) wm.cancelUniqueWork(DUE_REFRESH)
+        } else {
+            val work = OneTimeWorkRequestBuilder<DueRefreshWorker>()
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS).build()
+            val policy = if (planned == due) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
+            wm.enqueueUniqueWork(DUE_REFRESH, policy, work)
+        }
+        prefs.edit().putLong("plannedDue", if (delay == null) 0 else due).apply()
+    }
+
+    fun store(snapshot: DueSnapshot) {
+        val (now, counts, day, due) = snapshot
+        prefs.edit().putLong("at", now).putLong("nextDue", due)
             .putLong("nextDayAt", day.nextDayAt).putInt("rolloverHour", day.rolloverHour)
             .putInt("new", counts.new).putInt("learn", counts.learn).putInt("review", counts.review)
             .putInt("studied", counts.studied).apply()
@@ -123,6 +176,7 @@ class DueComplicationService : SuspendingComplicationDataSourceService() {
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         val counts = runCatching { dueCounts(this) }.getOrNull() ?: return null
+        DueCache(this).scheduleRefresh(this)
         return build(request.complicationType, counts)
     }
 
