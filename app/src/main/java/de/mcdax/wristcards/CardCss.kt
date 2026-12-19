@@ -262,7 +262,8 @@ internal fun prepareStyledPage(html: String, css: String = "", geography: Boolea
         }
         val startTag = START_TAG.matchAt(clean, lt)
         if (startTag == null) {
-            out.append('<')
+            // A plain "<" (e.g. a comparison in code) is text.
+            text(lt, lt + 1)
             i = lt + 1
             continue
         }
