@@ -436,72 +436,87 @@ def open_settings(page):
 
 
 def keyboard_shown():
-    """Whether the on-screen keyboard is up; on a watch it covers the app.
+    """Whether an on-screen keyboard is up; on a watch it covers the app.
     Android 14 and later name the type ime, earlier versions ITYPE_IME (as for the system bars above)."""
     return re.search(r"InsetsSource [^\n]*type=(?:ime|ITYPE_IME)[^\n]* visible=true", sh("dumpsys window displays")) is not None
 
 
+class NoKeyboard:
+    """Switches the on-screen keyboards off for one step and on again afterwards, also when the step fails.
+    The step types like a hardware keyboard does (`input text`). A watch keyboard gets those keys first and loses
+    them while it is still starting; it also covers the whole display, the field included."""
+
+    def __enter__(self):
+        self.enabled = sh("ime list -s").split()
+        self.selected = sh("settings get secure default_input_method").strip()
+        for keyboard in self.enabled:
+            sh(f"ime disable {keyboard} >/dev/null")
+
+    def __exit__(self, *exc):
+        for keyboard in self.enabled:
+            sh(f"ime enable {keyboard} >/dev/null")
+        if self.selected in self.enabled:
+            sh(f"ime set {self.selected} >/dev/null")
+
+
 def password_field():
-    """The sign-in form's password field as (text, password attribute, center) and its eye button as a node."""
+    """The sign-in form's password field as (text, center) and its eye button as a node."""
     eye = scroll_to(r"^(Show|Hide) password$", desc=True)
     for node in ui_tree().iter("node"):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
         # The field in the eye's row; server and user name are fields too.
         if node.get("class") == "android.widget.EditText" and y1 <= eye[2][1] <= y2:
-            return (node.get("text", ""), node.get("password"), ((x1 + x2) // 2, (y1 + y2) // 2)), eye
+            return (node.get("text", ""), ((x1 + x2) // 2, (y1 + y2) // 2)), eye
     raise Failure(f"no input field next to the eye button at {eye[2]}")
 
 
 def password_eye():
     # Entering a password blind on a watch keyboard hardly works: the eye shows it, a second tap hides it again.
+    # Checked by the field's text in the UI tree: dots or the password. Its password attribute says nothing here:
+    # it follows the keyboard type, which stays "password" so that no keyboard learns or suggests the text.
     secret = "wrist42cards"
+    masked = "•" * len(secret)
 
-    def expect(what, text, password, eye_label):
+    def expect(what, text, eye_label):
         end = time.time() + 15
         while True:
             field, eye = password_field()
-            if (field[0], field[1], eye[1]) == (text, password, eye_label):
+            if (field[0], eye[1]) == (text, eye_label):
                 return eye
             if time.time() > end:
-                raise Failure(f"{what}: the field shows {field[0]!r} (password={field[1]}), the button says"
-                              f" {eye[1]!r}; want {text!r} (password={password}) and {eye_label!r}")
+                raise Failure(f"{what}: the field shows {field[0]!r} and the button says {eye[1]!r};"
+                              f" want {text!r} and {eye_label!r}")
             time.sleep(1)
 
-    open_settings(r"^Sync")
-    tap(scroll_to(r"^Server & account$"))
-    field, _ = password_field()
-    if (field[0], field[1]) != ("", "true"):
-        raise Failure(f"the empty password field shows {field[0]!r} (password={field[1]}), want it empty and masked")
-    sh(f"input tap {field[2][0]} {field[2][1]}")
-    # The keyboard comes up; wait for it, so that it does not appear after this step believes it is gone.
-    end = time.time() + 10
-    while not keyboard_shown() and time.time() < end:
+    with NoKeyboard():
+        open_settings(r"^Sync")
+        tap(scroll_to(r"^Server & account$"))
+        field, _ = expect("empty form", "", "Show password")
+        sh(f"input tap {field[1][0]} {field[1][1]}")
         time.sleep(1)
-    sh(f"input text {secret}")
-    # The keyboard's "done" closes it; the enter key of a hardware keyboard does the same in a one-line field.
-    # Where the keyboard keeps the enter key to itself, back closes it.
-    for key in ("ENTER", "BACK"):
-        if not keyboard_shown():
-            break
-        sh(f"input keyevent {key}")
-        end = time.time() + 5
-        while keyboard_shown() and time.time() < end:
-            time.sleep(1)
-    if keyboard_shown():
-        raise Failure("the on-screen keyboard is still shown after the enter and the back key")
-    eye = expect("after typing", "•" * len(secret), "true", "Show password")
-    tap(eye)
-    eye = expect("after a tap on the eye", secret, "false", "Hide password")
-    tap(eye)
-    expect("after a second tap on the eye", "•" * len(secret), "true", "Show password")
+        sh(f"input text {secret}")
+        # A keyboard that came up all the same: its "done" closes it, as the enter key of a hardware keyboard does
+        # in a one-line field; where the keyboard keeps the enter key to itself, back closes it.
+        for key in ("ENTER", "BACK"):
+            if not keyboard_shown():
+                break
+            sh(f"input keyevent {key}")
+            end = time.time() + 5
+            while keyboard_shown() and time.time() < end:
+                time.sleep(1)
+        if keyboard_shown():
+            raise Failure("an on-screen keyboard is still shown after the enter and the back key")
+        tap(expect("after typing", masked, "Show password"))
+        tap(expect("after a tap on the eye", secret, "Hide password"))
+        expect("after a second tap on the eye", masked, "Show password")
 
 
 def rotation():
     """Display rotation in quarter turns (0-3) as the window manager has it, and its lines of the dump for messages.
     The UI tree and screenshots are in rotated coordinates: they look the same whichever way up the display is."""
     out = sh("dumpsys window displays")
-    lines = [line.strip() for line in out.splitlines()
-             if re.search(r"mCurrentAppOrientation=|mRotation=|mUserRotation=|mSupportAutoRotation=|mFixedToUserRotation=", line)]
+    lines = [line.strip() for line in out.splitlines() if line.strip().startswith(
+        ("mCurrentAppOrientation=", "mRotation=", "mSupportAutoRotation=", "mUserRotationMode=", "mFixedToUserRotation="))]
     m = re.search(r"mRotation=(?:ROTATION_)?(\d+) mDeferredRotationPauseCount", out)
     if not m:
         raise Failure(f"no display rotation in dumpsys window displays; found {lines}")
@@ -567,20 +582,20 @@ class SystemRotation:
             time.sleep(1)
 
 
-def ignores_user_rotation():
-    """Reason why this device shows no app in the rotation the user set, or None.
-    Without auto-rotate support (config_supportAutoRotation) the window manager only ever uses the user's rotation
-    on displays fixed to it; everywhere else every app stays in the natural rotation, whatever it requests."""
+def never_rotates():
+    """Reason why this device shows every app in the natural rotation, whatever the app requests, or None.
+    Without rotation support (config_supportAutoRotation) the window manager uses neither the sensor nor the
+    rotation the user set, except on displays fixed to the user's rotation."""
     state = rotation()[1]
     if "mSupportAutoRotation=false" in state and "mFixedToUserRotation=true" not in state:
-        return "the image has no rotation support: " + state
+        return "this image has no rotation support (config_supportAutoRotation), every app stays in the natural rotation"
     return None
 
 
 def orientation_user_rotation():
     # Wear OS stores "crown on the left" as a user rotation of 180° with auto-rotate off. The app has to stand the
     # same way as the system then, with "Lock orientation" too (it used to pin the natural rotation: upside down).
-    if reason := ignores_user_rotation():
+    if reason := never_rotates():
         raise Skip(reason)
     with SystemRotation() as system:
         system.set(auto_rotate=False, user_rotation=2)
@@ -607,9 +622,9 @@ def tilt(acceleration=None):
     return before.group(1) if before else None
 
 
-def orientation_lock_stops_auto_rotate():
-    # With auto-rotate on, the display follows the sensor; "Lock orientation" keeps it as it is.
-    if reason := ignores_user_rotation():
+def orientation_auto_rotate():
+    # With auto-rotate on, the app turns with the device; "Lock orientation" keeps it as it is.
+    if reason := never_rotates():
         raise Skip(reason)
     upright, on_its_side = "0:9.81:0", "9.81:0:0"
     with SystemRotation() as system:
@@ -620,17 +635,22 @@ def orientation_lock_stops_auto_rotate():
             start()
             wait_for(r"Languages")
             expect_rotation(0, "upright with auto-rotate on")
-            # Without the lock the app turns with the device; how long that takes tells how long to watch below.
+            # How long the turn takes tells how long to watch below that none happens.
             t = time.time()
             tilt(on_its_side)
-            end = t + 20
-            while rotation()[0] == 0:
+            end = t + 30
+            while (state := rotation())[0] == 0:
                 if time.time() > end:
-                    raise Skip("the image does not turn the display with the sensor: " + rotation()[1])
+                    raise Failure(f"the app does not turn with the device although auto-rotate is on; {state[1]}")
                 time.sleep(1)
             watch = max(6, 2 * (time.time() - t))
             tilt(upright)
-            expect_rotation(0, "upright again")
+            expect_rotation(0, "upright again", timeout=30)
+            if SDK == 30:
+                # Android 11 ignores the orientation apps request on a display that is close to square, as every
+                # display here is (DisplayContent.mIgnoreRotationForApps): no app can stop the turning there.
+                print("     lock not checked: Android 11 ignores what apps request on a square display", flush=True)
+                return
             set_lock_orientation(True)
             tilt(on_its_side)
             stays_rotation(0, "with the lock on and the device on its side", watch)
@@ -667,7 +687,7 @@ step("background sync brings changes from elsewhere", background_sync)
 step("eye button shows and hides the password", password_eye)
 # Last: they turn the display.
 step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
-step("orientation lock stops auto-rotate", orientation_lock_stops_auto_rotate)
+step("auto-rotate turns the app, the orientation lock stops it", orientation_auto_rotate)
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"SUMMARY {passed} passed, {failed} failed, {skipped} skipped")
 sys.exit(1 if failed else 0)

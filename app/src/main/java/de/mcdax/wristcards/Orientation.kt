@@ -15,6 +15,9 @@ import android.content.pm.ActivityInfo
  *   up, which right after an app with a fixed orientation is not the user's.
  * - Lock on, auto-rotate on: LOCKED keeps the rotation the display has at that moment and no longer follows the
  *   sensor.
+ *
+ * Android 11 ignores the request on a display that is close to square (every watch): there the app always follows
+ * the system and the lock does nothing.
  */
 fun requestedOrientation(lock: Boolean, autoRotate: Boolean): Int =
     if (lock && autoRotate) ActivityInfo.SCREEN_ORIENTATION_LOCKED else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

@@ -1,7 +1,10 @@
 package de.mcdax.wristcards
 
-import android.content.pm.ActivityInfo
+import android.database.ContentObserver
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -74,11 +77,13 @@ class MainActivity : ComponentActivity() {
         val previewCard = debugIntent?.getLongExtra("card", 0L)?.takeIf { it != 0L }
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
-        // Follows the system's auto-rotate; "Lock orientation" keeps the normal orientation even when it is on.
+        // Follows the system's rotation, including the one the user set (the Wear OS wrist setting); "Lock
+        // orientation" only stops auto-rotate from turning the app further. Reasons in requestedOrientation().
+        // Applied right away and not only by the collector, so the request is in place before the window shows.
+        applyOrientation()
+        contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, autoRotateObserver)
         lifecycleScope.launch {
-            SettingsStore.get(applicationContext).flow.map { it.lockOrientation }.distinctUntilChanged().collect { lock ->
-                requestedOrientation = if (lock) ActivityInfo.SCREEN_ORIENTATION_NOSENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            }
+            SettingsStore.get(applicationContext).flow.map { it.lockOrientation }.distinctUntilChanged().collect { applyOrientation() }
         }
         // Status bar of Android watches without Wear OS: hidden on request, a swipe from the top shows it briefly.
         lifecycleScope.launch {
@@ -95,6 +100,22 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** The request depends on the system's auto-rotate, which can be switched while the app is open (quick settings). */
+    private val autoRotateObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = applyOrientation()
+    }
+
+    private fun applyOrientation() {
+        val autoRotate = Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
+        requestedOrientation = requestedOrientation(SettingsStore.get(applicationContext).flow.value.lockOrientation, autoRotate)
+    }
+
+    override fun onDestroy() {
+        contentResolver.unregisterContentObserver(autoRotateObserver)
+        super.onDestroy()
+    }
+
     private fun applyStatusBar(hide: Boolean) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
