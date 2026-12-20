@@ -44,7 +44,8 @@ data class AppSettings(
     // Bar at the edge when the card is longer than the screen
     val showScrollbar: Boolean = true,
     val keepScreenOn: Boolean = true,
-    // Keep the watch's normal orientation even when system auto-rotate is on; off = follow the system setting
+    // Keep the current orientation (including the user's own rotation) even when system auto-rotate is on;
+    // off = follow the system setting
     val lockOrientation: Boolean = false,
     // Android watches without Wear OS: hide the system status bar (swipe from the top shows it briefly)
     val hideStatusBar: Boolean = false,

@@ -81,6 +81,8 @@
     <string name="field_server">URL du serveur (vide = AnkiWeb)</string>
     <string name="field_user">Utilisateur</string>
     <string name="field_password">Mot de passe</string>
+    <string name="show_password">Afficher le mot de passe</string>
+    <string name="hide_password">Masquer le mot de passe</string>
     <string name="sign_in">Se connecter</string>
     <string name="signing_in">Connexion…</string>
     <string name="sign_out">Se déconnecter</string>

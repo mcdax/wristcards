@@ -17,6 +17,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
 | State | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
 | UI | `MainActivity.kt` | Activity, touch interception for the right swipe (`dispatchTouchEvent`), constants of the swipe logic. |
+| | `Orientation.kt` | Orientation the activity requests, from "Lock orientation" and the system's auto-rotate. Pure function, covered by the JVM tests. |
 | | `AppNav.kt` | Startup (with error screen), navigation, connection to sync and deck list. |
 | | `DeckListScreen.kt`, `DeckListPrefs.kt` | Deck list, legend, conflict prompt; filtering/pinning/collapsing. |
 | | `ReviewScreen.kt` | Study view: gestures, rating buttons, overlay with undo, done screen. |

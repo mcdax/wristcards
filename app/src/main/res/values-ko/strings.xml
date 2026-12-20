@@ -79,6 +79,8 @@
     <string name="field_server">서버 URL(비우면 AnkiWeb)</string>
     <string name="field_user">사용자</string>
     <string name="field_password">비밀번호</string>
+    <string name="show_password">비밀번호 표시</string>
+    <string name="hide_password">비밀번호 숨기기</string>
     <string name="sign_in">로그인</string>
     <string name="signing_in">로그인 중…</string>
     <string name="sign_out">로그아웃</string>

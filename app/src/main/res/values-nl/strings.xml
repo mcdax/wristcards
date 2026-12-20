@@ -80,6 +80,8 @@
     <string name="field_server">Server-URL (leeg = AnkiWeb)</string>
     <string name="field_user">Gebruiker</string>
     <string name="field_password">Wachtwoord</string>
+    <string name="show_password">Wachtwoord tonen</string>
+    <string name="hide_password">Wachtwoord verbergen</string>
     <string name="sign_in">Inloggen</string>
     <string name="signing_in">Inloggen…</string>
     <string name="sign_out">Uitloggen</string>

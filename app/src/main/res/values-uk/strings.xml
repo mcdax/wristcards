@@ -82,6 +82,8 @@
     <string name="field_server">URL сервера (порожньо = AnkiWeb)</string>
     <string name="field_user">Користувач</string>
     <string name="field_password">Пароль</string>
+    <string name="show_password">Показати пароль</string>
+    <string name="hide_password">Приховати пароль</string>
     <string name="sign_in">Увійти</string>
     <string name="signing_in">Вхід…</string>
     <string name="sign_out">Вийти</string>

@@ -80,6 +80,8 @@
     <string name="field_server">Sunucu adresi (boş = AnkiWeb)</string>
     <string name="field_user">Kullanıcı</string>
     <string name="field_password">Parola</string>
+    <string name="show_password">Parolayı göster</string>
+    <string name="hide_password">Parolayı gizle</string>
     <string name="sign_in">Giriş yap</string>
     <string name="signing_in">Giriş yapılıyor…</string>
     <string name="sign_out">Çıkış yap</string>

@@ -79,6 +79,8 @@
     <string name="field_server">服务器地址（留空 = AnkiWeb）</string>
     <string name="field_user">用户</string>
     <string name="field_password">密码</string>
+    <string name="show_password">显示密码</string>
+    <string name="hide_password">隐藏密码</string>
     <string name="sign_in">登录</string>
     <string name="signing_in">登录中…</string>
     <string name="sign_out">退出登录</string>

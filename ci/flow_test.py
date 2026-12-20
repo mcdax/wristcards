@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""End-to-end flow test: sync with a real Anki sync server, card rendering, rating, undo and a sync conflict.
+"""End-to-end flow test: sync with a real Anki sync server, card rendering, rating, undo and a sync conflict,
+the password field of the sign-in form and the display orientation.
 
 Usage: flow_test.py <adb serial> <server endpoint> <user:password> <demo collection.anki2>
 Needs the anki Python package (server-side checks act as a second Anki client) and a running sync server
@@ -11,6 +12,7 @@ import os
 import re
 import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -26,11 +28,17 @@ PKG = "de.mcdax.wristcards"
 TMP = tempfile.mkdtemp(prefix="flow-")
 # Real answers only; the demo collection also has manual rescheduling entries (type 4).
 REVIEWS = "type between 0 and 3"
-passed, failed = 0, 0
+# Display of every emulator in the workflow (wearos_large_round), as in the taps below.
+SIZE = 454
+passed, failed, skipped = 0, 0, 0
 
 
 class Failure(Exception):
     pass
+
+
+class Skip(Exception):
+    """The step cannot run on this device at all; the message says why."""
 
 
 def adb(*args, timeout=60, binary=False, input_text=None):
@@ -50,13 +58,18 @@ def ui_tree():
     return ET.fromstring(sh("cat /sdcard/flow.xml"))
 
 
+def nodes(tree):
+    """A UI tree's nodes as (text, content description, center)."""
+    found = []
+    for n in tree.iter("node"):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "[0,0][0,0]")))
+        found.append((n.get("text", ""), n.get("content-desc", ""), ((x1 + x2) // 2, (y1 + y2) // 2)))
+    return found
+
+
 def ui():
     """Visible nodes as (text, content description, center)."""
-    nodes = []
-    for n in ui_tree().iter("node"):
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "[0,0][0,0]")))
-        nodes.append((n.get("text", ""), n.get("content-desc", ""), ((x1 + x2) // 2, (y1 + y2) // 2)))
-    return nodes
+    return nodes(ui_tree())
 
 
 def wait_for(pattern, timeout=30, desc=False):
@@ -74,6 +87,28 @@ def wait_for(pattern, timeout=30, desc=False):
 
 def tap(node):
     sh(f"input tap {node[2][0]} {node[2][1]}")
+
+
+def scroll_to(pattern, desc=False, tree=False, band=(0.2, 0.8)):
+    """Like wait_for, but scrolls the list until the node lies well inside the display, where a tap hits it
+    (a row at the edge of the round display is shrunk and partly outside). With tree also returns the UI tree
+    the node was found in."""
+    low, high = SIZE * band[0], SIZE * band[1]
+    half = min(0.22, (band[1] - band[0]) * 0.4)
+    seen = []
+    for _ in range(25):
+        root = ui_tree()
+        seen = nodes(root)
+        hits = [n for n in seen if re.search(pattern, n[1] if desc else n[0])]
+        for node in hits:
+            if low <= node[2][1] <= high:
+                return (node, root) if tree else node
+        # Slow and shorter than the accepted band is high: no swipe carries the node past it.
+        up = f"input swipe {SIZE // 2} {int(SIZE * (0.5 + half))} {SIZE // 2} {int(SIZE * (0.5 - half))} 1000"
+        down = f"input swipe {SIZE // 2} {int(SIZE * (0.5 - half))} {SIZE // 2} {int(SIZE * (0.5 + half))} 1000"
+        sh(down if hits and hits[0][2][1] < low else up)
+        time.sleep(0.5)
+    raise Failure(f"{pattern!r} not found by scrolling; visible: {[n[0] or n[1] for n in seen if n[0] or n[1]]}")
 
 
 def start(deck=None):
@@ -128,17 +163,20 @@ def server_revlog_count():
 
 
 def step(name, fn):
-    global passed, failed
+    global passed, failed, skipped
     t = time.time()
     try:
         fn()
         print(f"OK   {name} ({time.time() - t:.0f}s)", flush=True)
         passed += 1
+    except Skip as e:
+        print(f"SKIP {name} ({e})", flush=True)
+        skipped += 1
     except Exception as e:  # noqa: BLE001 - every failure is reported and the next step still runs
         print(f"FAIL {name}: {e}", flush=True)
         failed += 1
         try:  # screenshot of the failing state for the artifact, for humans only
-            open(f"flow-fail-{passed + failed}.png", "wb").write(adb("exec-out", "screencap", "-p", binary=True))
+            open(f"flow-fail-{passed + failed + skipped}.png", "wb").write(adb("exec-out", "screencap", "-p", binary=True))
         except Exception:  # noqa: BLE001
             pass
 
@@ -398,6 +436,414 @@ def background_sync():
         raise Failure(f"the card added on the server is {found} times in the app's collection, want 1")
 
 
+def open_settings(page):
+    """From a fresh start to a settings page (its row on the settings overview)."""
+    start()
+    wait_for(r"Languages")
+    tap(scroll_to(r"Settings$"))
+    wait_for(r"^Cards$")
+    tap(scroll_to(page))
+
+
+def keyboard_shown():
+    """Whether an on-screen keyboard is up; on a watch it covers the app.
+    Android 14 and later name the type ime, earlier versions ITYPE_IME (as for the system bars above)."""
+    return re.search(r"InsetsSource [^\n]*type=(?:ime|ITYPE_IME)[^\n]* visible=true", sh("dumpsys window displays")) is not None
+
+
+class EvdevTap:
+    """Taps via the emulator's multi-touch device, as a real finger does (TOOL_TYPE_FINGER).
+    Android 11's `input tap` leaves toolType as TOOL_TYPE_UNKNOWN, for which Compose skips its 48 dp minimum touch
+    target expansion; Android 12+ `cmd input` sets TOOL_TYPE_FINGER."""
+
+    EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
+    BTN_TOUCH = 0x14A
+    SLOT, X, Y, TRACKING_ID, PRESSURE = 0x2F, 0x35, 0x36, 0x39, 0x3A
+
+    def __init__(self):
+        devices = sh("getevent -pl").split("add device ")[1:]
+        touch = []
+        for d in devices:
+            ranges = {n: (int(lo), int(hi)) for n, lo, hi in
+                      re.findall(r"(ABS_MT_\w+)\s*: value -?\d+, min (-?\d+), max (-?\d+)", d)}
+            if "ABS_MT_POSITION_X" in ranges:
+                name = re.search(r'name:\s*"([^"]*)"', d).group(1)
+                touch.append((name, re.match(r"\d+: (\S+)", d).group(1), ranges))
+        if not touch:
+            raise Failure("no multi-touch device found")
+        touch.sort(key=lambda t: (int(re.search(r"(\d+)$", t[0]).group(1)) if re.search(r"\d+$", t[0]) else 0, t[1]))
+        _, self.device, self.ranges = touch[0]
+        self.event = "<qqHHi" if "64" in sh("getprop ro.product.cpu.abi") else "<llHHi"
+        self.size = tuple(map(int, re.search(r"(\d+)x(\d+)", sh("wm size").splitlines()[-1]).groups()))
+        self.tracking = 200
+        if sh(f"test -w {self.device} && echo writable || true").strip() != "writable":
+            adb("root", timeout=30)
+            time.sleep(3)
+            adb("wait-for-device", timeout=60)
+            sh(f"test -w {self.device}")
+
+    def ev(self, typ, code, value):
+        return struct.pack(self.event, 0, 0, typ, code, value)
+
+    def raw(self, axis, value, limit):
+        lo, hi = self.ranges[axis]
+        return lo + round(value * (hi - lo + 1) / limit)
+
+    def tap(self, x, y):
+        self.tracking += 1
+        pressure = self.ev(self.EV_ABS, self.PRESSURE, self.ranges["ABS_MT_PRESSURE"][1] // 2) \
+            if "ABS_MT_PRESSURE" in self.ranges else b""
+        down = (self.ev(self.EV_ABS, self.SLOT, 0) + self.ev(self.EV_ABS, self.TRACKING_ID, self.tracking) +
+                self.ev(self.EV_ABS, self.X, self.raw("ABS_MT_POSITION_X", x, self.size[0])) +
+                self.ev(self.EV_ABS, self.Y, self.raw("ABS_MT_POSITION_Y", y, self.size[1])) +
+                pressure + self.ev(self.EV_KEY, self.BTN_TOUCH, 1) + self.ev(self.EV_SYN, 0, 0))
+        up = self.ev(self.EV_ABS, self.TRACKING_ID, -1) + self.ev(self.EV_KEY, self.BTN_TOUCH, 0) + self.ev(self.EV_SYN, 0, 0)
+        for name, data in (("down", down), ("up", up)):
+            local = os.path.join(TMP, f"tap-{name}")
+            open(local, "wb").write(data)
+            adb("push", local, f"/data/local/tmp/flow-tap-{name}")
+        sh(f"cat /data/local/tmp/flow-tap-down > {self.device}; sleep 0.05; cat /data/local/tmp/flow-tap-up > {self.device}")
+
+
+def password_field():
+    """The sign-in form's password field as (text, x, y1, y2) and its eye button as (label, x, y1, y2),
+    scrolled near the middle; [y1, y2] are Compose's 48 dp touch bounds (scaled by edgeFit near the round edge)."""
+    eye, tree = scroll_to(r"^(Show|Hide) password$", desc=True, tree=True, band=(0.32, 0.68))
+    ey1, ey2 = None, None
+    for node in tree.iter("node"):
+        if node.get("content-desc") == eye[1]:
+            _, ey1, _, ey2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
+            break
+    for node in tree.iter("node"):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
+        # The field in the eye's row; server and user name are fields too.
+        if node.get("class") == "android.widget.EditText" and y1 <= eye[2][1] <= y2:
+            return (node.get("text", ""), (x1 + x2) // 2, y1, y2), (eye[1], eye[2][0], ey1, ey2)
+    raise Failure(f"no input field next to the eye button at {eye[2]}")
+
+
+def password_eye():
+    # Entering a password blind on a watch keyboard hardly works: the eye shows it, a second tap hides it again.
+    # Checked by the field's text in the UI tree: dots or the password. (Its password attribute says nothing
+    # here: on the emulators it stays true while the text is shown.)
+    # The visible pill is ~37-40 dp high (~66-73 px), while Compose's 48 dp touch bounds [y1, y2] extend ~7-11 px
+    # further up and down: tapping 4 px inside y1/y2 hits outside the visible pill and inside the 48 dp target.
+    secret = "wrist42cards"
+    masked = "•" * len(secret)
+    evdev = EvdevTap() if SDK < 31 else None
+
+    def finger_tap(x, y):
+        if evdev:
+            evdev.tap(x, y)
+        else:
+            sh(f"input tap {x} {y}")
+
+    def expect(what, text, eye_label):
+        end = time.time() + 15
+        while True:
+            field, eye = password_field()
+            if (field[0], eye[0]) == (text, eye_label):
+                for kind, (_, _, y1, y2) in (("field", field), ("eye button", eye)):
+                    if y2 - y1 < 80:
+                        raise Failure(f"{what}: {kind} touch height is {y2 - y1} px, want 48 dp (>= 80 px)")
+                return field, eye
+            if time.time() > end:
+                raise Failure(f"{what}: the field shows {field[0]!r} and the button says {eye[0]!r};"
+                              f" want {text!r} and {eye_label!r}")
+            time.sleep(1)
+
+    def keyboard(shown, timeout):
+        end = time.time() + timeout
+        while keyboard_shown() != shown and time.time() < end:
+            time.sleep(0.5)
+        return keyboard_shown() == shown
+
+    open_settings(r"^Sync")
+    tap(scroll_to(r"^Server & account$"))
+    field, _ = expect("empty form", "", "Show password")
+    finger_tap(field[1], field[3] - 4)
+    # The tap brings up the on-screen keyboard. It is closed before typing: `input text` types like a hardware
+    # keyboard, and the Wear OS 7 keyboard keeps such keys in its own preview and drops them when it closes. With
+    # the keyboard closed the keys go to the field, which keeps the focus.
+    if keyboard(True, 15):
+        sh("input keyevent BACK")
+        if not keyboard(False, 10):
+            raise Failure("the on-screen keyboard is still shown after the back key")
+    sh(f"input text {secret}")
+    _, eye = expect("after typing", masked, "Show password")
+    finger_tap(eye[1], eye[2] + 4)
+    _, eye = expect("after a tap above the visible pill on the eye", secret, "Hide password")
+    finger_tap(eye[1], eye[3] - 4)
+    expect("after a second tap below the visible pill on the eye", masked, "Show password")
+
+
+def rotation():
+    """Display rotation in quarter turns (0-3) as the window manager has it, and its lines of the dump for messages.
+    The UI tree and screenshots are in rotated coordinates: they look the same whichever way up the display is."""
+    out = sh("dumpsys window displays")
+    lines = [line.strip() for line in out.splitlines() if line.strip().startswith(
+        ("mCurrentAppOrientation=", "mRotation=", "mSupportAutoRotation=", "mUserRotationMode=", "mFixedToUserRotation="))]
+    m = re.search(r"mRotation=(ROTATION_)?(\d+) mDeferredRotationPauseCount", out)
+    if not m:
+        raise Failure(f"no display rotation in dumpsys window displays; found {lines}")
+    turn = int(m.group(2)) // 90 if m.group(1) else int(m.group(2))
+    return turn, "; ".join(lines)
+
+
+def expect_rotation(want, when, timeout=15):
+    end = time.time() + timeout
+    while (state := rotation())[0] != want:
+        if time.time() > end:
+            raise Failure(f"display rotation {when} is {state[0] * 90}°, want {want * 90}°; {state[1]}")
+        time.sleep(1)
+
+
+def stays_rotation(want, when, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        if (state := rotation())[0] != want:
+            raise Failure(f"display rotation {when} turned to {state[0] * 90}°, want it to stay {want * 90}°; {state[1]}")
+        time.sleep(1)
+
+
+def lock_orientation_stored():
+    # No file yet: no setting was ever changed.
+    prefs = sh(f"run-as {PKG} sh -c 'test ! -e shared_prefs/settings.xml || cat shared_prefs/settings.xml'")
+    return 'name="lockOrientation" value="true"' in prefs
+
+
+def set_lock_orientation(on):
+    """Toggle the lock from the deck list and wait until the new value is stored."""
+    tap(scroll_to(r"Settings$"))
+    wait_for(r"^Cards$")
+    tap(scroll_to(r"^Cards$"))
+    tap(scroll_to(r"^Lock orientation$"))
+    end = time.time() + 10
+    while lock_orientation_stored() != on:
+        if time.time() > end:
+            raise Failure(f'"Lock orientation" is not stored as {on} after the tap')
+        time.sleep(1)
+
+
+class SystemRotation:
+    """Changes the system's rotation settings and what the emulator's accelerometer measures for one step, and puts
+    everything back afterwards, also when the step fails: the later steps tap at fixed places of an upright display."""
+
+    KEYS = ("accelerometer_rotation", "user_rotation")
+    UPRIGHT, ON_ITS_SIDE = "0:9.81:0", "9.81:0:0"
+
+    def __enter__(self):
+        self.settings = {key: sh(f"settings get system {key}").strip() for key in self.KEYS}
+        self.rotation = rotation()[0]
+        self.fixed_mode = None
+        self.acceleration = None
+        return self
+
+    def allow_user_rotation(self):
+        # Android 15+ can honour user_rotation even without a rotation sensor (Wear OS 7 image). Unlike
+        # "enabled", this mode still lets an app request its own orientation, which is what we want to test.
+        mode = sh("wm fixed-to-user-rotation").strip()
+        if mode not in ("default", "disabled", "enabled", "enabled_if_no_auto_rotation"):
+            raise Failure(f"unexpected fixed-to-user-rotation mode: {mode!r}")
+        if mode in ("default", "disabled"):
+            self.fixed_mode = mode
+            self.set_fixed_mode("enabled_if_no_auto_rotation")
+
+    def set_fixed_mode(self, mode):
+        sh(f"wm fixed-to-user-rotation {mode}")
+        if sh("wm fixed-to-user-rotation").strip() != mode:
+            raise Failure(f"could not set fixed-to-user-rotation to {mode}")
+
+    def fixed_mode_back(self):
+        if self.fixed_mode is not None:
+            self.set_fixed_mode(self.fixed_mode)
+
+    def set(self, auto_rotate, user_rotation):
+        sh(f"settings put system accelerometer_rotation {int(auto_rotate)}; settings put system user_rotation {user_rotation}")
+
+    def tilt(self, acceleration):
+        """Turns the emulated device: x:y:z in m/s², as its accelerometer measures it."""
+        if self.acceleration is None:
+            self.acceleration = self.measured()
+            if not self.acceleration:
+                raise Failure("the emulator's accelerometer cannot be read, so it is left as it is")
+        adb("emu", "sensor", "set", "acceleration", acceleration)
+
+    def measured(self):
+        m = re.search(r"acceleration\s*=\s*(\S+)", adb("emu", "sensor", "get", "acceleration"))
+        return m.group(1) if m else None
+
+    def __exit__(self, kind, *rest):
+        # Each part on its own: one that fails must not keep the others from being put back.
+        problems = []
+        for put_back in (self.lock_off, *(lambda k=key: self.setting_back(k) for key in self.KEYS), self.fixed_mode_back,
+                         self.rotation_back, self.acceleration_back):
+            try:
+                put_back()
+            except Exception as e:  # noqa: BLE001 - collected, the other parts still run
+                problems.append(str(e))
+        if problems:
+            message = "not everything was put back after the step: " + "; ".join(problems)
+            if kind is None:
+                raise Failure(message)
+            print(f"     {message}", flush=True)  # the step's own failure is the one that gets reported
+
+    def acceleration_back(self):
+        if self.acceleration is not None:
+            adb("emu", "sensor", "set", "acceleration", self.acceleration)
+
+    def lock_off(self):
+        # As the later steps expect it; in the file, which the stopped app reads anew.
+        sh(f"am force-stop {PKG}")
+        if lock_orientation_stored():
+            sh(f"run-as {PKG} sed -i 's/name=\"lockOrientation\" value=\"true\"/name=\"lockOrientation\" value=\"false\"/'"
+               " shared_prefs/settings.xml")
+        if lock_orientation_stored():
+            raise Failure("\"Lock orientation\" is still on")
+
+    def setting_back(self, key):
+        value = self.settings[key]
+        sh(f"settings delete system {key}" if value == "null" else f"settings put system {key} {value}")
+
+    def rotation_back(self):
+        # Upright first: what the accelerometer measured before the step need not be a position that turns the
+        # display back (a device lying flat keeps the rotation it has).
+        if self.acceleration is not None:
+            adb("emu", "sensor", "set", "acceleration", self.UPRIGHT)
+        end = time.time() + 30
+        while (state := rotation())[0] != self.rotation:
+            if time.time() > end:
+                raise Failure(f"display rotation is {state[0] * 90}°, was {self.rotation * 90}° before the step; {state[1]};"
+                              f" accelerometer {self.measured()}, before the step {self.acceleration}")
+            time.sleep(1)
+
+
+marks = 0
+
+
+def mark():
+    """Writes a unique line into the log and returns it: only what is logged after it counts."""
+    global marks
+    marks += 1
+    line = f"ci-mark-{marks}-"
+    sh(f"log -t AnkiCi {line}")
+    return line
+
+
+def activity_log(marker, want, when, timeout=15):
+    """Waits until what the activity has logged since `marker` (debug builds log create, resume and stop) is `want`."""
+    end = time.time() + timeout
+    while True:
+        out = sh("logcat -d -s AnkiCi:I AnkiResume:D")
+        if marker not in out:
+            raise Failure(f"log marker {marker} is missing, so the log cannot be trusted")
+        events = re.findall(r"AnkiResume\s*: (create|resume|stop)\b", out[out.rfind(marker):])
+        if events == want:
+            return
+        if time.time() > end:
+            raise Failure(f"{when} the activity logged {events}, expected {want}")
+        time.sleep(0.5)
+
+
+def orientation_user_rotation():
+    # Wear OS stores "crown on the left" as a user rotation of 180° with auto-rotate off. The app has to stand the
+    # same way as the system then, with "Lock orientation" too (it used to pin the natural rotation: upside down).
+    state = rotation()[1]
+    needs_mode = "mSupportAutoRotation=false" in state and "mFixedToUserRotation=true" not in state
+    if needs_mode and SDK < 35:
+        raise Skip("this image ignores user rotation and predates enabled_if_no_auto_rotation")
+    with SystemRotation() as system:
+        if needs_mode:
+            system.allow_user_rotation()
+        system.set(auto_rotate=False, user_rotation=2)
+        start()
+        wait_for(r"Languages")
+        expect_rotation(2, "with the system turned by 180°")
+        set_lock_orientation(on=True)
+        expect_rotation(2, "right after switching the lock on")
+        stays_rotation(2, "with the lock on", 3)
+        start()
+        wait_for(r"Languages")
+        expect_rotation(2, "after a restart with the lock on")
+        stays_rotation(2, "after a restart with the lock on", 3)
+        set_lock_orientation(on=False)
+        stays_rotation(2, "after switching the lock off", 3)
+
+
+def orientation_auto_rotate():
+    # With auto-rotate on, the app turns with the device; "Lock orientation" keeps it the way it stands at that
+    # moment, which need not be upright.
+    state = rotation()[1]
+    if "mSupportAutoRotation=false" in state or "mFixedToUserRotation=true" in state:
+        raise Skip("the display does not follow the sensor: " + state)
+    with SystemRotation() as system:
+        upright, on_its_side = system.UPRIGHT, system.ON_ITS_SIDE
+        system.set(auto_rotate=True, user_rotation=0)
+        system.tilt(upright)
+        if SDK == 30:
+            # Wear OS 3 can take this first tilt for a wrist moving away (GESTURE UNGAZE) and put the
+            # watch to sleep. Let the switch to the charging screen finish before waking it for the test.
+            time.sleep(2)
+            sh("input keyevent WAKEUP")
+        start()
+        wait_for(r"Languages")
+        expect_rotation(0, "upright with auto-rotate on")
+        # How long the turn takes tells how long to watch below that none happens.
+        t = time.time()
+        system.tilt(on_its_side)
+        while (state := rotation())[0] == 0:
+            if time.time() > t + 30:
+                raise Failure(f"the app does not turn with the device although auto-rotate is on; {state[1]}")
+            time.sleep(1)
+        turned = state[0]
+        watch = max(6, 2 * (time.time() - t))
+        if SDK == 30:
+            # Android 11 ignores the orientation apps request on a display that is close to square, as every
+            # display here is (DisplayContent.mIgnoreRotationForApps): no app can stop the turning there.
+            system.tilt(upright)
+            expect_rotation(0, "upright again", timeout=30)
+            print("     lock not checked: Android 11 ignores what apps request on a square display", flush=True)
+            return
+
+        def holds(when):
+            """With the device upright: the display keeps its rotation when the device is put on its side."""
+            time.sleep(2)
+            now = rotation()
+            if now[0] == turned:
+                raise Failure(f"display is turned by {turned * 90}° {when} although the device is upright; {now[1]}")
+            system.tilt(on_its_side)
+            stays_rotation(now[0], f"{when}, with the device put on its side", watch)
+
+        # Switched on while turned: the lock keeps this rotation. (Pinning the natural one would turn back at once.)
+        set_lock_orientation(on=True)
+        system.tilt(upright)
+        stays_rotation(turned, "with the lock switched on while on its side and the device upright again", watch)
+        # Auto-rotate switched off with the app open: nothing turns by itself now, the app follows the user's rotation.
+        system.set(auto_rotate=False, user_rotation=2)
+        expect_rotation(2, "after auto-rotate was switched off with the app open")
+        # Switched on again while the app is in the background, where Android tells it of the change only seconds
+        # later: back in front, the lock is in force at once. The activity's log shows that it really was stopped
+        # by then and that the same activity came back, not a new one.
+        marker = mark()
+        sh("input keyevent HOME")
+        activity_log(marker, ["stop"], "after the home key")
+        system.set(auto_rotate=True, user_rotation=2)
+        sh(f"am start -W -n {PKG}/.MainActivity >/dev/null")
+        activity_log(marker, ["stop", "resume"], "back in the app")
+        holds("back in the app after auto-rotate was switched on")
+        # And it is in force after a new start. The new start takes the rotation the sensor gives at that moment, and
+        # with the lock on nothing shows when the sensor has followed the device: wait as long as a turn is watched for.
+        system.tilt(upright)
+        time.sleep(watch)
+        start()
+        wait_for(r"Languages")
+        holds("after a restart with the lock on")
+        # Still on its side: switching the lock off must let the very same tilt turn the display again.
+        # This also rules out a stuck sensor making the preceding hold check pass.
+        set_lock_orientation(on=False)
+        expect_rotation(turned, "after switching the lock off in the running app", timeout=30)
+
+
 SDK = int(sh("getprop ro.build.version.sdk").strip())
 sh("cmd wifi set-wifi-enabled enabled >/dev/null 2>&1; cmd wifi connect-network AndroidWifi open >/dev/null 2>&1; true")
 print("Android", sh("getprop ro.build.version.release").strip(), "| server", ENDPOINT, flush=True)
@@ -417,6 +863,10 @@ step("conflict asks which version wins", conflict)
 step("undo of the last card works on the finished screen", done_undo)
 step("back to decks is reachable after the last card", done_back_reachable)
 step("background sync brings changes from elsewhere", background_sync)
+step("eye button shows and hides the password", password_eye)
+# Last: they turn the display.
+step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
+step("auto-rotate turns the app, the orientation lock stops it", orientation_auto_rotate)
 shutil.rmtree(TMP, ignore_errors=True)
-print(f"SUMMARY {passed} passed, {failed} failed")
+print(f"SUMMARY {passed} passed, {failed} failed, {skipped} skipped")
 sys.exit(1 if failed else 0)
