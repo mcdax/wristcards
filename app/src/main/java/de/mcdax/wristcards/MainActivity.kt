@@ -133,7 +133,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        applyOrientation()
         if (BuildConfig.DEBUG) android.util.Log.d("AnkiResume", "resume")
     }
     override fun onStart() {
