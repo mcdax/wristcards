@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -302,8 +302,8 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
     var server by remember { mutableStateOf(signedIn?.endpoint ?: BuildConfig.SYNC_ENDPOINT) }
     var user by remember { mutableStateOf(signedIn?.user ?: BuildConfig.SYNC_USER) }
     var password by remember { mutableStateOf("") }
-    // Masked again whenever the password is gone: after a sign-in attempt, and with the screen itself (plain
-    // remember on purpose: a rebuilt activity starts with an empty, masked field instead of a readable one).
+    // Plain remember, like password (neither goes into saveable state): a rotation without a rebuild keeps the
+    // user's choice in the open form, while a rebuilt activity starts empty and masked again.
     var showPassword by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -452,9 +452,6 @@ private fun TransformingLazyColumnItemScope.NavRow(@StringRes label: Int, value:
     )
 }
 
-/** Height of an input field: the smallest size that is easy to hit, also for the eye button inside. */
-private val FIELD_HEIGHT = 48.dp
-
 /**
  * Labelled input field. [shown] makes it a password field (null = ordinary field): masked unless true, with an eye
  * button at the end that calls [onToggleShown]. Typing a password blind on a watch keyboard hardly works.
@@ -479,7 +476,9 @@ private fun TransformingLazyColumnItemScope.Field(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().background(c.surface, shape).clip(shape).transformedContent(t),
         ) {
-            // Tapping opens the watch keyboard. The padding is part of the field, so the whole pill takes the tap.
+            // Tapping opens the watch keyboard. The padding is part of the field, so the whole pill (~40 dp high)
+            // takes the tap; Compose extends the touch target of both field and eye button vertically to 48 dp
+            // without changing the pill's height or the spacing between rows.
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
@@ -492,8 +491,7 @@ private fun TransformingLazyColumnItemScope.Field(
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
                     Box(
-                        contentAlignment = Alignment.CenterStart,
-                        modifier = Modifier.heightIn(min = FIELD_HEIGHT).padding(start = 14.dp, end = if (shown == null) 14.dp else 2.dp),
+                        modifier = Modifier.padding(start = 14.dp, end = if (shown == null) 14.dp else 2.dp, top = 10.dp, bottom = 10.dp),
                     ) { inner() }
                 },
             )
@@ -501,7 +499,7 @@ private fun TransformingLazyColumnItemScope.Field(
                 val toggleLabel = stringResource(if (shown) R.string.hide_password else R.string.show_password)
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(FIELD_HEIGHT).clickable(role = Role.Button, onClick = onToggleShown),
+                    modifier = Modifier.width(48.dp).clickable(role = Role.Button, onClick = onToggleShown).padding(vertical = 8.dp),
                 ) {
                     Icon(
                         painterResource(if (shown) R.drawable.ic_visibility_off else R.drawable.ic_visibility),

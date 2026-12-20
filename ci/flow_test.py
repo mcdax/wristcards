@@ -88,22 +88,24 @@ def tap(node):
     sh(f"input tap {node[2][0]} {node[2][1]}")
 
 
-def scroll_to(pattern, desc=False, tree=False):
+def scroll_to(pattern, desc=False, tree=False, band=(0.2, 0.8)):
     """Like wait_for, but scrolls the list until the node lies well inside the display, where a tap hits it
     (a row at the edge of the round display is shrunk and partly outside). With tree also returns the UI tree
     the node was found in."""
+    low, high = SIZE * band[0], SIZE * band[1]
+    half = min(0.22, (band[1] - band[0]) * 0.4)
     seen = []
     for _ in range(25):
         root = ui_tree()
         seen = nodes(root)
         hits = [n for n in seen if re.search(pattern, n[1] if desc else n[0])]
         for node in hits:
-            if 0.2 * SIZE <= node[2][1] <= 0.8 * SIZE:
+            if low <= node[2][1] <= high:
                 return (node, root) if tree else node
         # Slow and shorter than the accepted band is high: no swipe carries the node past it.
-        up = f"input swipe {SIZE // 2} {int(SIZE * 0.72)} {SIZE // 2} {int(SIZE * 0.28)} 1000"
-        down = f"input swipe {SIZE // 2} {int(SIZE * 0.28)} {SIZE // 2} {int(SIZE * 0.72)} 1000"
-        sh(down if hits and hits[0][2][1] < 0.2 * SIZE else up)
+        up = f"input swipe {SIZE // 2} {int(SIZE * (0.5 + half))} {SIZE // 2} {int(SIZE * (0.5 - half))} 1000"
+        down = f"input swipe {SIZE // 2} {int(SIZE * (0.5 - half))} {SIZE // 2} {int(SIZE * (0.5 + half))} 1000"
+        sh(down if hits and hits[0][2][1] < low else up)
         time.sleep(0.5)
     raise Failure(f"{pattern!r} not found by scrolling; visible: {[n[0] or n[1] for n in seen if n[0] or n[1]]}")
 
@@ -449,8 +451,9 @@ def keyboard_shown():
 
 
 def password_field():
-    """The sign-in form's password field as (text, center) and its eye button as a node."""
-    eye, tree = scroll_to(r"^(Show|Hide) password$", desc=True, tree=True)
+    """The sign-in form's password field as (text, center) and its eye button as a node, scrolled near the middle
+    where the round edge does not scale the row down."""
+    eye, tree = scroll_to(r"^(Show|Hide) password$", desc=True, tree=True, band=(0.32, 0.68))
     for node in tree.iter("node"):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
         # The field in the eye's row; server and user name are fields too.
@@ -463,8 +466,11 @@ def password_eye():
     # Entering a password blind on a watch keyboard hardly works: the eye shows it, a second tap hides it again.
     # Checked by the field's text in the UI tree: dots or the password. (Its password attribute says nothing
     # here: on the emulators it stays true while the text is shown.)
+    # At 320 dpi (1 dp = 2 px) the visible pill is ~40 dp (~79 px, +-39.5 px from center), while the 48 dp touch
+    # target spans +-48 px: tapping at +-44 px (+-22 dp) lies outside the visible pill and inside the 48 dp target.
     secret = "wrist42cards"
     masked = "•" * len(secret)
+    touch_edge = 44
 
     def expect(what, text, eye_label):
         end = time.time() + 15
@@ -486,7 +492,7 @@ def password_eye():
     open_settings(r"^Sync")
     tap(scroll_to(r"^Server & account$"))
     field, _ = expect("empty form", "", "Show password")
-    sh(f"input tap {field[1][0]} {field[1][1]}")
+    sh(f"input tap {field[1][0]} {field[1][1] + touch_edge}")
     # The tap brings up the on-screen keyboard. It is closed before typing: `input text` types like a hardware
     # keyboard, and the Wear OS 7 keyboard keeps such keys in its own preview and drops them when it closes. With
     # the keyboard closed the keys go to the field, which keeps the focus.
@@ -495,9 +501,11 @@ def password_eye():
         if not keyboard(False, 10):
             raise Failure("the on-screen keyboard is still shown after the back key")
     sh(f"input text {secret}")
-    tap(expect("after typing", masked, "Show password")[1])
-    tap(expect("after a tap on the eye", secret, "Hide password")[1])
-    expect("after a second tap on the eye", masked, "Show password")
+    _, eye = expect("after typing", masked, "Show password")
+    sh(f"input tap {eye[2][0]} {eye[2][1] - touch_edge}")
+    _, eye = expect("after a tap above the visible pill on the eye", secret, "Hide password")
+    sh(f"input tap {eye[2][0]} {eye[2][1] + touch_edge}")
+    expect("after a second tap below the visible pill on the eye", masked, "Show password")
 
 
 def rotation():
@@ -506,10 +514,11 @@ def rotation():
     out = sh("dumpsys window displays")
     lines = [line.strip() for line in out.splitlines() if line.strip().startswith(
         ("mCurrentAppOrientation=", "mRotation=", "mSupportAutoRotation=", "mUserRotationMode=", "mFixedToUserRotation="))]
-    m = re.search(r"mRotation=(?:ROTATION_)?(\d+) mDeferredRotationPauseCount", out)
+    m = re.search(r"mRotation=(ROTATION_)?(\d+) mDeferredRotationPauseCount", out)
     if not m:
         raise Failure(f"no display rotation in dumpsys window displays; found {lines}")
-    return int(m.group(1)), "; ".join(lines)
+    turn = int(m.group(2)) // 90 if m.group(1) else int(m.group(2))
+    return turn, "; ".join(lines)
 
 
 def expect_rotation(want, when, timeout=15):
