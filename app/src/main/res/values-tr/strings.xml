@@ -142,9 +142,12 @@
     <string name="tip_pane">İpucu</string>
     <string name="tip_decks_title">Çalışmak için bir desteye dokunun</string>
     <string name="tip_decks_body">Uzun basın: sabitle veya gizle</string>
+    <string name="tip_decks_sync">Aşağı çekin: eşitle</string>
     <string name="tip_skip_all">Tüm ipuçlarını atla</string>
     <string name="tip_swipe_title">Puanlamak için kaydırın</string>
     <string name="tip_swipe_body">veya bir düğmeye dokunun</string>
+    <string name="tip_swipe_left_spoken">Sola kaydırın: %1$s</string>
+    <string name="tip_swipe_right_spoken">Sağa kaydırın: %1$s</string>
     <string name="tip_undo_title">Yanlışlıkla mı puanladınız?</string>
     <string name="tip_undo_body">Geri almak için ↶ simgesine dokunun</string>
     <string name="tip_undo_spoken">Puanı geri almak için alttaki geri alma okuna dokunun</string>

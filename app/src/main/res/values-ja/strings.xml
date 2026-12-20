@@ -139,9 +139,12 @@
     <string name="tip_pane">ヒント</string>
     <string name="tip_decks_title">デッキをタップして学習</string>
     <string name="tip_decks_body">長押し：固定または非表示</string>
+    <string name="tip_decks_sync">下に引く：同期</string>
     <string name="tip_skip_all">すべてのヒントをスキップ</string>
     <string name="tip_swipe_title">スワイプで評価</string>
     <string name="tip_swipe_body">またはボタンをタップ</string>
+    <string name="tip_swipe_left_spoken">左にスワイプ：%1$s</string>
+    <string name="tip_swipe_right_spoken">右にスワイプ：%1$s</string>
     <string name="tip_undo_title">間違えて評価しましたか？</string>
     <string name="tip_undo_body">↶ をタップで元に戻す</string>
     <string name="tip_undo_spoken">下の元に戻す矢印をタップすると評価を取り消せます</string>

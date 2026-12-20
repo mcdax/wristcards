@@ -142,9 +142,12 @@
     <string name="tip_pane">Tips</string>
     <string name="tip_decks_title">Tryck på en kortlek för att plugga</string>
     <string name="tip_decks_body">Tryck länge: fäst eller dölj</string>
+    <string name="tip_decks_sync">Dra nedåt: synka</string>
     <string name="tip_skip_all">Hoppa över alla tips</string>
     <string name="tip_swipe_title">Svep för att betygsätta</string>
     <string name="tip_swipe_body">eller tryck på en knapp</string>
+    <string name="tip_swipe_left_spoken">Svep åt vänster: %1$s</string>
+    <string name="tip_swipe_right_spoken">Svep åt höger: %1$s</string>
     <string name="tip_undo_title">Betygsatt av misstag?</string>
     <string name="tip_undo_body">Tryck på ↶ för att ångra</string>
     <string name="tip_undo_spoken">Tryck på ångra-pilen längst ned för att ta tillbaka betyget</string>

@@ -137,7 +137,7 @@ class TipsTest {
 
     @Test fun `the ring is pulled in where the round edge would cut it`() {
         // 454 px display, a row across nearly the full width near the top.
-        val fitted = Tips.fitInCircle(Rect(30f, 116f, 423f, 192f), 227f, 227f, 227f, 10f, round = true)
+        val fitted = Tips.fitInCircle(Rect(30f, 116f, 423f, 192f), 227f, 227f, 227f, 10f, round = true)!!
         val r = 217f
         for (x in listOf(fitted.left, fitted.right)) for (y in listOf(fitted.top, fitted.bottom)) {
             val d = kotlin.math.sqrt((x - 227f) * (x - 227f) + (y - 227f) * (y - 227f))
@@ -145,6 +145,24 @@ class TipsTest {
         }
         assertEquals(116f, fitted.top, 0f)
         assertEquals(192f, fitted.bottom, 0f)
+    }
+
+    @Test fun `a picture reaching up to the edge is cut at the top instead of shrinking to a sliver`() {
+        // 384 px display (192 dp), a square picture from 36 to 172 dp at 2 px/dp: its top corners are near the edge.
+        val fitted = Tips.fitInCircle(Rect(56f, 72f, 328f, 344f), 192f, 192f, 192f, 18f, round = true, minSize = 48f)!!
+        val r = 174f
+        for (x in listOf(fitted.left, fitted.right)) for (y in listOf(fitted.top, fitted.bottom)) {
+            val d = kotlin.math.sqrt((x - 192f) * (x - 192f) + (y - 192f) * (y - 192f))
+            assertTrue("corner ($x, $y) at $d", d <= r + 0.01f)
+        }
+        // Keeps most of the picture: far wider than the sliver the full height would leave.
+        assertTrue("width ${fitted.width}", fitted.width > 200f)
+        assertTrue("height ${fitted.height}", fitted.height > 200f)
+    }
+
+    @Test fun `no ring when nothing large enough fits inside the round display`() {
+        // A thin strip right at the top edge.
+        assertNull(Tips.fitInCircle(Rect(100f, 0f, 284f, 20f), 192f, 192f, 192f, 18f, round = true, minSize = 48f))
     }
 
     @Test fun `the ring is left alone on a square display`() {

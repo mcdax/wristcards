@@ -144,9 +144,12 @@
     <string name="tip_pane">Suggerimento</string>
     <string name="tip_decks_title">Tocca un mazzo per studiare</string>
     <string name="tip_decks_body">Tieni premuto: fissa o nascondi</string>
+    <string name="tip_decks_sync">Trascina giù: sincronizza</string>
     <string name="tip_skip_all">Salta tutti i suggerimenti</string>
     <string name="tip_swipe_title">Scorri per valutare</string>
     <string name="tip_swipe_body">o tocca un pulsante</string>
+    <string name="tip_swipe_left_spoken">Scorri a sinistra: %1$s</string>
+    <string name="tip_swipe_right_spoken">Scorri a destra: %1$s</string>
     <string name="tip_undo_title">Valutato per errore?</string>
     <string name="tip_undo_body">Tocca ↶ per annullare</string>
     <string name="tip_undo_spoken">Tocca la freccia Annulla in basso per ritirare la valutazione</string>

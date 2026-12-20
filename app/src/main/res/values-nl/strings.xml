@@ -142,9 +142,12 @@
     <string name="tip_pane">Tip</string>
     <string name="tip_decks_title">Tik op een stapel om te leren</string>
     <string name="tip_decks_body">Lang indrukken: vastzetten of verbergen</string>
+    <string name="tip_decks_sync">Omlaag trekken: synchroniseren</string>
     <string name="tip_skip_all">Alle tips overslaan</string>
     <string name="tip_swipe_title">Veeg om te beoordelen</string>
     <string name="tip_swipe_body">of tik op een knop</string>
+    <string name="tip_swipe_left_spoken">Naar links vegen: %1$s</string>
+    <string name="tip_swipe_right_spoken">Naar rechts vegen: %1$s</string>
     <string name="tip_undo_title">Per ongeluk beoordeeld?</string>
     <string name="tip_undo_body">Tik op ↶ om ongedaan te maken</string>
     <string name="tip_undo_spoken">Tik onderaan op de pijl Ongedaan om de beoordeling terug te nemen</string>

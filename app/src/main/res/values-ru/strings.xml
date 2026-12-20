@@ -148,9 +148,12 @@
     <string name="tip_pane">Подсказка</string>
     <string name="tip_decks_title">Нажмите на колоду, чтобы учить</string>
     <string name="tip_decks_body">Долгое нажатие: закрепить или скрыть</string>
+    <string name="tip_decks_sync">Потяните вниз: синхронизировать</string>
     <string name="tip_skip_all">Пропустить все подсказки</string>
     <string name="tip_swipe_title">Свайп — оценить</string>
     <string name="tip_swipe_body">или нажмите кнопку</string>
+    <string name="tip_swipe_left_spoken">Смахните влево: %1$s</string>
+    <string name="tip_swipe_right_spoken">Смахните вправо: %1$s</string>
     <string name="tip_undo_title">Оценили по ошибке?</string>
     <string name="tip_undo_body">Нажмите ↶, чтобы отменить</string>
     <string name="tip_undo_spoken">Нажмите стрелку отмены внизу, чтобы отменить оценку</string>

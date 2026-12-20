@@ -605,6 +605,30 @@ def absent(pattern, seconds=3, desc=False):
 
 DECK_TIP = r"^Tap a deck to study"
 SWIPE_TIP = r"^Swipe to grade"
+BACK_TIP = r"^Swipe from the left edge"
+COMPLICATION_TIP = r"^Due cards on your watch face"
+EXIT_TOAST = r"^Go back once more to exit"
+
+
+def tip_up(pattern):
+    """Waits for a tip and past its grace time: touches right after a tip appears are swallowed (TipOverlay)."""
+    node = wait_for(pattern)
+    time.sleep(0.6)
+    return node
+
+
+def first_deck_row():
+    """Center of the first deck row of the deck list (the node right after the sync line), with all tips seen."""
+    set_tips()
+    start()
+    wait_for(r"Languages")
+    found = ui()
+    for i, node in enumerate(found):
+        if re.search(r"Sync", node[0]):
+            for after in found[i + 1:]:
+                if after[0].strip():
+                    return after
+    raise Failure("no deck row after the sync line")
 
 
 def tips_first_once():
@@ -612,7 +636,7 @@ def tips_first_once():
     try:
         set_tips(None)
         start()
-        tip = wait_for(DECK_TIP)
+        tip = tip_up(DECK_TIP)
         absent(r"^Languages$", seconds=1)  # the list below is hidden from the UI tree while the tip is up
         tap(tip)
         wait_for(r"Languages")
@@ -627,17 +651,22 @@ def tips_first_once():
 
 
 def tip_tap_stays_on_tip():
-    # A tap on the swipe tip right where the rating buttons are only closes the tip: nothing is graded.
+    # A tap on the swipe tip right where a rating button is only closes the tip: nothing is graded.
     try:
+        # Where "Good" is on the answer side, taken without tips (closed again without grading).
+        set_tips()
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        good = wait_for(r"^Good")
         before, _ = device_revlog()
         set_tips(unseen=("swipe",))
         start("Spanish")
         wait_for(r".")
         sh("input tap 227 180")
-        wait_for(SWIPE_TIP)
+        tip_up(SWIPE_TIP)
         absent(r"^Again", seconds=1)
-        # Bottom middle: the Hard and Good buttons of the four-button row, or the gap between them.
-        sh("input tap 227 386")
+        tap(good)
         wait_for(r"^Again")  # the buttons are back, the answer is still there
         absent(SWIPE_TIP, seconds=1)
         count, _ = device_revlog()
@@ -646,7 +675,7 @@ def tip_tap_stays_on_tip():
         # Same on the question side: a tap on the back tip neither reveals the answer nor goes back.
         set_tips(unseen=("back",))
         start("Spanish")
-        wait_for(r"^Swipe from the left edge")
+        tip_up(BACK_TIP)
         sh("input tap 227 180")
         absent(r"^Swipe from the left edge", seconds=2)
         absent(r"^Again", seconds=2)
@@ -703,13 +732,79 @@ def swipe_on_swipe_tip_grades_once():
         start("Spanish")
         wait_for(r".")
         sh("input tap 227 180")
-        wait_for(SWIPE_TIP)
+        tip_up(SWIPE_TIP)
         sh("input swipe 230 200 445 200 150")  # right from the middle: Good
         absent(SWIPE_TIP, seconds=2)
         count, ease = device_revlog()
         if (count, ease) != (before + 1, 3):
             raise Failure(f"review log went from {before} to {count} entries (last ease {ease});"
                           f" want exactly one more, graded Good (3)")
+    finally:
+        set_tips()
+
+
+def tip_ring_tap_opens_deck():
+    # A tap on the ringed deck closes the tip and opens the deck, as tapping it does without the tip.
+    try:
+        row = first_deck_row()
+        set_tips(unseen=("decks",))
+        start()
+        tip_up(DECK_TIP)
+        tap(row)
+        wait_for(r"Tap to show answer|^Back to decks$|^Swipe from the left edge")
+        absent(DECK_TIP, seconds=1)
+        absent(r"^Languages$", seconds=1)
+    finally:
+        set_tips()
+
+
+def back_on_tips():
+    # Back on the deck-list tip only closes it: the app stays, without the "go back once more" note.
+    try:
+        set_tips(unseen=("decks",))
+        start()
+        tip_up(DECK_TIP)
+        sh("input keyevent BACK")
+        wait_for(r"Languages")
+        absent(DECK_TIP, seconds=1)
+        absent(EXIT_TOAST, seconds=1)
+        # Back on the swipe tip only closes it: the answer stays.
+        set_tips(unseen=("swipe",))
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        tip_up(SWIPE_TIP)
+        sh("input keyevent BACK")
+        wait_for(r"^Again")
+        absent(SWIPE_TIP, seconds=1)
+        absent(r"^Languages$", seconds=1)
+        # The back tip is about going back: back closes it and goes back to the deck list.
+        set_tips(unseen=("back",))
+        start("Spanish")
+        tip_up(BACK_TIP)
+        sh("input keyevent BACK")
+        wait_for(r"Languages")
+    finally:
+        set_tips()
+
+
+def skip_all_tips():
+    # "Skip all tips" on the first tip: no tip anywhere, also after a restart.
+    try:
+        set_tips(None)
+        start()
+        tip_up(DECK_TIP)
+        tap(wait_for(r"^Skip all tips"))
+        wait_for(r"Languages")
+        start("Spanish")
+        wait_for(r".")
+        absent(BACK_TIP, seconds=2)
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        absent(SWIPE_TIP, seconds=2)
+        start()
+        wait_for(r"Languages")
+        absent(f"{DECK_TIP}|{COMPLICATION_TIP}", seconds=3)
     finally:
         set_tips()
 
@@ -1006,6 +1101,9 @@ step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on
 step("\"Show tips again\" brings the tips back", tips_shown_again)
 step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)
+step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
+step("back on a tip closes it; only the back tip goes back", back_on_tips)
+step("\"Skip all tips\" hides every tip, also after a restart", skip_all_tips)
 # Last: they turn the display.
 step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
 step("auto-rotate turns the app, the orientation lock stops it", orientation_auto_rotate)

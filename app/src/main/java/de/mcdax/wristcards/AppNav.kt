@@ -143,8 +143,10 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
             deckTipDone = false
         }
     }
+    // A deck row to point at: hidden or filtered-out decks don't count (DeckListPrefs.kt).
+    val hasDeckRow = remember(decks, settings) { arrangeDecks(decks, settings).isNotEmpty() }
     val deckTipCandidate = if (route == "decks" && !signedOut && sync != SyncState.NeedsConfirmation) {
-        Tips.deckList(tipsSeen, decks.isNotEmpty(), watch, syncedOnce, tipInVisit = deckTipDone || deckTip != null)
+        Tips.deckList(tipsSeen, hasDeckRow, watch, syncedOnce, tipInVisit = deckTipDone || deckTip != null)
     } else null
     LaunchedEffect(deckTipCandidate) {
         if (deckTipCandidate != null && deckTip == null && !deckTipDone) deckTip = deckTipCandidate

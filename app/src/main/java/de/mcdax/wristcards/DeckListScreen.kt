@@ -72,6 +72,8 @@ internal fun DeckList(
     // Deck for which the long-press menu is currently open
     var menuFor by remember { mutableStateOf<DeckEntry?>(null) }
     val tipTargets = remember { TipTargets() }
+    // Whether the tip is really on screen (TipHost): only then does it take the crown from the list.
+    var tipVisible by remember { mutableStateOf(false) }
     // Not over the long-press menu; it waits until the menu is closed.
     val tipFrame = when (tip.takeIf { menuFor == null }) {
         Tip.DECKS -> decksTip(onDismiss = { onTipClose(false) }, onSkipAll = { onTipClose(true) })
@@ -108,8 +110,16 @@ internal fun DeckList(
     // Only re-sort when decks or settings change, not on every sync status or pull-down.
     val entries = remember(decks, settings) { arrangeDecks(decks, settings) }
     Box(Modifier.fillMaxSize()) {
-    TipHost(tipTargets, tipFrame) {
-    RoundList(listState, Modifier.nestedScroll(pullConnection), focused = tipFrame == null) {
+    // The first tip points at the first deck and waits until it is in view: if it isn't (coming back from the
+    // settings, the list may still be scrolled to its end), scroll back to the top. A list already at the top stays.
+    LaunchedEffect(tip, tipVisible) {
+        if (tip == Tip.DECKS && !tipVisible) {
+            kotlinx.coroutines.delay(300)
+            listState.animateScrollToItem(0)
+        }
+    }
+    TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
+    RoundList(listState, Modifier.nestedScroll(pullConnection), focused = !tipVisible) {
         item {
             val ready = pull >= threshold
             val (label, color) = when {

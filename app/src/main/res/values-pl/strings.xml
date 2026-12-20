@@ -148,9 +148,12 @@
     <string name="tip_pane">Wskazówka</string>
     <string name="tip_decks_title">Dotknij talii, aby się uczyć</string>
     <string name="tip_decks_body">Przytrzymaj: przypnij lub ukryj</string>
+    <string name="tip_decks_sync">Pociągnij w dół: synchronizuj</string>
     <string name="tip_skip_all">Pomiń wszystkie wskazówki</string>
     <string name="tip_swipe_title">Przesuń, aby ocenić</string>
     <string name="tip_swipe_body">lub dotknij przycisku</string>
+    <string name="tip_swipe_left_spoken">Przesuń w lewo: %1$s</string>
+    <string name="tip_swipe_right_spoken">Przesuń w prawo: %1$s</string>
     <string name="tip_undo_title">Oceniono przez pomyłkę?</string>
     <string name="tip_undo_body">Dotknij ↶, aby cofnąć</string>
     <string name="tip_undo_spoken">Dotknij strzałki cofania na dole, aby wycofać ocenę</string>

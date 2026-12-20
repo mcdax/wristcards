@@ -144,9 +144,12 @@
     <string name="tip_pane">Consejo</string>
     <string name="tip_decks_title">Toca un mazo para estudiar</string>
     <string name="tip_decks_body">Mantén pulsado: fijar u ocultar</string>
+    <string name="tip_decks_sync">Desliza hacia abajo: sincronizar</string>
     <string name="tip_skip_all">Omitir todos los consejos</string>
     <string name="tip_swipe_title">Desliza para calificar</string>
     <string name="tip_swipe_body">o toca un botón</string>
+    <string name="tip_swipe_left_spoken">Desliza a la izquierda: %1$s</string>
+    <string name="tip_swipe_right_spoken">Desliza a la derecha: %1$s</string>
     <string name="tip_undo_title">¿Calificado por error?</string>
     <string name="tip_undo_body">Toca ↶ para deshacer</string>
     <string name="tip_undo_spoken">Toca la flecha de deshacer abajo para anular la calificación</string>

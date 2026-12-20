@@ -139,9 +139,12 @@
     <string name="tip_pane">팁</string>
     <string name="tip_decks_title">덱을 탭하여 학습</string>
     <string name="tip_decks_body">길게 누르기: 고정 또는 숨기기</string>
+    <string name="tip_decks_sync">아래로 당기기: 동기화</string>
     <string name="tip_skip_all">모든 팁 건너뛰기</string>
     <string name="tip_swipe_title">스와이프하여 평가</string>
     <string name="tip_swipe_body">또는 버튼을 탭하세요</string>
+    <string name="tip_swipe_left_spoken">왼쪽으로 스와이프: %1$s</string>
+    <string name="tip_swipe_right_spoken">오른쪽으로 스와이프: %1$s</string>
     <string name="tip_undo_title">실수로 평가했나요?</string>
     <string name="tip_undo_body">↶ 을 탭하여 실행 취소</string>
     <string name="tip_undo_spoken">아래의 실행 취소 화살표를 탭하면 평가가 취소됩니다</string>

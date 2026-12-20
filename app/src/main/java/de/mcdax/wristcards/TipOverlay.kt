@@ -111,6 +111,12 @@ import kotlin.math.sin
 /** Preference file of the UI hints: the reveal hint's counter and the seen tips. Not part of the settings. */
 internal const val HINT_PREFS = "ui_hints"
 
+/** Touches starting this soon after a tip appears are swallowed without closing it (see TipOverlay). */
+private const val TIP_GRACE_MS = 400L
+
+/** How long a chosen tip may wait for its target before the screen drops it (unseen). */
+internal const val TIP_LOST_MS = 600L
+
 /**
  * Seen tips and whether a sync ever succeeded, in [HINT_PREFS] next to the reveal hint's counter (not in the
  * settings: they are no choice of the user, and "Show tips again" resets them all).
@@ -288,19 +294,27 @@ internal class TipAction(val label: String, val pill: Boolean, val onClick: () -
  * by the screen itself (Tips.performs).
  */
 @Composable
-internal fun TipHost(targets: TipTargets, frame: TipFrame?, content: @Composable () -> Unit) {
+internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean) -> Unit = {}, content: @Composable () -> Unit) {
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val origin = host?.takeIf { it.isAttached }?.localToRoot(Offset.Zero) ?: Offset.Zero
     val ringTarget = frame?.highlight?.let { targets[it] }
     val sharpTarget = frame?.sharp?.let { targets[it] }
     val showing = frame != null && (frame.highlight == null || ringTarget != null) && (frame.sharp == null || sharpTarget != null)
+    // The screen routes its gestures and the crown by this, not by the tip it chose: a chosen tip waits for its
+    // target and is not there until then.
+    val latestOnShowing by androidx.compose.runtime.rememberUpdatedState(onShowing)
+    LaunchedEffect(showing) { latestOnShowing(showing) }
     val density = LocalDensity.current
     val corner = with(density) { (frame?.corner ?: 0.dp).toPx() }
-    val sharp = sharpTarget?.bounds?.translate(-origin)
+    val round = LocalConfiguration.current.isScreenRound
     val layer = rememberGraphicsLayer()
     val blur = with(density) { remember(density) { BlurEffect(6.dp.toPx(), 6.dp.toPx(), TileMode.Decal) } }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { host = it }) {
         val area = with(density) { Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()) }
+        val layout = if (showing && frame != null) {
+            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density)
+        } else null
+        val sharp = layout?.hole
         Box(
             Modifier
                 .fillMaxSize()
@@ -326,9 +340,7 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, content: @Composable
             androidx.compose.runtime.key(frame.tip) {
                 TipOverlay(
                     frame,
-                    area,
-                    ring = ringTarget?.let { it.bounds.translate(-origin) },
-                    hole = sharp,
+                    layout!!,
                     onTarget = { long -> if (long) ringTarget?.longPress() else ringTarget?.tap() },
                 )
             }
@@ -336,20 +348,45 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, content: @Composable
     }
 }
 
+/**
+ * Where a shown tip's parts go, in the overlay's coordinates: [ring] around what it points at (pulled inside a
+ * round display), [hole] kept sharp, [hit] where a tap also does what the target does (its real bounds, not the
+ * pulled-in ring), [anchor] for a tip without a target, and the text between [textTop] and [textBottom].
+ */
+internal class TipLayout(val ring: Rect?, val hole: Rect?, val hit: Rect?, val anchor: Rect?, val textTop: Float, val textBottom: Float)
+
+/**
+ * Lays out a tip. A target the round display leaves no room to ring, or one that leaves too little room for the
+ * text next to it, is neither ringed nor kept sharp: the text then goes over the dimmed screen (a tap on the
+ * target still works).
+ */
+private fun tipLayout(frame: TipFrame, area: Size, ring: Rect?, sharp: Rect?, round: Boolean, density: androidx.compose.ui.unit.Density): TipLayout =
+    with(density) {
+        val width = area.width
+        val height = area.height
+        // Glow (4 dp) plus the round display test's safety band (ci/round_test.py) plus a little room.
+        val ringRect = ring?.let { Tips.fitInCircle(it, width / 2, height / 2, minOf(width, height) / 2, 9.dp.toPx(), round, minSize = 24.dp.toPx()) }
+        val anchor = frame.anchor?.let { Rect(0f, height * it.start, width, height * it.endInclusive) }
+        // Text area: the larger free space above or below what the tip points at, away from the round edge.
+        val edge = if (round) height * 0.11f else 12.dp.toPx()
+        val gap = 10.dp.toPx()
+        val pointed = if (ring != null && ringRect == null) null else (ringRect ?: sharp)
+        val (top, bottom) = Tips.textArea(pointed ?: anchor, edge, height - edge, gap, frame.gapAbove.toPx())
+        if (pointed != null && bottom - top < 64.dp.toPx()) {
+            val (allTop, allBottom) = Tips.textArea(anchor, edge, height - edge, gap)
+            return TipLayout(null, null, ring, anchor, allTop, allBottom)
+        }
+        TipLayout(if (pointed == null) null else ringRect, if (pointed == null) null else sharp, ring, anchor, top, bottom)
+    }
+
 @Composable
-private fun TipOverlay(frame: TipFrame, area: Size, ring: Rect?, hole: Rect?, onTarget: (long: Boolean) -> Unit) {
+private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Boolean) -> Unit) {
     val c = LocalAnkiColors.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current
     val round = config.isScreenRound
-    // The space the screen really has (an Android watch without Wear OS keeps its status bar).
-    val width = area.width
-    val height = area.height
-    // Glow (4 dp) plus the round display test's safety band (ci/round_test.py) plus a little room.
-    val ringMargin = with(density) { 9.dp.toPx() }
-    val radius = minOf(width, height) / 2
-    // The ring and its glow stay inside the round display.
-    val ringRect = ring?.let { Tips.fitInCircle(it, width / 2, height / 2, radius, ringMargin, round) }
+    val ringRect = layout.ring
+    val hole = layout.hole
     val cornerPx = with(density) { frame.corner.toPx() }
     // Android 11 has no blur behind the tip: a darker scrim keeps the text readable there.
     val dim = when {
@@ -357,11 +394,9 @@ private fun TipOverlay(frame: TipFrame, area: Size, ring: Rect?, hole: Rect?, on
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> 0.62f
         else -> 0.82f
     }
-    val anchor = frame.anchor?.let { Rect(0f, height * it.start, width, height * it.endInclusive) }
-    // Text area: the larger free space above or below what the tip points at, away from the round edge.
-    val edge = with(density) { if (round) (height * 0.11f) else 12.dp.toPx() }
-    val gap = with(density) { 10.dp.toPx() }
-    val (areaTop, areaBottom) = Tips.textArea(ringRect ?: hole ?: anchor, edge, height - edge, gap, with(density) { frame.gapAbove.toPx() })
+    val anchor = layout.anchor
+    val areaTop = layout.textTop
+    val areaBottom = layout.textBottom
     val areaHeight = with(density) { (areaBottom - areaTop).coerceAtLeast(48.dp.toPx()).toDp() }
     val side = if (round) (config.screenWidthDp * 0.13f).dp else 14.dp
     val scroll = rememberScrollState()
@@ -382,7 +417,10 @@ private fun TipOverlay(frame: TipFrame, area: Size, ring: Rect?, hole: Rect?, on
     val closeLabel = stringResource(R.string.close)
     // The screen builds a new frame on every recomposition; a touch in progress must not be restarted by that.
     val latestFrame by androidx.compose.runtime.rememberUpdatedState(frame)
-    val latestRing by androidx.compose.runtime.rememberUpdatedState(ringRect)
+    val latestHit by androidx.compose.runtime.rememberUpdatedState(layout.hit)
+    // A touch that was already on its way when the tip came up (the next tap after revealing or grading) is not
+    // meant for it: it neither closes the tip nor reaches the target.
+    val graceUntil = remember { android.os.SystemClock.uptimeMillis() + TIP_GRACE_MS }
     val latestTarget by androidx.compose.runtime.rememberUpdatedState(onTarget)
     Box(
         Modifier
@@ -391,12 +429,13 @@ private fun TipOverlay(frame: TipFrame, area: Size, ring: Rect?, hole: Rect?, on
             .semantics { paneTitle = title }
             .pointerInput(Unit) {
                 tipGestures(
+                    graceUntil,
                     onTap = { at ->
-                        if (latestRing?.contains(at) == true) latestTarget(false)
+                        if (latestHit?.contains(at) == true) latestTarget(false)
                         latestFrame.onDismiss()
                     },
                     onLongPress = { at ->
-                        if (latestRing?.contains(at) == true) latestTarget(true)
+                        if (latestHit?.contains(at) == true) latestTarget(true)
                         latestFrame.onDismiss()
                     },
                 )
@@ -451,10 +490,14 @@ private fun TipOverlay(frame: TipFrame, area: Size, ring: Rect?, hole: Rect?, on
  * touch slop) or a long press reports where it happened; a drag only scrolls the text (if it is long) and does
  * nothing else. A touch a button of the tip has handled is left to it.
  */
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.tipGestures(onTap: (Offset) -> Unit, onLongPress: (Offset) -> Unit) {
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.tipGestures(
+    graceUntil: Long,
+    onTap: (Offset) -> Unit,
+    onLongPress: (Offset) -> Unit,
+) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
-        var candidate = !down.isConsumed
+        var candidate = !down.isConsumed && down.uptimeMillis >= graceUntil
         down.consume()
         val slop = viewConfiguration.touchSlop
         val longAt = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
@@ -579,6 +622,7 @@ internal fun decksTip(onDismiss: () -> Unit, onSkipAll: () -> Unit) = TipFrame(
     texts = {
         TipTitle(stringResource(R.string.tip_decks_title))
         TipLine(stringResource(R.string.tip_decks_body))
+        TipLine(stringResource(R.string.tip_decks_sync))
     },
 )
 
@@ -592,14 +636,19 @@ internal fun swipeTip(left: SwipeAction, right: SwipeAction, onDismiss: () -> Un
         SwipeAction.GOOD to (stringResource(R.string.opt_good) to c.good),
         SwipeAction.EASY to (stringResource(R.string.opt_easy) to c.easy),
     )
-    val where = stringResource(R.string.settings) + " › " + stringResource(R.string.page_rating)
+    val where = stringResource(R.string.tip_settings_path, stringResource(R.string.settings), stringResource(R.string.page_rating))
+    // The arrows are a drawing: screen readers get the directions as words.
+    val spoken = listOfNotNull(
+        labels[left]?.let { stringResource(R.string.tip_swipe_left_spoken, it.first) },
+        labels[right]?.let { stringResource(R.string.tip_swipe_right_spoken, it.first) },
+    ).joinToString(". ")
     return TipFrame(
         tip = Tip.SWIPE,
         onDismiss = onDismiss,
         onBack = null,
         texts = { phase ->
             TipTitle(stringResource(R.string.tip_swipe_title))
-            SwipeArrows(labels[left], labels[right], phase)
+            SwipeArrows(labels[left], labels[right], phase, spoken)
             TipLine(stringResource(R.string.tip_swipe_body))
             TipLine(where, small = true)
         },
@@ -607,8 +656,8 @@ internal fun swipeTip(left: SwipeAction, right: SwipeAction, onDismiss: () -> Un
 }
 
 @Composable
-private fun SwipeArrows(left: Pair<String, Color>?, right: Pair<String, Color>?, phase: () -> Float) {
-    Canvas(Modifier.fillMaxWidth().padding(top = 8.dp).height(30.dp)) {
+private fun SwipeArrows(left: Pair<String, Color>?, right: Pair<String, Color>?, phase: () -> Float, spoken: String) {
+    Canvas(Modifier.fillMaxWidth().padding(top = 8.dp).height(30.dp).clearAndSetSemantics { contentDescription = spoken }) {
         val cy = size.height / 2
         val cx = size.width / 2
         val head = 11.dp.toPx()
@@ -634,7 +683,7 @@ private fun SwipeArrows(left: Pair<String, Color>?, right: Pair<String, Color>?,
         }
         drawCircle(Color.White.copy(alpha = 0.9f), 11.dp.toPx(), Offset(cx + reach * shift, cy))
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clearAndSetSemantics { }) {
         for ((i, side) in listOf(left, right).withIndex()) {
             Text(
                 side?.first.orEmpty(),

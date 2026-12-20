@@ -139,9 +139,12 @@
     <string name="tip_pane">提示</string>
     <string name="tip_decks_title">輕觸牌組開始學習</string>
     <string name="tip_decks_body">長按：釘選或隱藏</string>
+    <string name="tip_decks_sync">下拉：同步</string>
     <string name="tip_skip_all">略過所有提示</string>
     <string name="tip_swipe_title">滑動即可評分</string>
     <string name="tip_swipe_body">或輕觸按鈕</string>
+    <string name="tip_swipe_left_spoken">向左滑動：%1$s</string>
+    <string name="tip_swipe_right_spoken">向右滑動：%1$s</string>
     <string name="tip_undo_title">評錯了嗎？</string>
     <string name="tip_undo_body">輕觸 ↶ 復原</string>
     <string name="tip_undo_spoken">輕觸底部的復原箭頭即可撤回評分</string>

@@ -144,9 +144,12 @@
     <string name="tip_pane">Astuce</string>
     <string name="tip_decks_title">Touchez un paquet pour réviser</string>
     <string name="tip_decks_body">Appui long : épingler ou masquer</string>
+    <string name="tip_decks_sync">Tirer vers le bas : synchroniser</string>
     <string name="tip_skip_all">Ignorer toutes les astuces</string>
     <string name="tip_swipe_title">Balayez pour évaluer</string>
     <string name="tip_swipe_body">ou touchez un bouton</string>
+    <string name="tip_swipe_left_spoken">Balayer vers la gauche : %1$s</string>
+    <string name="tip_swipe_right_spoken">Balayer vers la droite : %1$s</string>
     <string name="tip_undo_title">Évalué par erreur ?</string>
     <string name="tip_undo_body">Touchez ↶ pour annuler</string>
     <string name="tip_undo_spoken">Touchez la flèche d\'annulation en bas pour retirer l\'évaluation</string>

@@ -1,6 +1,7 @@
 package de.mcdax.wristcards
 
 import androidx.compose.ui.geometry.Rect
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -86,17 +87,29 @@ internal object Tips {
     }
 
     /**
-     * [rect] shrunk horizontally so that its corners stay [margin] inside a round display of radius [radius] around
-     * ([cx], [cy]); unchanged on a display that is not [round]. The highlight ring is drawn around it and must not be
-     * cut off by the round edge.
+     * The largest part of [rect] whose corners stay [margin] inside a round display of radius [radius] around
+     * ([cx], [cy]), or null when that part would be narrower or lower than [minSize]; [rect] unchanged on a display
+     * that is not [round]. The highlight ring is drawn around it and must not be cut off by the round edge. A picture
+     * reaching far up or down is cut off there instead of shrinking to a sliver: each height limit around the centre
+     * gives the width the circle leaves at it, and the one with the largest area wins.
      */
-    fun fitInCircle(rect: Rect, cx: Float, cy: Float, radius: Float, margin: Float, round: Boolean): Rect {
+    fun fitInCircle(rect: Rect, cx: Float, cy: Float, radius: Float, margin: Float, round: Boolean, minSize: Float = 0f): Rect? {
         if (!round) return rect
         val r = radius - margin
-        val dy = maxOf(kotlin.math.abs(rect.top - cy), kotlin.math.abs(rect.bottom - cy)).coerceAtMost(r)
-        val half = sqrt(r * r - dy * dy)
-        return Rect(maxOf(rect.left, cx - half), rect.top, minOf(rect.right, cx + half), rect.bottom)
+        if (r <= 0f) return null
+        val reach = minOf(r, maxOf(abs(rect.top - cy), abs(rect.bottom - cy)))
+        var best: Rect? = null
+        for (i in 1..FIT_STEPS) {
+            val dy = reach * i / FIT_STEPS
+            val half = sqrt(r * r - dy * dy)
+            val part = Rect(maxOf(rect.left, cx - half), maxOf(rect.top, cy - dy), minOf(rect.right, cx + half), minOf(rect.bottom, cy + dy))
+            if (part.width <= 0f || part.height <= 0f || part.width < minSize || part.height < minSize) continue
+            if (best == null || part.width * part.height > best.width * best.height) best = part
+        }
+        return best
     }
+
+    private const val FIT_STEPS = 48
 
     /**
      * Where the tip's text goes: the larger of the space above and below the [highlight] (top, bottom), each [gap]

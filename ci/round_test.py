@@ -16,8 +16,10 @@ rejected were items cut off at the sides (an item at about half the radius above
 Failing frames are saved with the offending pixels in red.
 """
 import io
+import xml.etree.ElementTree as ET
 import math
 import os
+import re
 import sys
 import time
 
@@ -47,13 +49,18 @@ SCREENS = [
     {"name": "settings deck list", "steps": TO_SETTINGS + [["tap_text", "^Deck list$"]]},
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
     # Intro tips (ci/tips.py): text, arrows and rings must stay inside the display too.
-    {"name": "tip deck list", "tips": ["decks"], "hints_seen": True, "steps": []},
-    {"name": "tip swipe", "deck": "Physics", "tips": ["swipe"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]]},
+    # "shows": the tip's first line, so a screen without its tip fails instead of passing as an empty check.
+    {"name": "tip deck list", "tips": ["decks"], "hints_seen": True, "steps": [], "shows": r"^Tap a deck to study"},
+    {"name": "tip swipe", "deck": "Physics", "tips": ["swipe"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]],
+     "shows": r"^Swipe to grade"},
     {"name": "tip undo", "deck": "Spanish", "tips": ["undo"], "hints_seen": True,
-     "steps": [["tap", 0.5, 0.4], ["swipe", 0.5, 0.45, 0.99, 0.45, 150], ["sleep", 0.6]]},
-    {"name": "tip back", "deck": "Spanish", "tips": ["back"], "hints_seen": True, "steps": []},
-    {"name": "tip zoom", "deck": "Flags", "tips": ["zoom"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]]},
-    {"name": "tip complication", "tips": ["complication"], "hints_seen": True, "steps": []},
+     "steps": [["tap", 0.5, 0.4], ["swipe", 0.5, 0.45, 0.99, 0.45, 150], ["sleep", 0.6]], "shows": r"^Graded by mistake"},
+    {"name": "tip back", "deck": "Spanish", "tips": ["back"], "hints_seen": True, "steps": [],
+     "shows": r"^Swipe from the left edge"},
+    {"name": "tip zoom", "deck": "Flags", "tips": ["zoom"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]],
+     "shows": r"^Tap image to enlarge"},
+    {"name": "tip complication", "tips": ["complication"], "hints_seen": True, "steps": [],
+     "shows": r"^Due cards on your watch face"},
 ]
 MARGIN = 0.01        # fraction of the radius
 BAND = 0.6           # rows checked: |y - centre| <= BAND * radius
@@ -104,6 +111,15 @@ def mark(img, bad):
     return img
 
 
+def shows(pattern):
+    """Whether a node's text or content description matches `pattern` (the tip is really on screen)."""
+    screens.sh("uiautomator dump /sdcard/screens.xml >/dev/null")
+    for n in ET.fromstring(screens.sh("cat /sdcard/screens.xml")).iter("node"):
+        if re.search(pattern, n.get("text", "")) or re.search(pattern, n.get("content-desc", "")):
+            return True
+    return False
+
+
 def main():
     serial, apk, demo = sys.argv[1:4]
     out = sys.argv[4] if len(sys.argv) > 4 else "."
@@ -122,6 +138,10 @@ def main():
                 except Exception as e:  # noqa: BLE001
                     failures.append(f"{label}: could not open ({e})")
                     print(f"FAIL {label}: could not open ({e})", flush=True)
+                    continue
+                if "shows" in screen and not shows(screen["shows"]):
+                    failures.append(f"{label}: {screen['shows']!r} is not on screen")
+                    print(f"FAIL {label}: {screen['shows']!r} is not on screen", flush=True)
                     continue
                 previous, worst = None, 0
                 for frame in range(MAX_FRAMES):

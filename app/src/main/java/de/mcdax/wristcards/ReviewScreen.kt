@@ -104,6 +104,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val sideKey = Triple(session.card?.queued?.card?.id, session.card?.queued?.card?.reps, session.revealed)
     var shownTip by remember(sideKey) { mutableStateOf<Tip?>(null) }
     var tipDoneOnSide by remember(sideKey) { mutableStateOf(false) }
+    // Whether the chosen tip is really on screen (TipHost); gestures and the crown go by this.
+    var tipVisible by remember(sideKey) { mutableStateOf(false) }
     fun dismissTip() {
         val tip = shownTip ?: return
         tipStore.markSeen(tip)
@@ -242,7 +244,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     }
     // The back button with a tip shown only closes the tip, unless the tip is about going back.
     fun pressedBack() {
-        val tip = shownTip
+        val tip = shownTip.takeIf { tipVisible }
         if (tip != null) {
             dismissTip()
             if (!Tips.performs(tip, TipGesture.BACK)) {
@@ -269,7 +271,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         debugLog(TAG) { "right down=$lastTouchDownX revealed=${session.revealed} card=${shown != null} -> $decision" }
         // A shown tip: the swipe closes it, and goes on only if it is the gesture the tip shows (swipe to grade,
         // back from the edge). A swipe in the rating lock still belongs to the rating before the tip.
-        val tip = shownTip
+        val tip = shownTip.takeIf { tipVisible }
         if (tip != null && decision != Gestures.Right.LOCKED) {
             dismissTip()
             val gesture = when (decision) {
@@ -304,7 +306,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         if (handledGesture == lastTouchDownTime) return
         val decision = Gestures.leftSwipe(dx, leftMin, session.revealed, lastTouchDownTime - session.ratedAt)
         // As on the right: a shown tip is closed, and only grading on the swipe tip goes on.
-        val tip = shownTip
+        val tip = shownTip.takeIf { tipVisible }
         if (tip != null && decision != Gestures.Left.NONE) {
             handledGesture = lastTouchDownTime
             dismissTip()
@@ -381,9 +383,18 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         Tip.ZOOM -> zoomTip(::dismissTip)
         else -> null
     }
+    val tipOnScreen = activeTip != null && tipVisible
     // The tip had the crown; give it back to the card.
-    LaunchedEffect(activeTip) {
-        if (activeTip == null && session.loaded && session.card != null) runCatching { focus.requestFocus() }
+    LaunchedEffect(tipOnScreen) {
+        if (!tipOnScreen && session.loaded && session.card != null) runCatching { focus.requestFocus() }
+    }
+    // A chosen tip whose target is gone again (an image scrolled out of view) is dropped, not counted as seen; it
+    // comes back at its next occasion.
+    LaunchedEffect(shownTip, tipOnScreen) {
+        if (shownTip != null && !tipOnScreen) {
+            kotlinx.coroutines.delay(TIP_LOST_MS)
+            shownTip = null
+        }
     }
     val screen = LocalConfiguration.current.screenHeightDp.dp
     // The round display is narrow at the top and bottom, so the text keeps wide margins there. A square or
@@ -391,7 +402,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val round = LocalConfiguration.current.isScreenRound
     val sideMargin = if (round) 28.dp else 12.dp
     val topMargin = if (round) 36.dp else 16.dp
-    TipHost(tipTargets, tipFrame) {
+    TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
     Box(Modifier.fillMaxSize().background(c.background)) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
         if (session.loaded) Column(

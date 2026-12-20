@@ -142,9 +142,12 @@
     <string name="tip_pane">Tipp</string>
     <string name="tip_decks_title">Tippe auf ein Deck zum Lernen</string>
     <string name="tip_decks_body">Lange drücken: anheften oder ausblenden</string>
+    <string name="tip_decks_sync">Nach unten ziehen: abgleichen</string>
     <string name="tip_skip_all">Alle Tipps überspringen</string>
     <string name="tip_swipe_title">Wischen zum Bewerten</string>
     <string name="tip_swipe_body">oder eine Taste antippen</string>
+    <string name="tip_swipe_left_spoken">Nach links wischen: %1$s</string>
+    <string name="tip_swipe_right_spoken">Nach rechts wischen: %1$s</string>
     <string name="tip_undo_title">Versehentlich bewertet?</string>
     <string name="tip_undo_body">↶ antippen zum Rückgängigmachen</string>
     <string name="tip_undo_spoken">Tippe unten auf den Rückgängig-Pfeil, um die Bewertung zurückzunehmen</string>
