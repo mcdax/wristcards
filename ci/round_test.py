@@ -57,7 +57,9 @@ SCREENS = [
      "steps": [["tap", 0.5, 0.4], ["swipe", 0.5, 0.45, 0.99, 0.45, 150], ["sleep", 0.6]], "shows": r"^Graded by mistake"},
     {"name": "tip back", "deck": "Spanish", "tips": ["back"], "hints_seen": True, "steps": [],
      "shows": r"^Swipe from the left edge"},
-    {"name": "tip zoom", "deck": "Flags", "tips": ["zoom"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]],
+    # The second Physics card has an image on its answer (ci/make_demo_collection.py): grade the first one.
+    {"name": "tip zoom", "deck": "Physics", "tips": ["zoom"], "hints_seen": True,
+     "steps": [["tap", 0.5, 0.4], ["tap_text", "^Good"], ["sleep", 1.0], ["tap", 0.5, 0.4]],
      "shows": r"^Tap image to enlarge"},
     {"name": "tip complication", "tips": ["complication"], "hints_seen": True, "steps": [],
      "shows": r"^Due cards on your watch face"},

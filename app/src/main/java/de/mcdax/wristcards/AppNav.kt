@@ -127,7 +127,8 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
 
     // Swiping right shows the deck list underneath when going back, instead of a black screen.
     // Swipe shortcuts need the right swipe; then leave the deck only via the back button.
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val backStack = nav.currentBackStackEntryAsState()
+    val route = backStack.value?.destination?.route
     // Intro tips on the deck list (Tips.kt): at most one per visit, a visit starting whenever the deck list comes
     // to the front. The complication tip needs a watch face (Wear OS) and a sync that worked.
     val tipStore = remember { TipStore.get(context) }
@@ -188,7 +189,9 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
                     onDismissFullDownload = syncer::dismissConfirmation,
                     // Filter/pin/collapse and access to the settings
                     settings = settings, onSettingsChange = store::update, onSettings = { nav.navigate("settings") },
-                    tip = deckTip.takeIf { route == "decks" }, onTipClose = ::closeDeckTip,
+                    // Read live here, not the `route` captured above: the destination's content may outlive the
+                    // composition that built it (seen on Wear OS 7), and a captured value would stay stale.
+                    tip = deckTip.takeIf { backStack.value?.destination?.route == "decks" }, onTipClose = ::closeDeckTip,
                 )
 
             if (exitArmed) {
