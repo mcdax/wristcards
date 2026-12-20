@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -499,11 +500,15 @@ private fun TransformingLazyColumnItemScope.Field(
                 val toggleLabel = stringResource(if (shown) R.string.hide_password else R.string.show_password)
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.width(48.dp).clickable(role = Role.Button, onClick = onToggleShown).padding(vertical = 8.dp),
+                    modifier = Modifier
+                        .width(48.dp)
+                        .clickable(role = Role.Button, onClick = onToggleShown)
+                        .semantics { contentDescription = toggleLabel }
+                        .padding(vertical = 8.dp),
                 ) {
                     Icon(
                         painterResource(if (shown) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-                        contentDescription = toggleLabel,
+                        contentDescription = null,
                         tint = c.textDim,
                         modifier = Modifier.size(20.dp),
                     )
