@@ -153,7 +153,7 @@ def server_revlog_count():
 
 
 def step(name, fn):
-    global passed, failed
+    global passed, failed, skipped
     t = time.time()
     try:
         fn()
@@ -482,7 +482,7 @@ def password_eye():
         while True:
             field, eye = password_field()
             if (field[0], eye[1]) == (text, eye_label):
-                return eye
+                return field, eye
             if time.time() > end:
                 raise Failure(f"{what}: the field shows {field[0]!r} and the button says {eye[1]!r};"
                               f" want {text!r} and {eye_label!r}")
@@ -506,8 +506,8 @@ def password_eye():
                 time.sleep(1)
         if keyboard_shown():
             raise Failure("an on-screen keyboard is still shown after the enter and the back key")
-        tap(expect("after typing", masked, "Show password"))
-        tap(expect("after a tap on the eye", secret, "Hide password"))
+        tap(expect("after typing", masked, "Show password")[1])
+        tap(expect("after a tap on the eye", secret, "Hide password")[1])
         expect("after a second tap on the eye", masked, "Show password")
 
 
