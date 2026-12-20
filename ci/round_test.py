@@ -46,6 +46,14 @@ SCREENS = [
     {"name": "settings account", "steps": TO_SETTINGS + [["tap_text", "^Sync$"], ["tap_text", "^Server & account$"]]},
     {"name": "settings deck list", "steps": TO_SETTINGS + [["tap_text", "^Deck list$"]]},
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
+    # Intro tips (ci/tips.py): text, arrows and rings must stay inside the display too.
+    {"name": "tip deck list", "tips": ["decks"], "hints_seen": True, "steps": []},
+    {"name": "tip swipe", "deck": "Physics", "tips": ["swipe"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]]},
+    {"name": "tip undo", "deck": "Spanish", "tips": ["undo"], "hints_seen": True,
+     "steps": [["tap", 0.5, 0.4], ["swipe", 0.5, 0.45, 0.99, 0.45, 150], ["sleep", 0.6]]},
+    {"name": "tip back", "deck": "Spanish", "tips": ["back"], "hints_seen": True, "steps": []},
+    {"name": "tip zoom", "deck": "Flags", "tips": ["zoom"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]]},
+    {"name": "tip complication", "tips": ["complication"], "hints_seen": True, "steps": []},
 ]
 MARGIN = 0.01        # fraction of the radius
 BAND = 0.6           # rows checked: |y - centre| <= BAND * radius

@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from screens_config import CONFIG, DEVICES, displays, slug  # noqa: E402
+from tips import hints_xml  # noqa: E402
 
 SERIAL = None  # set by main() or by a script that imports this one (ci/round_test.py)
 PKG = "de.mcdax.wristcards"
@@ -21,8 +22,6 @@ PREFS = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
          "<boolean name=\"syncOnOpen\" value=\"false\" /><boolean name=\"syncOnDeckExit\" value=\"false\" /></map>")
 # State after "Sign out" (SyncCredentials.clear): the debug build's built-in account is not used either.
 SIGNED_OUT = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"signedOut\" value=\"true\" /></map>"
-# A user past the first cards: the "Tap to show answer" hint is no longer shown.
-HINTS_SEEN = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><int name=\"revealsSeen\" value=\"99\" /></map>"
 
 
 def adb(*args, binary=False, input_text=None):
@@ -93,9 +92,7 @@ def install(apk, demo):
     adb("push", demo, "/data/local/tmp/screens.anki2")
     adb("shell", "cat > /data/local/tmp/screens-prefs.xml", input_text=PREFS)
     adb("shell", "cat > /data/local/tmp/screens-signed-out.xml", input_text=SIGNED_OUT)
-    adb("shell", "cat > /data/local/tmp/screens-hints-seen.xml", input_text=HINTS_SEEN)
-    sh("chmod 644 /data/local/tmp/screens.anki2 /data/local/tmp/screens-prefs.xml /data/local/tmp/screens-signed-out.xml"
-       " /data/local/tmp/screens-hints-seen.xml")
+    sh("chmod 644 /data/local/tmp/screens.anki2 /data/local/tmp/screens-prefs.xml /data/local/tmp/screens-signed-out.xml")
     sh(f"cmd locale set-app-locales {PKG} --locales en-US")
     sh(f"run-as {PKG} sh -c 'mkdir -p files shared_prefs && cp /data/local/tmp/screens-prefs.xml shared_prefs/settings.xml'")
     media = demo.replace(".anki2", ".media")
@@ -141,13 +138,17 @@ def reset_display():
 
 
 def open_screen(screen, size):
-    """Starts the app fresh (demo collection, hint counters reset) and runs the screen's steps; raises on failure."""
+    """Starts the app fresh (demo collection, hint counters reset) and runs the screen's steps; raises on failure.
+    Every intro tip counts as seen (ci/tips.py) except those the screen lists under "tips"; hints_seen also ends the
+    "Tap to show answer" hint of the first cards."""
     sh(f"am force-stop {PKG}; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal files/collection.anki2-shm"
        f" shared_prefs/sync_auth.xml shared_prefs/ui_hints.xml; cp /data/local/tmp/screens.anki2 files/collection.anki2'")
     if screen.get("signed_out"):
         sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-signed-out.xml shared_prefs/sync_auth.xml'")
-    if screen.get("hints_seen"):
-        sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-hints-seen.xml shared_prefs/ui_hints.xml'")
+    tips = screen.get("tips", [])
+    adb("shell", "cat > /data/local/tmp/screens-hints.xml; chmod 644 /data/local/tmp/screens-hints.xml",
+        input_text=hints_xml(unseen=tips, reveals_seen=screen.get("hints_seen", False), synced="complication" in tips))
+    sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-hints.xml shared_prefs/ui_hints.xml'")
     extras = (f" --es deck '{screen['deck']}'" if "deck" in screen else "") + " " + screen.get("extras", "")
     sh(f"input keyevent WAKEUP; am start -W -n {PKG}/.MainActivity{extras} >/dev/null")
     time.sleep(3.5)
