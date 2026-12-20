@@ -470,6 +470,64 @@ def password_field():
     raise Failure(f"no input field next to the eye button at {eye[2]}")
 
 
+def diag_typing():  # TEMPORARY: how typed keys reach the field on each image
+    def field_text():
+        try:
+            return repr(password_field()[0][0])
+        except Exception as e:  # noqa: BLE001
+            return f"<{str(e)[:150]}>"
+
+    def say(*a):
+        print("DIAG", *a, flush=True)
+
+    def form():
+        open_settings(r"^Sync")
+        tap(scroll_to(r"^Server & account$"))
+        return password_field()[0][1]
+
+    def watch(label, seconds):
+        for i in range(seconds):
+            say(label, i, "keyboard", keyboard_shown(), "field", field_text())
+            time.sleep(1)
+
+    say("show_ime_with_hard_keyboard", sh("settings get secure show_ime_with_hard_keyboard").strip(),
+        "| ime list -s", sh("ime list -s").split(), "| default", sh("settings get secure default_input_method").strip())
+    say("config", re.findall(r"mGlobalConfiguration[^\n]*|keyboard[A-Za-z]*=[^\s]+", sh("dumpsys window displays"))[:3])
+    # 1: keyboard as it comes, text typed 6 s after the tap, no enter
+    x, y = form()
+    sh(f"input tap {x} {y}")
+    watch("1 after tap", 6)
+    sh("input text abc")
+    watch("1 after text", 6)
+    sh("input keyevent BACK")
+    watch("1 after back", 3)
+    sh("input text def")
+    watch("1 after text with keyboard closed", 3)
+    sh("input keyevent ENTER")
+    watch("1 after enter", 2)
+    # 2: no keyboard with a hardware keyboard
+    before = sh("settings get secure show_ime_with_hard_keyboard").strip()
+    sh("settings put secure show_ime_with_hard_keyboard 0")
+    try:
+        x, y = form()
+        sh(f"input tap {x} {y}")
+        watch("2 after tap", 4)
+        sh("input text ghi")
+        watch("2 after text", 4)
+    finally:
+        sh("settings delete secure show_ime_with_hard_keyboard" if before == "null"
+           else f"settings put secure show_ime_with_hard_keyboard {before}")
+    # 3: keyboards disabled
+    with NoKeyboard():
+        say("3 ime list -s", sh("ime list -s").split(), "| default", sh("settings get secure default_input_method").strip())
+        x, y = form()
+        sh(f"input tap {x} {y}")
+        watch("3 after tap", 4)
+        say("3 ime list -s", sh("ime list -s").split(), "| default", sh("settings get secure default_input_method").strip())
+        sh("input text jkl")
+        watch("3 after text", 4)
+
+
 def password_eye():
     # Entering a password blind on a watch keyboard hardly works: the eye shows it, a second tap hides it again.
     # Checked by the field's text in the UI tree: dots or the password. Its password attribute says nothing here:
@@ -684,6 +742,7 @@ step("conflict asks which version wins", conflict)
 step("undo of the last card works on the finished screen", done_undo)
 step("back to decks is reachable after the last card", done_back_reachable)
 step("background sync brings changes from elsewhere", background_sync)
+step("DIAG typing", diag_typing)
 step("eye button shows and hides the password", password_eye)
 # Last: they turn the display.
 step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
