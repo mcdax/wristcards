@@ -2,11 +2,16 @@ package de.mcdax.wristcards
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,14 +23,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +55,7 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.RadioButtonDefaults
@@ -293,6 +302,9 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
     var server by remember { mutableStateOf(signedIn?.endpoint ?: BuildConfig.SYNC_ENDPOINT) }
     var user by remember { mutableStateOf(signedIn?.user ?: BuildConfig.SYNC_USER) }
     var password by remember { mutableStateOf("") }
+    // Masked again whenever the password is gone: after a sign-in attempt, and with the screen itself (plain
+    // remember on purpose: a rebuilt activity starts with an empty, masked field instead of a readable one).
+    var showPassword by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -308,7 +320,11 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
         }
         item { Field(R.string.field_server, server, KeyboardType.Uri) { server = it } }
         item { Field(R.string.field_user, user, KeyboardType.Email) { user = it } }
-        item { Field(R.string.field_password, password, KeyboardType.Password, password = true) { password = it } }
+        item {
+            Field(R.string.field_password, password, KeyboardType.Password, shown = showPassword, onToggleShown = { showPassword = !showPassword }) {
+                password = it
+            }
+        }
         error?.let { msg -> item { ListText(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4) } }
         item {
             Button(
@@ -323,6 +339,7 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                             SyncResult.NeedsFullDownload -> onDone()
                         }
                         password = ""
+                        showPassword = false
                         account = repo.account
                         busy = false
                     }
@@ -435,12 +452,20 @@ private fun TransformingLazyColumnItemScope.NavRow(@StringRes label: Int, value:
     )
 }
 
+/** Height of an input field: the smallest size that is easy to hit, also for the eye button inside. */
+private val FIELD_HEIGHT = 48.dp
+
+/**
+ * Labelled input field. [shown] makes it a password field (null = ordinary field): masked unless true, with an eye
+ * button at the end that calls [onToggleShown]. Typing a password blind on a watch keyboard hardly works.
+ */
 @Composable
 private fun TransformingLazyColumnItemScope.Field(
     @StringRes label: Int,
     value: String,
     type: KeyboardType,
-    password: Boolean = false,
+    shown: Boolean? = null,
+    onToggleShown: () -> Unit = {},
     onChange: (String) -> Unit,
 ) {
     val c = LocalAnkiColors.current
@@ -450,22 +475,43 @@ private fun TransformingLazyColumnItemScope.Field(
     // Label and field shrink together towards the round edge.
     androidx.compose.foundation.layout.Column(itemModifier(wearShrink = false).fillMaxWidth().transformedContainer(t)) {
         Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.transformedContent(t).padding(start = 12.dp, bottom = 2.dp))
-        // Tapping opens the watch keyboard.
-        BasicTextField(
-            value = value,
-            onValueChange = onChange,
-            singleLine = true,
-            textStyle = TextStyle(color = c.text, fontSize = 14.sp),
-            cursorBrush = SolidColor(c.accent),
-            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(c.surface, shape)
-                .clip(shape)
-                .transformedContent(t)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().background(c.surface, shape).clip(shape).transformedContent(t),
+        ) {
+            // Tapping opens the watch keyboard. The padding is part of the field, so the whole pill takes the tap.
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(color = c.text, fontSize = 14.sp),
+                cursorBrush = SolidColor(c.accent),
+                visualTransformation = if (shown == false) PasswordVisualTransformation() else VisualTransformation.None,
+                // The keyboard type stays the same when a password is shown: no suggestions, nothing learned.
+                keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier.heightIn(min = FIELD_HEIGHT).padding(start = 14.dp, end = if (shown == null) 14.dp else 2.dp),
+                    ) { inner() }
+                },
+            )
+            if (shown != null) {
+                val toggleLabel = stringResource(if (shown) R.string.hide_password else R.string.show_password)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(FIELD_HEIGHT).clickable(role = Role.Button, onClick = onToggleShown),
+                ) {
+                    Icon(
+                        painterResource(if (shown) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                        contentDescription = toggleLabel,
+                        tint = c.textDim,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

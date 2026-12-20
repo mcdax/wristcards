@@ -80,6 +80,8 @@
     <string name="field_server">Server-URL (tom = AnkiWeb)</string>
     <string name="field_user">Användare</string>
     <string name="field_password">Lösenord</string>
+    <string name="show_password">Visa lösenord</string>
+    <string name="hide_password">Dölj lösenord</string>
     <string name="sign_in">Logga in</string>
     <string name="signing_in">Loggar in…</string>
     <string name="sign_out">Logga ut</string>

@@ -81,6 +81,8 @@
     <string name="field_server">URL del servidor (vacío = AnkiWeb)</string>
     <string name="field_user">Usuario</string>
     <string name="field_password">Contraseña</string>
+    <string name="show_password">Mostrar contraseña</string>
+    <string name="hide_password">Ocultar contraseña</string>
     <string name="sign_in">Iniciar sesión</string>
     <string name="signing_in">Iniciando sesión…</string>
     <string name="sign_out">Cerrar sesión</string>
