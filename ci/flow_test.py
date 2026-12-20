@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -450,15 +451,74 @@ def keyboard_shown():
     return re.search(r"InsetsSource [^\n]*type=(?:ime|ITYPE_IME)[^\n]* visible=true", sh("dumpsys window displays")) is not None
 
 
+class EvdevTap:
+    """Taps via the emulator's multi-touch device, as a real finger does (TOOL_TYPE_FINGER).
+    Android 11's `input tap` leaves toolType as TOOL_TYPE_UNKNOWN, for which Compose skips its 48 dp minimum touch
+    target expansion; Android 12+ `cmd input` sets TOOL_TYPE_FINGER."""
+
+    EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
+    BTN_TOUCH = 0x14A
+    SLOT, X, Y, TRACKING_ID, PRESSURE = 0x2F, 0x35, 0x36, 0x39, 0x3A
+
+    def __init__(self):
+        devices = sh("getevent -pl").split("add device ")[1:]
+        touch = []
+        for d in devices:
+            ranges = {n: (int(lo), int(hi)) for n, lo, hi in
+                      re.findall(r"(ABS_MT_\w+)\s*: value -?\d+, min (-?\d+), max (-?\d+)", d)}
+            if "ABS_MT_POSITION_X" in ranges:
+                name = re.search(r'name:\s*"([^"]*)"', d).group(1)
+                touch.append((name, re.match(r"\d+: (\S+)", d).group(1), ranges))
+        if not touch:
+            raise Failure("no multi-touch device found")
+        touch.sort(key=lambda t: (int(re.search(r"(\d+)$", t[0]).group(1)) if re.search(r"\d+$", t[0]) else 0, t[1]))
+        _, self.device, self.ranges = touch[0]
+        self.event = "<qqHHi" if "64" in sh("getprop ro.product.cpu.abi") else "<llHHi"
+        self.size = tuple(map(int, re.search(r"(\d+)x(\d+)", sh("wm size").splitlines()[-1]).groups()))
+        self.tracking = 200
+        if sh(f"test -w {self.device} && echo writable || true").strip() != "writable":
+            adb("root", timeout=30)
+            time.sleep(3)
+            adb("wait-for-device", timeout=60)
+            sh(f"test -w {self.device}")
+
+    def ev(self, typ, code, value):
+        return struct.pack(self.event, 0, 0, typ, code, value)
+
+    def raw(self, axis, value, limit):
+        lo, hi = self.ranges[axis]
+        return lo + round(value * (hi - lo + 1) / limit)
+
+    def tap(self, x, y):
+        self.tracking += 1
+        pressure = self.ev(self.EV_ABS, self.PRESSURE, self.ranges["ABS_MT_PRESSURE"][1] // 2) \
+            if "ABS_MT_PRESSURE" in self.ranges else b""
+        down = (self.ev(self.EV_ABS, self.SLOT, 0) + self.ev(self.EV_ABS, self.TRACKING_ID, self.tracking) +
+                self.ev(self.EV_ABS, self.X, self.raw("ABS_MT_POSITION_X", x, self.size[0])) +
+                self.ev(self.EV_ABS, self.Y, self.raw("ABS_MT_POSITION_Y", y, self.size[1])) +
+                pressure + self.ev(self.EV_KEY, self.BTN_TOUCH, 1) + self.ev(self.EV_SYN, 0, 0))
+        up = self.ev(self.EV_ABS, self.TRACKING_ID, -1) + self.ev(self.EV_KEY, self.BTN_TOUCH, 0) + self.ev(self.EV_SYN, 0, 0)
+        for name, data in (("down", down), ("up", up)):
+            local = os.path.join(TMP, f"tap-{name}")
+            open(local, "wb").write(data)
+            adb("push", local, f"/data/local/tmp/flow-tap-{name}")
+        sh(f"cat /data/local/tmp/flow-tap-down > {self.device}; sleep 0.05; cat /data/local/tmp/flow-tap-up > {self.device}")
+
+
 def password_field():
-    """The sign-in form's password field as (text, center) and its eye button as a node, scrolled near the middle
-    where the round edge does not scale the row down."""
+    """The sign-in form's password field as (text, x, y1, y2) and its eye button as (label, x, y1, y2),
+    scrolled near the middle; [y1, y2] are Compose's 48 dp touch bounds (scaled by edgeFit near the round edge)."""
     eye, tree = scroll_to(r"^(Show|Hide) password$", desc=True, tree=True, band=(0.32, 0.68))
+    ey1, ey2 = None, None
+    for node in tree.iter("node"):
+        if node.get("content-desc") == eye[1]:
+            _, ey1, _, ey2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
+            break
     for node in tree.iter("node"):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
         # The field in the eye's row; server and user name are fields too.
         if node.get("class") == "android.widget.EditText" and y1 <= eye[2][1] <= y2:
-            return (node.get("text", ""), ((x1 + x2) // 2, (y1 + y2) // 2)), eye
+            return (node.get("text", ""), (x1 + x2) // 2, y1, y2), (eye[1], eye[2][0], ey1, ey2)
     raise Failure(f"no input field next to the eye button at {eye[2]}")
 
 
@@ -466,20 +526,29 @@ def password_eye():
     # Entering a password blind on a watch keyboard hardly works: the eye shows it, a second tap hides it again.
     # Checked by the field's text in the UI tree: dots or the password. (Its password attribute says nothing
     # here: on the emulators it stays true while the text is shown.)
-    # At 320 dpi (1 dp = 2 px) the visible pill is ~40 dp (~79 px, +-39.5 px from center), while the 48 dp touch
-    # target spans +-48 px: tapping at +-44 px (+-22 dp) lies outside the visible pill and inside the 48 dp target.
+    # The visible pill is ~37-40 dp high (~66-73 px), while Compose's 48 dp touch bounds [y1, y2] extend ~7-11 px
+    # further up and down: tapping 4 px inside y1/y2 hits outside the visible pill and inside the 48 dp target.
     secret = "wrist42cards"
     masked = "•" * len(secret)
-    touch_edge = 44
+    evdev = EvdevTap() if SDK < 31 else None
+
+    def finger_tap(x, y):
+        if evdev:
+            evdev.tap(x, y)
+        else:
+            sh(f"input tap {x} {y}")
 
     def expect(what, text, eye_label):
         end = time.time() + 15
         while True:
             field, eye = password_field()
-            if (field[0], eye[1]) == (text, eye_label):
+            if (field[0], eye[0]) == (text, eye_label):
+                for kind, (_, _, y1, y2) in (("field", field), ("eye button", eye)):
+                    if y2 - y1 < 80:
+                        raise Failure(f"{what}: {kind} touch height is {y2 - y1} px, want 48 dp (>= 80 px)")
                 return field, eye
             if time.time() > end:
-                raise Failure(f"{what}: the field shows {field[0]!r} and the button says {eye[1]!r};"
+                raise Failure(f"{what}: the field shows {field[0]!r} and the button says {eye[0]!r};"
                               f" want {text!r} and {eye_label!r}")
             time.sleep(1)
 
@@ -492,7 +561,7 @@ def password_eye():
     open_settings(r"^Sync")
     tap(scroll_to(r"^Server & account$"))
     field, _ = expect("empty form", "", "Show password")
-    sh(f"input tap {field[1][0]} {field[1][1] + touch_edge}")
+    finger_tap(field[1], field[3] - 4)
     # The tap brings up the on-screen keyboard. It is closed before typing: `input text` types like a hardware
     # keyboard, and the Wear OS 7 keyboard keeps such keys in its own preview and drops them when it closes. With
     # the keyboard closed the keys go to the field, which keeps the focus.
@@ -502,9 +571,9 @@ def password_eye():
             raise Failure("the on-screen keyboard is still shown after the back key")
     sh(f"input text {secret}")
     _, eye = expect("after typing", masked, "Show password")
-    sh(f"input tap {eye[2][0]} {eye[2][1] - touch_edge}")
+    finger_tap(eye[1], eye[2] + 4)
     _, eye = expect("after a tap above the visible pill on the eye", secret, "Hide password")
-    sh(f"input tap {eye[2][0]} {eye[2][1] + touch_edge}")
+    finger_tap(eye[1], eye[3] - 4)
     expect("after a second tap below the visible pill on the eye", masked, "Show password")
 
 
