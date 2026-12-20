@@ -461,8 +461,8 @@ def password_field():
 
 def password_eye():
     # Entering a password blind on a watch keyboard hardly works: the eye shows it, a second tap hides it again.
-    # Checked by the field's text in the UI tree: dots or the password. Its password attribute says nothing here:
-    # it follows the keyboard type, which stays "password" so that no keyboard learns or suggests the text.
+    # Checked by the field's text in the UI tree: dots or the password. (Its password attribute says nothing
+    # here: on the emulators it stays true while the text is shown.)
     secret = "wrist42cards"
     masked = "•" * len(secret)
 
@@ -529,7 +529,8 @@ def stays_rotation(want, when, seconds):
 
 
 def lock_orientation_stored():
-    return 'name="lockOrientation" value="true"' in sh(f"run-as {PKG} cat shared_prefs/settings.xml")
+    # No file yet: no setting was ever changed.
+    return 'name="lockOrientation" value="true"' in sh(f"run-as {PKG} cat shared_prefs/settings.xml 2>/dev/null || true")
 
 
 def lock_orientation():
@@ -546,34 +547,67 @@ def lock_orientation():
 
 
 class SystemRotation:
-    """Changes the system's rotation settings for one step and puts everything back afterwards, also when the step
-    fails: the later steps tap at fixed places of an upright display."""
+    """Changes the system's rotation settings and what the emulator's accelerometer measures for one step, and puts
+    everything back afterwards, also when the step fails: the later steps tap at fixed places of an upright display."""
 
     KEYS = ("accelerometer_rotation", "user_rotation")
 
     def __enter__(self):
-        self.before = {key: sh(f"settings get system {key}").strip() for key in self.KEYS}
+        self.settings = {key: sh(f"settings get system {key}").strip() for key in self.KEYS}
         self.rotation = rotation()[0]
+        self.acceleration = None
         return self
 
     def set(self, auto_rotate, user_rotation):
         sh(f"settings put system accelerometer_rotation {int(auto_rotate)}; settings put system user_rotation {user_rotation}")
 
-    def __exit__(self, *exc):
+    def tilt(self, acceleration):
+        """Turns the emulated device: x:y:z in m/s², as its accelerometer measures it."""
+        if self.acceleration is None:
+            m = re.search(r"=\s*([-\d.:e]+)", adb("emu", "sensor", "get", "acceleration"))
+            if not m:
+                raise Failure("the emulator's accelerometer cannot be read, so it is left as it is")
+            self.acceleration = m.group(1)
+        adb("emu", "sensor", "set", "acceleration", acceleration)
+
+    def __exit__(self, kind, *rest):
+        # Each part on its own: one that fails must not keep the others from being put back.
+        problems = []
+        for put_back in (self.acceleration_back, self.lock_off, *(lambda k=key: self.setting_back(k) for key in self.KEYS),
+                         self.rotation_back):
+            try:
+                put_back()
+            except Exception as e:  # noqa: BLE001 - collected, the other parts still run
+                problems.append(str(e))
+        if problems:
+            message = "not everything was put back after the step: " + "; ".join(problems)
+            if kind is None:
+                raise Failure(message)
+            print(f"     {message}", flush=True)  # the step's own failure is the one that gets reported
+
+    def acceleration_back(self):
+        if self.acceleration is not None:
+            adb("emu", "sensor", "set", "acceleration", self.acceleration)
+
+    def lock_off(self):
+        # As the later steps expect it; in the file, which the stopped app reads anew.
         sh(f"am force-stop {PKG}")
-        # Lock off again, as the later steps expect it; in the file, which the stopped app reads anew.
-        sh(f"run-as {PKG} sed -i 's/name=\"lockOrientation\" value=\"true\"/name=\"lockOrientation\" value=\"false\"/'"
-           " shared_prefs/settings.xml")
-        for key, value in self.before.items():
-            sh(f"settings delete system {key}" if value == "null" else f"settings put system {key} {value}")
+        if lock_orientation_stored():
+            sh(f"run-as {PKG} sed -i 's/name=\"lockOrientation\" value=\"true\"/name=\"lockOrientation\" value=\"false\"/'"
+               " shared_prefs/settings.xml")
+        if lock_orientation_stored():
+            raise Failure("\"Lock orientation\" is still on")
+
+    def setting_back(self, key):
+        value = self.settings[key]
+        sh(f"settings delete system {key}" if value == "null" else f"settings put system {key} {value}")
+
+    def rotation_back(self):
         end = time.time() + 15
-        while rotation()[0] != self.rotation and time.time() < end:
+        while (state := rotation())[0] != self.rotation:
+            if time.time() > end:
+                raise Failure(f"display rotation is {state[0] * 90}°, was {self.rotation * 90}° before the step; {state[1]}")
             time.sleep(1)
-        if exc[0] is None:  # otherwise the step's own failure is the one to report
-            if lock_orientation_stored():
-                raise Failure("\"Lock orientation\" is still on after the step")
-            if (state := rotation())[0] != self.rotation:
-                raise Failure(f"display rotation after the step is {state[0] * 90}°, was {self.rotation * 90}° before; {state[1]}")
 
 
 def never_rotates():
@@ -605,56 +639,59 @@ def orientation_user_rotation():
         stays_rotation(2, "after a restart with the lock on", 3)
 
 
-def tilt(acceleration=None):
-    """Turns the emulated device by setting what its accelerometer measures (x:y:z in m/s²); returns the value
-    from before. Without a value it only reads."""
-    before = re.search(r"=\s*([-\d.:e]+)", adb("emu", "sensor", "get", "acceleration"))
-    if acceleration:
-        adb("emu", "sensor", "set", "acceleration", acceleration)
-    return before.group(1) if before else None
-
-
 def orientation_auto_rotate():
-    # With auto-rotate on, the app turns with the device; "Lock orientation" keeps it as it is.
+    # With auto-rotate on, the app turns with the device; "Lock orientation" keeps it the way it stands at that
+    # moment, which need not be upright.
     if reason := never_rotates():
         raise Skip(reason)
     upright, on_its_side = "0:9.81:0", "9.81:0:0"
     with SystemRotation() as system:
-        before = tilt()
-        try:
-            system.set(auto_rotate=True, user_rotation=0)
-            tilt(upright)
-            start()
-            wait_for(r"Languages")
-            expect_rotation(0, "upright with auto-rotate on")
-            # How long the turn takes tells how long to watch below that none happens.
-            t = time.time()
-            tilt(on_its_side)
-            end = t + 30
-            while (state := rotation())[0] == 0:
-                if time.time() > end:
-                    raise Failure(f"the app does not turn with the device although auto-rotate is on; {state[1]}")
-                time.sleep(1)
-            watch = max(6, 2 * (time.time() - t))
-            tilt(upright)
-            expect_rotation(0, "upright again", timeout=30)
-            if SDK == 30:
-                # Android 11 ignores the orientation apps request on a display that is close to square, as every
-                # display here is (DisplayContent.mIgnoreRotationForApps): no app can stop the turning there.
-                print("     lock not checked: Android 11 ignores what apps request on a square display", flush=True)
-                return
-            lock_orientation()
-            tilt(on_its_side)
-            stays_rotation(0, "with the lock on and the device on its side", watch)
-            # The lock also holds from the first moment of a new start.
-            tilt(upright)
-            start()
-            wait_for(r"Languages")
-            expect_rotation(0, "upright after a restart with the lock on")
-            tilt(on_its_side)
-            stays_rotation(0, "after a restart with the lock on and the device on its side", watch)
-        finally:
-            tilt(before or upright)
+        system.set(auto_rotate=True, user_rotation=0)
+        system.tilt(upright)
+        start()
+        wait_for(r"Languages")
+        expect_rotation(0, "upright with auto-rotate on")
+        # How long the turn takes tells how long to watch below that none happens.
+        t = time.time()
+        system.tilt(on_its_side)
+        while (state := rotation())[0] == 0:
+            if time.time() > t + 30:
+                raise Failure(f"the app does not turn with the device although auto-rotate is on; {state[1]}")
+            time.sleep(1)
+        turned = state[0]
+        watch = max(6, 2 * (time.time() - t))
+        if SDK == 30:
+            # Android 11 ignores the orientation apps request on a display that is close to square, as every
+            # display here is (DisplayContent.mIgnoreRotationForApps): no app can stop the turning there.
+            print("     lock not checked: Android 11 ignores what apps request on a square display", flush=True)
+            return
+
+        def holds(when):
+            """With the device upright: the display keeps its rotation when the device is put on its side."""
+            time.sleep(2)
+            now = rotation()
+            if now[0] == turned:
+                raise Failure(f"display is turned by {turned * 90}° {when} although the device is upright; {now[1]}")
+            system.tilt(on_its_side)
+            stays_rotation(now[0], f"{when}, with the device put on its side", watch)
+
+        # Switched on while turned: the lock keeps this rotation. (Pinning the natural one would turn back at once.)
+        lock_orientation()
+        system.tilt(upright)
+        stays_rotation(turned, "with the lock switched on while on its side and the device upright again", watch)
+        # Auto-rotate switched off with the app open: nothing turns by itself now, the app follows the user's rotation.
+        system.set(auto_rotate=False, user_rotation=2)
+        expect_rotation(2, "after auto-rotate was switched off with the app open")
+        # Switched on again while the app is in the background: back in front, the lock is in force at once.
+        sh("input keyevent HOME")
+        system.set(auto_rotate=True, user_rotation=2)
+        sh(f"am start -W -n {PKG}/.MainActivity >/dev/null")
+        holds("back in the app after auto-rotate was switched on")
+        # And it is in force after a new start.
+        system.tilt(upright)
+        start()
+        wait_for(r"Languages")
+        holds("after a restart with the lock on")
 
 
 SDK = int(sh("getprop ro.build.version.sdk").strip())

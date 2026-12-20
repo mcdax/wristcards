@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
         // Follows the system's rotation, including the one the user set (the Wear OS wrist setting); "Lock
         // orientation" only stops auto-rotate from turning the app further. Reasons in requestedOrientation().
-        // Applied right away and not only by the collector, so the request is in place before the window shows.
+        // Applied here too and not only by the collector below, so that it does not depend on when that first runs.
         applyOrientation()
         contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, autoRotateObserver)
         lifecycleScope.launch {
@@ -101,7 +101,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The request depends on the system's auto-rotate, which can be switched while the app is open (quick settings). */
+    /**
+     * The request depends on the system's auto-rotate, which can be switched while the app is open (quick settings).
+     * Android tells an app in the background only seconds later, so onResume() applies the request as well.
+     */
     private val autoRotateObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = applyOrientation()
     }
@@ -130,6 +133,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyOrientation()
         if (BuildConfig.DEBUG) android.util.Log.d("AnkiResume", "resume")
     }
     override fun onStart() {
