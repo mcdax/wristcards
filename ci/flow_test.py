@@ -530,19 +530,20 @@ def stays_rotation(want, when, seconds):
 
 def lock_orientation_stored():
     # No file yet: no setting was ever changed.
-    return 'name="lockOrientation" value="true"' in sh(f"run-as {PKG} cat shared_prefs/settings.xml 2>/dev/null || true")
+    prefs = sh(f"run-as {PKG} sh -c 'test ! -e shared_prefs/settings.xml || cat shared_prefs/settings.xml'")
+    return 'name="lockOrientation" value="true"' in prefs
 
 
-def lock_orientation():
-    """Switches "Lock orientation" on in the running app, which is on the deck list, and waits until it is stored."""
+def set_lock_orientation(on):
+    """Toggle the lock from the deck list and wait until the new value is stored."""
     tap(scroll_to(r"Settings$"))
     wait_for(r"^Cards$")
     tap(scroll_to(r"^Cards$"))
     tap(scroll_to(r"^Lock orientation$"))
     end = time.time() + 10
-    while not lock_orientation_stored():
+    while lock_orientation_stored() != on:
         if time.time() > end:
-            raise Failure("\"Lock orientation\" is not stored as on after the tap")
+            raise Failure(f'"Lock orientation" is not stored as {on} after the tap')
         time.sleep(1)
 
 
@@ -666,7 +667,7 @@ def orientation_user_rotation():
         start()
         wait_for(r"Languages")
         expect_rotation(2, "with the system turned by 180°")
-        lock_orientation()
+        set_lock_orientation(on=True)
         expect_rotation(2, "right after switching the lock on")
         stays_rotation(2, "with the lock on", 3)
         start()
@@ -714,7 +715,7 @@ def orientation_auto_rotate():
             stays_rotation(now[0], f"{when}, with the device put on its side", watch)
 
         # Switched on while turned: the lock keeps this rotation. (Pinning the natural one would turn back at once.)
-        lock_orientation()
+        set_lock_orientation(on=True)
         system.tilt(upright)
         stays_rotation(turned, "with the lock switched on while on its side and the device upright again", watch)
         # Auto-rotate switched off with the app open: nothing turns by itself now, the app follows the user's rotation.
@@ -737,6 +738,10 @@ def orientation_auto_rotate():
         start()
         wait_for(r"Languages")
         holds("after a restart with the lock on")
+        # Still on its side: switching the lock off must let the very same tilt turn the display again.
+        # This also rules out a stuck sensor making the preceding hold check pass.
+        set_lock_orientation(on=False)
+        expect_rotation(turned, "after switching the lock off in the running app", timeout=30)
 
 
 SDK = int(sh("getprop ro.build.version.sdk").strip())
