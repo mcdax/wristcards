@@ -139,4 +139,22 @@
     <string name="full_upload_confirm">Ladda upp ändå</string>
     <string name="welcome_text">Logga in på din Anki-synkserver för att plugga dina kort.</string>
     <string name="card_image">Bild</string>
+    <string name="tip_pane">Tips</string>
+    <string name="tip_decks_title">Tryck på en kortlek för att plugga</string>
+    <string name="tip_decks_body">Tryck länge: fäst eller dölj</string>
+    <string name="tip_skip_all">Hoppa över alla tips</string>
+    <string name="tip_swipe_title">Svep för att betygsätta</string>
+    <string name="tip_swipe_body">eller tryck på en knapp</string>
+    <string name="tip_undo_title">Betygsatt av misstag?</string>
+    <string name="tip_undo_body">Tryck på ↶ för att ångra</string>
+    <string name="tip_undo_spoken">Tryck på ångra-pilen längst ned för att ta tillbaka betyget</string>
+    <string name="tip_back_title">Svep från vänstra kanten för att gå tillbaka</string>
+    <string name="tip_back_body">eller tryck på bakåtknappen</string>
+    <string name="tip_zoom_title">Tryck på bilden för att förstora</string>
+    <string name="tip_zoom_body">vrid sedan kronan för att zooma</string>
+    <string name="tip_complication_title">Kort att repetera på urtavlan</string>
+    <string name="tip_complication_body">Tryck länge på urtavlan › Redigera › Wristcards</string>
+    <string name="tip_got_it">Uppfattat</string>
+    <string name="set_show_tips">Visa tips igen</string>
+    <string name="tips_reset_done">Tipsen visas igen</string>
 </resources>

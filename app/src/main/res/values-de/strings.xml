@@ -139,4 +139,22 @@
     <string name="full_upload_confirm">Wirklich hochladen</string>
     <string name="welcome_text">Melde dich bei deinem Anki-Sync-Server an, um deine Karten zu lernen.</string>
     <string name="card_image">Bild</string>
+    <string name="tip_pane">Tipp</string>
+    <string name="tip_decks_title">Tippe auf ein Deck zum Lernen</string>
+    <string name="tip_decks_body">Lange drücken: anheften oder ausblenden</string>
+    <string name="tip_skip_all">Alle Tipps überspringen</string>
+    <string name="tip_swipe_title">Wischen zum Bewerten</string>
+    <string name="tip_swipe_body">oder eine Taste antippen</string>
+    <string name="tip_undo_title">Versehentlich bewertet?</string>
+    <string name="tip_undo_body">↶ antippen zum Rückgängigmachen</string>
+    <string name="tip_undo_spoken">Tippe unten auf den Rückgängig-Pfeil, um die Bewertung zurückzunehmen</string>
+    <string name="tip_back_title">Vom linken Rand wischen, um zurückzugehen</string>
+    <string name="tip_back_body">oder die Zurück-Taste drücken</string>
+    <string name="tip_zoom_title">Bild antippen zum Vergrößern</string>
+    <string name="tip_zoom_body">dann die Krone drehen zum Zoomen</string>
+    <string name="tip_complication_title">Fällige Karten auf dem Zifferblatt</string>
+    <string name="tip_complication_body">Zifferblatt lange drücken › Bearbeiten › Wristcards</string>
+    <string name="tip_got_it">Verstanden</string>
+    <string name="set_show_tips">Tipps wieder anzeigen</string>
+    <string name="tips_reset_done">Tipps erscheinen wieder</string>
 </resources>

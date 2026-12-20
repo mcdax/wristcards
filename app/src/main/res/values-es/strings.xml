@@ -141,4 +141,22 @@
     <string name="full_upload_confirm">Subir de todos modos</string>
     <string name="welcome_text">Inicia sesión en tu servidor de sincronización de Anki para estudiar tus tarjetas.</string>
     <string name="card_image">Imagen</string>
+    <string name="tip_pane">Consejo</string>
+    <string name="tip_decks_title">Toca un mazo para estudiar</string>
+    <string name="tip_decks_body">Mantén pulsado: fijar u ocultar</string>
+    <string name="tip_skip_all">Omitir todos los consejos</string>
+    <string name="tip_swipe_title">Desliza para calificar</string>
+    <string name="tip_swipe_body">o toca un botón</string>
+    <string name="tip_undo_title">¿Calificado por error?</string>
+    <string name="tip_undo_body">Toca ↶ para deshacer</string>
+    <string name="tip_undo_spoken">Toca la flecha de deshacer abajo para anular la calificación</string>
+    <string name="tip_back_title">Desliza desde el borde izquierdo para volver</string>
+    <string name="tip_back_body">o pulsa el botón de retroceso</string>
+    <string name="tip_zoom_title">Toca la imagen para ampliarla</string>
+    <string name="tip_zoom_body">luego gira la corona para hacer zoom</string>
+    <string name="tip_complication_title">Tarjetas pendientes en tu esfera</string>
+    <string name="tip_complication_body">Mantén pulsada la esfera › Editar › Wristcards</string>
+    <string name="tip_got_it">Entendido</string>
+    <string name="set_show_tips">Volver a mostrar consejos</string>
+    <string name="tips_reset_done">Los consejos se mostrarán de nuevo</string>
 </resources>

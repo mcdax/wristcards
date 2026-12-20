@@ -145,4 +145,22 @@
     <string name="full_upload_confirm">Всё равно загрузить</string>
     <string name="welcome_text">Войдите на сервер синхронизации Anki, чтобы учить карточки.</string>
     <string name="card_image">Изображение</string>
+    <string name="tip_pane">Подсказка</string>
+    <string name="tip_decks_title">Нажмите на колоду, чтобы учить</string>
+    <string name="tip_decks_body">Долгое нажатие: закрепить или скрыть</string>
+    <string name="tip_skip_all">Пропустить все подсказки</string>
+    <string name="tip_swipe_title">Свайп — оценить</string>
+    <string name="tip_swipe_body">или нажмите кнопку</string>
+    <string name="tip_undo_title">Оценили по ошибке?</string>
+    <string name="tip_undo_body">Нажмите ↶, чтобы отменить</string>
+    <string name="tip_undo_spoken">Нажмите стрелку отмены внизу, чтобы отменить оценку</string>
+    <string name="tip_back_title">Свайп от левого края — назад</string>
+    <string name="tip_back_body">или нажмите кнопку «Назад»</string>
+    <string name="tip_zoom_title">Нажмите на картинку, чтобы увеличить</string>
+    <string name="tip_zoom_body">затем вращайте колёсико для масштаба</string>
+    <string name="tip_complication_title">Карточки к повторению на циферблате</string>
+    <string name="tip_complication_body">Долгое нажатие на циферблат › Изменить › Wristcards</string>
+    <string name="tip_got_it">Понятно</string>
+    <string name="set_show_tips">Показать подсказки снова</string>
+    <string name="tips_reset_done">Подсказки появятся снова</string>
 </resources>

@@ -139,4 +139,22 @@
     <string name="full_upload_confirm">Toch uploaden</string>
     <string name="welcome_text">Log in op je Anki-synchronisatieserver om je kaarten te leren.</string>
     <string name="card_image">Afbeelding</string>
+    <string name="tip_pane">Tip</string>
+    <string name="tip_decks_title">Tik op een stapel om te leren</string>
+    <string name="tip_decks_body">Lang indrukken: vastzetten of verbergen</string>
+    <string name="tip_skip_all">Alle tips overslaan</string>
+    <string name="tip_swipe_title">Veeg om te beoordelen</string>
+    <string name="tip_swipe_body">of tik op een knop</string>
+    <string name="tip_undo_title">Per ongeluk beoordeeld?</string>
+    <string name="tip_undo_body">Tik op ↶ om ongedaan te maken</string>
+    <string name="tip_undo_spoken">Tik onderaan op de pijl Ongedaan om de beoordeling terug te nemen</string>
+    <string name="tip_back_title">Veeg vanaf de linkerrand om terug te gaan</string>
+    <string name="tip_back_body">of druk op de terugknop</string>
+    <string name="tip_zoom_title">Tik op de afbeelding om te vergroten</string>
+    <string name="tip_zoom_body">draai dan de kroon om te zoomen</string>
+    <string name="tip_complication_title">Kaarten voor vandaag op je wijzerplaat</string>
+    <string name="tip_complication_body">Wijzerplaat lang indrukken › Bewerken › Wristcards</string>
+    <string name="tip_got_it">Begrepen</string>
+    <string name="set_show_tips">Tips opnieuw tonen</string>
+    <string name="tips_reset_done">Tips worden opnieuw getoond</string>
 </resources>

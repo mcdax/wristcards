@@ -145,4 +145,22 @@
     <string name="full_upload_confirm">Wyślij mimo to</string>
     <string name="welcome_text">Zaloguj się do serwera synchronizacji Anki, aby uczyć się kart.</string>
     <string name="card_image">Obraz</string>
+    <string name="tip_pane">Wskazówka</string>
+    <string name="tip_decks_title">Dotknij talii, aby się uczyć</string>
+    <string name="tip_decks_body">Przytrzymaj: przypnij lub ukryj</string>
+    <string name="tip_skip_all">Pomiń wszystkie wskazówki</string>
+    <string name="tip_swipe_title">Przesuń, aby ocenić</string>
+    <string name="tip_swipe_body">lub dotknij przycisku</string>
+    <string name="tip_undo_title">Oceniono przez pomyłkę?</string>
+    <string name="tip_undo_body">Dotknij ↶, aby cofnąć</string>
+    <string name="tip_undo_spoken">Dotknij strzałki cofania na dole, aby wycofać ocenę</string>
+    <string name="tip_back_title">Przesuń od lewej krawędzi, aby wrócić</string>
+    <string name="tip_back_body">lub naciśnij przycisk Wstecz</string>
+    <string name="tip_zoom_title">Dotknij obrazu, aby go powiększyć</string>
+    <string name="tip_zoom_body">potem obróć koronkę, aby przybliżyć</string>
+    <string name="tip_complication_title">Karty do powtórki na tarczy zegarka</string>
+    <string name="tip_complication_body">Przytrzymaj tarczę › Edytuj › Wristcards</string>
+    <string name="tip_got_it">Rozumiem</string>
+    <string name="set_show_tips">Pokaż wskazówki ponownie</string>
+    <string name="tips_reset_done">Wskazówki pojawią się ponownie</string>
 </resources>
