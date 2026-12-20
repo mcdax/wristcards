@@ -189,6 +189,7 @@ internal class TipTargets {
         parts.entries.filter { it.key.key == key && !it.value.isEmpty }.minByOrNull { it.value.top }?.let { Target(it.value, it.key) }
 
     internal fun report(node: TipTargetNode, bounds: Rect) {
+        if (parts[node] != bounds) android.util.Log.d("TipDiag", "target ${node.key} $bounds") // TEMP diagnostics
         if (parts[node] != bounds) parts[node] = bounds
     }
 
@@ -304,6 +305,10 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
     // target and is not there until then.
     val latestOnShowing by androidx.compose.runtime.rememberUpdatedState(onShowing)
     LaunchedEffect(showing) { latestOnShowing(showing) }
+    // TEMP diagnostics (API 37)
+    LaunchedEffect(frame?.tip, showing, ringTarget?.bounds, sharpTarget?.bounds) {
+        android.util.Log.d("TipDiag", "host tip=${frame?.tip} showing=$showing ring=${ringTarget?.bounds} sharp=${sharpTarget?.bounds}")
+    }
     val density = LocalDensity.current
     val corner = with(density) { (frame?.corner ?: 0.dp).toPx() }
     val round = LocalConfiguration.current.isScreenRound
