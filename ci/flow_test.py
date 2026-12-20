@@ -557,8 +557,28 @@ class SystemRotation:
     def __enter__(self):
         self.settings = {key: sh(f"settings get system {key}").strip() for key in self.KEYS}
         self.rotation = rotation()[0]
+        self.fixed_mode = None
         self.acceleration = None
         return self
+
+    def allow_user_rotation(self):
+        # Android 15+ can honour user_rotation even without a rotation sensor (Wear OS 7 image). Unlike
+        # "enabled", this mode still lets an app request its own orientation, which is what we want to test.
+        mode = sh("wm fixed-to-user-rotation").strip()
+        if mode not in ("default", "disabled", "enabled", "enabled_if_no_auto_rotation"):
+            raise Failure(f"unexpected fixed-to-user-rotation mode: {mode!r}")
+        if mode in ("default", "disabled"):
+            self.fixed_mode = mode
+            self.set_fixed_mode("enabled_if_no_auto_rotation")
+
+    def set_fixed_mode(self, mode):
+        sh(f"wm fixed-to-user-rotation {mode}")
+        if sh("wm fixed-to-user-rotation").strip() != mode:
+            raise Failure(f"could not set fixed-to-user-rotation to {mode}")
+
+    def fixed_mode_back(self):
+        if self.fixed_mode is not None:
+            self.set_fixed_mode(self.fixed_mode)
 
     def set(self, auto_rotate, user_rotation):
         sh(f"settings put system accelerometer_rotation {int(auto_rotate)}; settings put system user_rotation {user_rotation}")
@@ -578,8 +598,8 @@ class SystemRotation:
     def __exit__(self, kind, *rest):
         # Each part on its own: one that fails must not keep the others from being put back.
         problems = []
-        for put_back in (self.lock_off, *(lambda k=key: self.setting_back(k) for key in self.KEYS), self.rotation_back,
-                         self.acceleration_back):
+        for put_back in (self.lock_off, *(lambda k=key: self.setting_back(k) for key in self.KEYS), self.fixed_mode_back,
+                         self.rotation_back, self.acceleration_back):
             try:
                 put_back()
             except Exception as e:  # noqa: BLE001 - collected, the other parts still run
@@ -647,22 +667,16 @@ def activity_log(marker, want, when, timeout=15):
         time.sleep(0.5)
 
 
-def never_rotates():
-    """Reason why this device shows every app in the natural rotation, whatever the app requests, or None.
-    Without rotation support (config_supportAutoRotation) the window manager uses neither the sensor nor the
-    rotation the user set, except on displays fixed to the user's rotation."""
-    state = rotation()[1]
-    if "mSupportAutoRotation=false" in state and "mFixedToUserRotation=true" not in state:
-        return "this image has no rotation support (config_supportAutoRotation), every app stays in the natural rotation"
-    return None
-
-
 def orientation_user_rotation():
     # Wear OS stores "crown on the left" as a user rotation of 180° with auto-rotate off. The app has to stand the
     # same way as the system then, with "Lock orientation" too (it used to pin the natural rotation: upside down).
-    if reason := never_rotates():
-        raise Skip(reason)
+    state = rotation()[1]
+    needs_mode = "mSupportAutoRotation=false" in state and "mFixedToUserRotation=true" not in state
+    if needs_mode and SDK < 35:
+        raise Skip("this image ignores user rotation and predates enabled_if_no_auto_rotation")
     with SystemRotation() as system:
+        if needs_mode:
+            system.allow_user_rotation()
         system.set(auto_rotate=False, user_rotation=2)
         start()
         wait_for(r"Languages")
@@ -674,13 +688,16 @@ def orientation_user_rotation():
         wait_for(r"Languages")
         expect_rotation(2, "after a restart with the lock on")
         stays_rotation(2, "after a restart with the lock on", 3)
+        set_lock_orientation(on=False)
+        stays_rotation(2, "after switching the lock off", 3)
 
 
 def orientation_auto_rotate():
     # With auto-rotate on, the app turns with the device; "Lock orientation" keeps it the way it stands at that
     # moment, which need not be upright.
-    if reason := never_rotates():
-        raise Skip(reason)
+    state = rotation()[1]
+    if "mSupportAutoRotation=false" in state or "mFixedToUserRotation=true" in state:
+        raise Skip("the display does not follow the sensor: " + state)
     with SystemRotation() as system:
         upright, on_its_side = system.UPRIGHT, system.ON_ITS_SIDE
         system.set(auto_rotate=True, user_rotation=0)
