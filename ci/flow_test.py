@@ -795,7 +795,8 @@ def skip_all_tips():
         start()
         tip_up(DECK_TIP)
         # On a small or upright display the button may sit below the tip's text: scroll the text to it.
-        tap(scroll_to(r"^Skip all tips"))
+        skip = next((n for n in ui() if re.search(r"^Skip all tips", n[0])), None) or scroll_to(r"^Skip all tips")
+        tap(skip)
         wait_for(r"Languages")
         start("Spanish")
         wait_for(r".")
