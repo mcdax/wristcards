@@ -551,6 +551,7 @@ class SystemRotation:
     everything back afterwards, also when the step fails: the later steps tap at fixed places of an upright display."""
 
     KEYS = ("accelerometer_rotation", "user_rotation")
+    UPRIGHT, ON_ITS_SIDE = "0:9.81:0", "9.81:0:0"
 
     def __enter__(self):
         self.settings = {key: sh(f"settings get system {key}").strip() for key in self.KEYS}
@@ -564,17 +565,20 @@ class SystemRotation:
     def tilt(self, acceleration):
         """Turns the emulated device: x:y:z in m/s², as its accelerometer measures it."""
         if self.acceleration is None:
-            m = re.search(r"=\s*([-\d.:e]+)", adb("emu", "sensor", "get", "acceleration"))
-            if not m:
+            self.acceleration = self.measured()
+            if not self.acceleration:
                 raise Failure("the emulator's accelerometer cannot be read, so it is left as it is")
-            self.acceleration = m.group(1)
         adb("emu", "sensor", "set", "acceleration", acceleration)
+
+    def measured(self):
+        m = re.search(r"acceleration\s*=\s*(\S+)", adb("emu", "sensor", "get", "acceleration"))
+        return m.group(1) if m else None
 
     def __exit__(self, kind, *rest):
         # Each part on its own: one that fails must not keep the others from being put back.
         problems = []
-        for put_back in (self.acceleration_back, self.lock_off, *(lambda k=key: self.setting_back(k) for key in self.KEYS),
-                         self.rotation_back):
+        for put_back in (self.lock_off, *(lambda k=key: self.setting_back(k) for key in self.KEYS), self.rotation_back,
+                         self.acceleration_back):
             try:
                 put_back()
             except Exception as e:  # noqa: BLE001 - collected, the other parts still run
@@ -603,10 +607,15 @@ class SystemRotation:
         sh(f"settings delete system {key}" if value == "null" else f"settings put system {key} {value}")
 
     def rotation_back(self):
-        end = time.time() + 15
+        # Upright first: what the accelerometer measured before the step need not be a position that turns the
+        # display back (a device lying flat keeps the rotation it has).
+        if self.acceleration is not None:
+            adb("emu", "sensor", "set", "acceleration", self.UPRIGHT)
+        end = time.time() + 30
         while (state := rotation())[0] != self.rotation:
             if time.time() > end:
-                raise Failure(f"display rotation is {state[0] * 90}°, was {self.rotation * 90}° before the step; {state[1]}")
+                raise Failure(f"display rotation is {state[0] * 90}°, was {self.rotation * 90}° before the step; {state[1]};"
+                              f" accelerometer {self.measured()}, before the step {self.acceleration}")
             time.sleep(1)
 
 
@@ -644,8 +653,8 @@ def orientation_auto_rotate():
     # moment, which need not be upright.
     if reason := never_rotates():
         raise Skip(reason)
-    upright, on_its_side = "0:9.81:0", "9.81:0:0"
     with SystemRotation() as system:
+        upright, on_its_side = system.UPRIGHT, system.ON_ITS_SIDE
         system.set(auto_rotate=True, user_rotation=0)
         system.tilt(upright)
         start()
@@ -663,6 +672,8 @@ def orientation_auto_rotate():
         if SDK == 30:
             # Android 11 ignores the orientation apps request on a display that is close to square, as every
             # display here is (DisplayContent.mIgnoreRotationForApps): no app can stop the turning there.
+            system.tilt(upright)
+            expect_rotation(0, "upright again", timeout=30)
             print("     lock not checked: Android 11 ignores what apps request on a square display", flush=True)
             return
 
@@ -687,8 +698,10 @@ def orientation_auto_rotate():
         system.set(auto_rotate=True, user_rotation=2)
         sh(f"am start -W -n {PKG}/.MainActivity >/dev/null")
         holds("back in the app after auto-rotate was switched on")
-        # And it is in force after a new start.
+        # And it is in force after a new start. The new start takes the rotation the sensor gives at that moment, and
+        # with the lock on nothing shows when the sensor has followed the device: wait as long as a turn is watched for.
         system.tilt(upright)
+        time.sleep(watch)
         start()
         wait_for(r"Languages")
         holds("after a restart with the lock on")
