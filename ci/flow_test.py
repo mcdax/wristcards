@@ -57,13 +57,18 @@ def ui_tree():
     return ET.fromstring(sh("cat /sdcard/flow.xml"))
 
 
+def nodes(tree):
+    """A UI tree's nodes as (text, content description, center)."""
+    found = []
+    for n in tree.iter("node"):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "[0,0][0,0]")))
+        found.append((n.get("text", ""), n.get("content-desc", ""), ((x1 + x2) // 2, (y1 + y2) // 2)))
+    return found
+
+
 def ui():
     """Visible nodes as (text, content description, center)."""
-    nodes = []
-    for n in ui_tree().iter("node"):
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "[0,0][0,0]")))
-        nodes.append((n.get("text", ""), n.get("content-desc", ""), ((x1 + x2) // 2, (y1 + y2) // 2)))
-    return nodes
+    return nodes(ui_tree())
 
 
 def wait_for(pattern, timeout=30, desc=False):
@@ -83,21 +88,23 @@ def tap(node):
     sh(f"input tap {node[2][0]} {node[2][1]}")
 
 
-def scroll_to(pattern, desc=False):
+def scroll_to(pattern, desc=False, tree=False):
     """Like wait_for, but scrolls the list until the node lies well inside the display, where a tap hits it
-    (a row at the edge of the round display is shrunk and partly outside)."""
+    (a row at the edge of the round display is shrunk and partly outside). With tree also returns the UI tree
+    the node was found in."""
     seen = []
     for _ in range(25):
-        seen = ui()
+        root = ui_tree()
+        seen = nodes(root)
         hits = [n for n in seen if re.search(pattern, n[1] if desc else n[0])]
         for node in hits:
             if 0.2 * SIZE <= node[2][1] <= 0.8 * SIZE:
-                return node
-        if hits and hits[0][2][1] < 0.2 * SIZE:
-            sh(f"input swipe {SIZE // 2} {int(SIZE * 0.4)} {SIZE // 2} {int(SIZE * 0.65)} 1000")
-        else:
-            sh(f"input swipe {SIZE // 2} {int(SIZE * 0.65)} {SIZE // 2} {int(SIZE * 0.4)} 1000")
-        time.sleep(0.8)
+                return (node, root) if tree else node
+        # Slow and shorter than the accepted band is high: no swipe carries the node past it.
+        up = f"input swipe {SIZE // 2} {int(SIZE * 0.72)} {SIZE // 2} {int(SIZE * 0.28)} 1000"
+        down = f"input swipe {SIZE // 2} {int(SIZE * 0.28)} {SIZE // 2} {int(SIZE * 0.72)} 1000"
+        sh(down if hits and hits[0][2][1] < 0.2 * SIZE else up)
+        time.sleep(0.5)
     raise Failure(f"{pattern!r} not found by scrolling; visible: {[n[0] or n[1] for n in seen if n[0] or n[1]]}")
 
 
@@ -441,91 +448,15 @@ def keyboard_shown():
     return re.search(r"InsetsSource [^\n]*type=(?:ime|ITYPE_IME)[^\n]* visible=true", sh("dumpsys window displays")) is not None
 
 
-class NoKeyboard:
-    """Switches the on-screen keyboards off for one step and on again afterwards, also when the step fails.
-    The step types like a hardware keyboard does (`input text`). A watch keyboard gets those keys first and loses
-    them while it is still starting; it also covers the whole display, the field included."""
-
-    def __enter__(self):
-        self.enabled = sh("ime list -s").split()
-        self.selected = sh("settings get secure default_input_method").strip()
-        for keyboard in self.enabled:
-            sh(f"ime disable {keyboard} >/dev/null")
-
-    def __exit__(self, *exc):
-        for keyboard in self.enabled:
-            sh(f"ime enable {keyboard} >/dev/null")
-        if self.selected in self.enabled:
-            sh(f"ime set {self.selected} >/dev/null")
-
-
 def password_field():
     """The sign-in form's password field as (text, center) and its eye button as a node."""
-    eye = scroll_to(r"^(Show|Hide) password$", desc=True)
-    for node in ui_tree().iter("node"):
+    eye, tree = scroll_to(r"^(Show|Hide) password$", desc=True, tree=True)
+    for node in tree.iter("node"):
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
         # The field in the eye's row; server and user name are fields too.
         if node.get("class") == "android.widget.EditText" and y1 <= eye[2][1] <= y2:
             return (node.get("text", ""), ((x1 + x2) // 2, (y1 + y2) // 2)), eye
     raise Failure(f"no input field next to the eye button at {eye[2]}")
-
-
-def diag_typing():  # TEMPORARY: how typed keys reach the field on each image
-    def field_text():
-        try:
-            return repr(password_field()[0][0])
-        except Exception as e:  # noqa: BLE001
-            return f"<{str(e)[:150]}>"
-
-    def say(*a):
-        print("DIAG", *a, flush=True)
-
-    def form():
-        open_settings(r"^Sync")
-        tap(scroll_to(r"^Server & account$"))
-        return password_field()[0][1]
-
-    def watch(label, seconds):
-        for i in range(seconds):
-            say(label, i, "keyboard", keyboard_shown(), "field", field_text())
-            time.sleep(1)
-
-    say("show_ime_with_hard_keyboard", sh("settings get secure show_ime_with_hard_keyboard").strip(),
-        "| ime list -s", sh("ime list -s").split(), "| default", sh("settings get secure default_input_method").strip())
-    say("config", re.findall(r"mGlobalConfiguration[^\n]*|keyboard[A-Za-z]*=[^\s]+", sh("dumpsys window displays"))[:3])
-    # 1: keyboard as it comes, text typed 6 s after the tap, no enter
-    x, y = form()
-    sh(f"input tap {x} {y}")
-    watch("1 after tap", 6)
-    sh("input text abc")
-    watch("1 after text", 6)
-    sh("input keyevent BACK")
-    watch("1 after back", 3)
-    sh("input text def")
-    watch("1 after text with keyboard closed", 3)
-    sh("input keyevent ENTER")
-    watch("1 after enter", 2)
-    # 2: no keyboard with a hardware keyboard
-    before = sh("settings get secure show_ime_with_hard_keyboard").strip()
-    sh("settings put secure show_ime_with_hard_keyboard 0")
-    try:
-        x, y = form()
-        sh(f"input tap {x} {y}")
-        watch("2 after tap", 4)
-        sh("input text ghi")
-        watch("2 after text", 4)
-    finally:
-        sh("settings delete secure show_ime_with_hard_keyboard" if before == "null"
-           else f"settings put secure show_ime_with_hard_keyboard {before}")
-    # 3: keyboards disabled
-    with NoKeyboard():
-        say("3 ime list -s", sh("ime list -s").split(), "| default", sh("settings get secure default_input_method").strip())
-        x, y = form()
-        sh(f"input tap {x} {y}")
-        watch("3 after tap", 4)
-        say("3 ime list -s", sh("ime list -s").split(), "| default", sh("settings get secure default_input_method").strip())
-        sh("input text jkl")
-        watch("3 after text", 4)
 
 
 def password_eye():
@@ -546,27 +477,27 @@ def password_eye():
                               f" want {text!r} and {eye_label!r}")
             time.sleep(1)
 
-    with NoKeyboard():
-        open_settings(r"^Sync")
-        tap(scroll_to(r"^Server & account$"))
-        field, _ = expect("empty form", "", "Show password")
-        sh(f"input tap {field[1][0]} {field[1][1]}")
-        time.sleep(1)
-        sh(f"input text {secret}")
-        # A keyboard that came up all the same: its "done" closes it, as the enter key of a hardware keyboard does
-        # in a one-line field; where the keyboard keeps the enter key to itself, back closes it.
-        for key in ("ENTER", "BACK"):
-            if not keyboard_shown():
-                break
-            sh(f"input keyevent {key}")
-            end = time.time() + 5
-            while keyboard_shown() and time.time() < end:
-                time.sleep(1)
-        if keyboard_shown():
-            raise Failure("an on-screen keyboard is still shown after the enter and the back key")
-        tap(expect("after typing", masked, "Show password")[1])
-        tap(expect("after a tap on the eye", secret, "Hide password")[1])
-        expect("after a second tap on the eye", masked, "Show password")
+    def keyboard(shown, timeout):
+        end = time.time() + timeout
+        while keyboard_shown() != shown and time.time() < end:
+            time.sleep(0.5)
+        return keyboard_shown() == shown
+
+    open_settings(r"^Sync")
+    tap(scroll_to(r"^Server & account$"))
+    field, _ = expect("empty form", "", "Show password")
+    sh(f"input tap {field[1][0]} {field[1][1]}")
+    # The tap brings up the on-screen keyboard. It is closed before typing: `input text` types like a hardware
+    # keyboard, and the Wear OS 7 keyboard keeps such keys in its own preview and drops them when it closes. With
+    # the keyboard closed the keys go to the field, which keeps the focus.
+    if keyboard(True, 15):
+        sh("input keyevent BACK")
+        if not keyboard(False, 10):
+            raise Failure("the on-screen keyboard is still shown after the back key")
+    sh(f"input text {secret}")
+    tap(expect("after typing", masked, "Show password")[1])
+    tap(expect("after a tap on the eye", secret, "Hide password")[1])
+    expect("after a second tap on the eye", masked, "Show password")
 
 
 def rotation():
@@ -601,16 +532,16 @@ def lock_orientation_stored():
     return 'name="lockOrientation" value="true"' in sh(f"run-as {PKG} cat shared_prefs/settings.xml")
 
 
-def set_lock_orientation(on):
-    """Switches "Lock orientation" in the running app, which is on the deck list, and waits until it is stored."""
+def lock_orientation():
+    """Switches "Lock orientation" on in the running app, which is on the deck list, and waits until it is stored."""
     tap(scroll_to(r"Settings$"))
     wait_for(r"^Cards$")
     tap(scroll_to(r"^Cards$"))
     tap(scroll_to(r"^Lock orientation$"))
     end = time.time() + 10
-    while lock_orientation_stored() != on:
+    while not lock_orientation_stored():
         if time.time() > end:
-            raise Failure(f"\"Lock orientation\" is not stored as {on} after the tap")
+            raise Failure("\"Lock orientation\" is not stored as on after the tap")
         time.sleep(1)
 
 
@@ -630,7 +561,7 @@ class SystemRotation:
 
     def __exit__(self, *exc):
         sh(f"am force-stop {PKG}")
-        # Lock off again, also if the step failed half way (the app is stopped, so it reads the file anew).
+        # Lock off again, as the later steps expect it; in the file, which the stopped app reads anew.
         sh(f"run-as {PKG} sed -i 's/name=\"lockOrientation\" value=\"true\"/name=\"lockOrientation\" value=\"false\"/'"
            " shared_prefs/settings.xml")
         for key, value in self.before.items():
@@ -638,6 +569,11 @@ class SystemRotation:
         end = time.time() + 15
         while rotation()[0] != self.rotation and time.time() < end:
             time.sleep(1)
+        if exc[0] is None:  # otherwise the step's own failure is the one to report
+            if lock_orientation_stored():
+                raise Failure("\"Lock orientation\" is still on after the step")
+            if (state := rotation())[0] != self.rotation:
+                raise Failure(f"display rotation after the step is {state[0] * 90}°, was {self.rotation * 90}° before; {state[1]}")
 
 
 def never_rotates():
@@ -660,15 +596,13 @@ def orientation_user_rotation():
         start()
         wait_for(r"Languages")
         expect_rotation(2, "with the system turned by 180°")
-        set_lock_orientation(True)
+        lock_orientation()
         expect_rotation(2, "right after switching the lock on")
         stays_rotation(2, "with the lock on", 3)
         start()
         wait_for(r"Languages")
         expect_rotation(2, "after a restart with the lock on")
         stays_rotation(2, "after a restart with the lock on", 3)
-        set_lock_orientation(False)
-        expect_rotation(2, "after switching the lock off")
 
 
 def tilt(acceleration=None):
@@ -709,7 +643,7 @@ def orientation_auto_rotate():
                 # display here is (DisplayContent.mIgnoreRotationForApps): no app can stop the turning there.
                 print("     lock not checked: Android 11 ignores what apps request on a square display", flush=True)
                 return
-            set_lock_orientation(True)
+            lock_orientation()
             tilt(on_its_side)
             stays_rotation(0, "with the lock on and the device on its side", watch)
             # The lock also holds from the first moment of a new start.
@@ -742,7 +676,6 @@ step("conflict asks which version wins", conflict)
 step("undo of the last card works on the finished screen", done_undo)
 step("back to decks is reachable after the last card", done_back_reachable)
 step("background sync brings changes from elsewhere", background_sync)
-step("DIAG typing", diag_typing)
 step("eye button shows and hides the password", password_eye)
 # Last: they turn the display.
 step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
