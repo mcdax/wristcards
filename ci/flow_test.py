@@ -619,6 +619,33 @@ class SystemRotation:
             time.sleep(1)
 
 
+marks = 0
+
+
+def mark():
+    """Writes a unique line into the log and returns it: only what is logged after it counts."""
+    global marks
+    marks += 1
+    line = f"ci-mark-{marks}-"
+    sh(f"log -t AnkiCi {line}")
+    return line
+
+
+def activity_log(marker, want, when, timeout=15):
+    """Waits until what the activity has logged since `marker` (debug builds log create, resume and stop) is `want`."""
+    end = time.time() + timeout
+    while True:
+        out = sh("logcat -d -s AnkiCi:I AnkiResume:D")
+        if marker not in out:
+            raise Failure(f"log marker {marker} is missing, so the log cannot be trusted")
+        events = re.findall(r"AnkiResume\s*: (create|resume|stop)\b", out[out.rfind(marker):])
+        if events == want:
+            return
+        if time.time() > end:
+            raise Failure(f"{when} the activity logged {events}, expected {want}")
+        time.sleep(0.5)
+
+
 def never_rotates():
     """Reason why this device shows every app in the natural rotation, whatever the app requests, or None.
     Without rotation support (config_supportAutoRotation) the window manager uses neither the sensor nor the
@@ -693,10 +720,15 @@ def orientation_auto_rotate():
         # Auto-rotate switched off with the app open: nothing turns by itself now, the app follows the user's rotation.
         system.set(auto_rotate=False, user_rotation=2)
         expect_rotation(2, "after auto-rotate was switched off with the app open")
-        # Switched on again while the app is in the background: back in front, the lock is in force at once.
+        # Switched on again while the app is in the background, where Android tells it of the change only seconds
+        # later: back in front, the lock is in force at once. The activity's log shows that it really was stopped
+        # by then and that the same activity came back, not a new one.
+        marker = mark()
         sh("input keyevent HOME")
+        activity_log(marker, ["stop"], "after the home key")
         system.set(auto_rotate=True, user_rotation=2)
         sh(f"am start -W -n {PKG}/.MainActivity >/dev/null")
+        activity_log(marker, ["stop", "resume"], "back in the app")
         holds("back in the app after auto-rotate was switched on")
         # And it is in force after a new start. The new start takes the rotation the sensor gives at that moment, and
         # with the lock on nothing shows when the sensor has followed the device: wait as long as a turn is watched for.

@@ -487,7 +487,7 @@ private fun TransformingLazyColumnItemScope.Field(
                 textStyle = TextStyle(color = c.text, fontSize = 14.sp),
                 cursorBrush = SolidColor(c.accent),
                 visualTransformation = if (shown == false) PasswordVisualTransformation() else VisualTransformation.None,
-                // The keyboard type stays the same when a password is shown: no suggestions, nothing learned.
+                // The keyboard stays the password keyboard and autocorrect stays off while the password is shown.
                 keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
