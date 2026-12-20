@@ -702,6 +702,11 @@ def orientation_auto_rotate():
         upright, on_its_side = system.UPRIGHT, system.ON_ITS_SIDE
         system.set(auto_rotate=True, user_rotation=0)
         system.tilt(upright)
+        if SDK == 30:
+            # Wear OS 3 can take this first tilt for a wrist moving away (GESTURE UNGAZE) and put the
+            # watch to sleep. Let the switch to the charging screen finish before waking it for the test.
+            time.sleep(2)
+            sh("input keyevent WAKEUP")
         start()
         wait_for(r"Languages")
         expect_rotation(0, "upright with auto-rotate on")
