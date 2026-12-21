@@ -66,10 +66,22 @@ internal fun DeckList(
     settings: AppSettings,
     onSettingsChange: ((AppSettings) -> AppSettings) -> Unit,
     onSettings: () -> Unit,
+    // Intro tip of this deck-list visit (chosen in AppNav), and how it was closed.
+    tip: Tip? = null,
+    onTipClose: (skipAll: Boolean) -> Unit = {},
 ) {
     val c = LocalAnkiColors.current
     // Deck for which the long-press menu is currently open
     var menuFor by remember { mutableStateOf<DeckEntry?>(null) }
+    val tipTargets = remember { TipTargets() }
+    // Whether the tip is really on screen (TipHost): only then does it take the crown from the list.
+    var tipVisible by remember { mutableStateOf(false) }
+    // Not over the long-press menu; it waits until the menu is closed.
+    val tipFrame = when (tip.takeIf { menuFor == null }) {
+        Tip.DECKS -> decksTip(onDismiss = { onTipClose(false) }, onSkipAll = { onTipClose(true) })
+        Tip.COMPLICATION -> complicationTip(visibleDueCounts(decks, settings.hiddenDecks).total, onDismiss = { onTipClose(false) })
+        else -> null
+    }
 
     // Pulling down at the top of the list triggers a sync.
     val density = LocalDensity.current
@@ -100,7 +112,17 @@ internal fun DeckList(
     // Only re-sort when decks or settings change, not on every sync status or pull-down.
     val entries = remember(decks, settings) { arrangeDecks(decks, settings) }
     Box(Modifier.fillMaxSize()) {
-    RoundList(listState, Modifier.nestedScroll(pullConnection)) {
+    // The first tip points at the first deck and waits until it is in view: if it isn't (coming back from the
+    // settings, the list may still be scrolled to its end), scroll back to the top. A list already at the top stays.
+    val deckInView = tipTargets[TipTargetKeys.DECK] != null
+    LaunchedEffect(tip, deckInView) {
+        if (tip == Tip.DECKS && !deckInView) {
+            kotlinx.coroutines.delay(300)
+            listState.animateScrollToItem(0)
+        }
+    }
+    TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
+    RoundList(listState, Modifier.nestedScroll(pullConnection), focused = !tipVisible) {
         item {
             val ready = pull >= threshold
             val (label, color) = when {
@@ -179,6 +201,8 @@ internal fun DeckList(
                 entry, onOpen,
                 onLongPress = { menuFor = entry },
                 onToggleCollapse = { onSettingsChange { it.copy(toggledDecks = it.toggledDecks.toggle(entry.deck.deckId)) } },
+                // The first tip points at the first deck.
+                tipTarget = entry.key == entries.first().key,
             )
         }
         // Access to the settings at the end of the list
@@ -197,6 +221,7 @@ internal fun DeckList(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
+    }
     }
     // Long-press menu: pin/unpin, hide
     menuFor?.let { entry ->
@@ -241,6 +266,7 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     onOpen: (DeckTreeNode) -> Unit,
     onLongPress: () -> Unit,
     onToggleCollapse: () -> Unit,
+    tipTarget: Boolean = false,
 ) {
     val c = LocalAnkiColors.current
     val deck = entry.deck
@@ -259,6 +285,8 @@ private fun TransformingLazyColumnItemScope.DeckRow(
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
             .padding(start = indent)
+            // The first tip points at the first deck (TipOverlay).
+            .then(if (tipTarget) Modifier.tipTarget(TipTargetKeys.DECK, onTap = { onOpen(deck) }, onLongPress = onLongPress) else Modifier)
             .heightIn(min = DECK_ROW_MIN_HEIGHT),
         transformation = itemTransformation(indent),
         colors = ButtonDefaults.filledTonalButtonColors(

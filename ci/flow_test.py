@@ -22,6 +22,9 @@ import xml.etree.ElementTree as ET
 from anki.collection import Collection
 from anki.sync_pb2 import SyncCollectionResponse
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tips import TIPS, hints_xml  # noqa: E402
+
 SERIAL, ENDPOINT, CREDENTIALS, DEMO = sys.argv[1:5]
 USER, PASSWORD = CREDENTIALS.split(":", 1)
 PKG = "de.mcdax.wristcards"
@@ -209,9 +212,22 @@ def first_sync():
                    "<map><boolean name=\"cellularSync\" value=\"true\" />"
                    "<int name=\"ratedNoteSeconds\" value=\"30\" /></map>")
     sh(f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/flow-settings.xml shared_prefs/settings.xml'")
+    # The steps are about other things than the intro tips; the tip steps below show them on purpose.
+    set_tips()
     start()
     wait_for(r"Languages", timeout=120)
     wait_for(r"Synced", timeout=60)
+
+
+def set_tips(unseen=()):
+    """The app's UI hints with every intro tip seen except `unseen` (ci/tips.py); None: none seen, as after installing.
+    The "Tap to show answer" counter starts at 0 either way. The app is stopped first, it would write its own back."""
+    sh(f"am force-stop {PKG}")
+    if unseen is None:
+        sh(f"run-as {PKG} rm -f shared_prefs/ui_hints.xml")
+        return
+    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen))
+    sh(f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/flow-hints.xml shared_prefs/ui_hints.xml'")
 
 
 def native_title_bar_hidden():
@@ -577,6 +593,239 @@ def password_eye():
     expect("after a second tap below the visible pill on the eye", masked, "Show password")
 
 
+def absent(pattern, seconds=3, desc=False):
+    """Fails if a node matching `pattern` shows up within `seconds`."""
+    end = time.time() + seconds
+    while time.time() < end:
+        for node in ui():
+            if re.search(pattern, node[1] if desc else node[0]):
+                raise Failure(f"{pattern!r} is shown")
+        time.sleep(0.5)
+
+
+DECK_TIP = r"^Tap a deck to study"
+SWIPE_TIP = r"^Swipe to grade"
+BACK_TIP = r"^Swipe from the left edge"
+COMPLICATION_TIP = r"^Due cards on your watch face"
+EXIT_TOAST = r"^Go back once more to exit"
+
+
+def tip_up(pattern):
+    """Waits for a tip and past its grace time: touches right after a tip appears are swallowed (TipOverlay)."""
+    node = wait_for(pattern)
+    time.sleep(0.6)
+    return node
+
+
+def first_deck_row():
+    """Center of the first deck row of the deck list (the node right after the sync line), with all tips seen."""
+    set_tips()
+    start()
+    wait_for(r"Languages")
+    found = ui()
+    for i, node in enumerate(found):
+        if re.search(r"Sync", node[0]):
+            for after in found[i + 1:]:
+                if after[0].strip():
+                    return after
+    raise Failure("no deck row after the sync line")
+
+
+def tips_first_once():
+    # As after installing: the first tip is on the deck list. Closed by a tap, it does not come back.
+    try:
+        set_tips(None)
+        start()
+        tip = tip_up(DECK_TIP)
+        absent(r"^Languages$", seconds=1)  # the list below is hidden from the UI tree while the tip is up
+        tap(tip)
+        wait_for(r"Languages")
+        absent(DECK_TIP)
+        # A new visit of the deck list. On Wear OS the complication tip may come now (the start synced); it is
+        # another tip, so it is fine here.
+        start()
+        wait_for(r"Languages|^Due cards on your watch face")
+        absent(DECK_TIP)
+    finally:
+        set_tips()
+
+
+def tip_tap_stays_on_tip():
+    # A tap on the swipe tip right where a rating button is only closes the tip: nothing is graded.
+    try:
+        # Where "Good" is on the answer side, taken without tips (closed again without grading).
+        set_tips()
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        good = wait_for(r"^Good")
+        before, _ = device_revlog()
+        set_tips(unseen=("swipe",))
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        tip_up(SWIPE_TIP)
+        absent(r"^Again", seconds=1)
+        tap(good)
+        wait_for(r"^Again")  # the buttons are back, the answer is still there
+        absent(SWIPE_TIP, seconds=1)
+        count, _ = device_revlog()
+        if count != before:
+            raise Failure(f"the tap on the tip graded: the review log went from {before} to {count} entries")
+        # Same on the question side: a tap on the back tip neither reveals the answer nor goes back.
+        set_tips(unseen=("back",))
+        start("Spanish")
+        tip_up(BACK_TIP)
+        sh("input tap 227 180")
+        absent(r"^Swipe from the left edge", seconds=2)
+        absent(r"^Again", seconds=2)
+        absent(r"^Languages$", seconds=1)
+        # The tip is gone: the same tap now reveals the answer.
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+    finally:
+        set_tips()
+
+
+def tips_shown_again():
+    # Settings > "Show tips again" brings the first tip back on the deck list.
+    try:
+        set_tips()
+        start()
+        wait_for(r"Languages")
+        tap(scroll_to(r"Settings$"))
+        wait_for(r"^Cards$")
+        tap(scroll_to(r"^Show tips again"))
+        wait_for(r"Tips will show again")
+        sh("input keyevent BACK")
+        wait_for(DECK_TIP)
+    finally:
+        set_tips()
+
+
+def no_swipe_tip_without_swipes():
+    # Both swipes off: the answer shows no swipe tip, just the buttons.
+    try:
+        adb("shell", "cat > /data/local/tmp/flow-settings-noswipe.xml; chmod 644 /data/local/tmp/flow-settings-noswipe.xml",
+            input_text="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+                       "<map><boolean name=\"cellularSync\" value=\"true\" />"
+                       "<int name=\"ratedNoteSeconds\" value=\"30\" />"
+                       "<string name=\"swipeLeft\">NONE</string><string name=\"swipeRight\">NONE</string></map>")
+        set_tips(unseen=("swipe",))
+        sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/flow-settings-noswipe.xml shared_prefs/settings.xml'")
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        absent(SWIPE_TIP)
+    finally:
+        sh(f"am force-stop {PKG}")
+        sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/flow-settings.xml shared_prefs/settings.xml'")
+        set_tips()
+
+
+def swipe_on_swipe_tip_grades_once():
+    # The swipe the tip shows closes it and grades, through the normal swipe path, exactly once.
+    try:
+        before, _ = device_revlog()
+        set_tips(unseen=("swipe",))
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        tip_up(SWIPE_TIP)
+        sh("input swipe 230 200 445 200 150")  # right from the middle: Good
+        absent(SWIPE_TIP, seconds=2)
+        count, ease = device_revlog()
+        if (count, ease) != (before + 1, 3):
+            raise Failure(f"review log went from {before} to {count} entries (last ease {ease});"
+                          f" want exactly one more, graded Good (3)")
+    finally:
+        set_tips()
+
+
+def tip_ringed():
+    """Whether the tip on screen rings its target (TipOverlay tags itself tip_ringed / tip for the tests)."""
+    ids = {n.get("resource-id", "") for n in ui_tree().iter("node")}
+    if "tip_ringed" in ids:
+        return True
+    if "tip" in ids:
+        return False
+    raise Failure(f"no tip overlay in the UI tree; resource ids: {sorted(i for i in ids if i)[:20]}")
+
+
+def tip_ring_tap_opens_deck():
+    # A tap on the ringed deck closes the tip and opens the deck, as tapping it does without the tip. Where the
+    # display leaves no room for the ring next to the deck, the tip has none, and the same tap only closes it.
+    try:
+        row = first_deck_row()
+        set_tips(unseen=("decks",))
+        start()
+        tip_up(DECK_TIP)
+        ringed = tip_ringed()
+        tap(row)
+        if ringed:
+            wait_for(r"Tap to show answer|^Back to decks$|^Swipe from the left edge")
+            absent(r"^Languages$", seconds=1)
+        else:
+            wait_for(r"Languages")
+        absent(DECK_TIP, seconds=1)
+    finally:
+        set_tips()
+
+
+def back_on_tips():
+    # Back on the deck-list tip only closes it: the app stays, without the "go back once more" note.
+    try:
+        set_tips(unseen=("decks",))
+        start()
+        tip_up(DECK_TIP)
+        sh("input keyevent BACK")
+        wait_for(r"Languages")
+        absent(DECK_TIP, seconds=1)
+        absent(EXIT_TOAST, seconds=1)
+        # Back on the swipe tip only closes it: the answer stays.
+        set_tips(unseen=("swipe",))
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        tip_up(SWIPE_TIP)
+        sh("input keyevent BACK")
+        wait_for(r"^Again")
+        absent(SWIPE_TIP, seconds=1)
+        absent(r"^Languages$", seconds=1)
+        # The back tip is about going back: back closes it and goes back to the deck list.
+        set_tips(unseen=("back",))
+        start("Spanish")
+        tip_up(BACK_TIP)
+        sh("input keyevent BACK")
+        wait_for(r"Languages")
+    finally:
+        set_tips()
+
+
+def skip_all_tips():
+    # "Skip all tips" on the first tip: no tip anywhere, also after a restart.
+    try:
+        set_tips(None)
+        start()
+        tip_up(DECK_TIP)
+        # On a small or upright display the button may sit below the tip's text: scroll the text to it.
+        skip = next((n for n in ui() if re.search(r"^Skip all tips", n[0])), None) or scroll_to(r"^Skip all tips")
+        tap(skip)
+        wait_for(r"Languages")
+        start("Spanish")
+        wait_for(r".")
+        absent(BACK_TIP, seconds=2)
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        absent(SWIPE_TIP, seconds=2)
+        start()
+        wait_for(r"Languages")
+        absent(f"{DECK_TIP}|{COMPLICATION_TIP}", seconds=3)
+    finally:
+        set_tips()
+
+
 def rotation():
     """Display rotation in quarter turns (0-3) as the window manager has it, and its lines of the dump for messages.
     The UI tree and screenshots are in rotated coordinates: they look the same whichever way up the display is."""
@@ -864,6 +1113,14 @@ step("undo of the last card works on the finished screen", done_undo)
 step("back to decks is reachable after the last card", done_back_reachable)
 step("background sync brings changes from elsewhere", background_sync)
 step("eye button shows and hides the password", password_eye)
+step("first tip appears on a fresh start and not again once closed", tips_first_once)
+step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
+step("\"Show tips again\" brings the tips back", tips_shown_again)
+step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
+step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)
+step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
+step("back on a tip closes it; only the back tip goes back", back_on_tips)
+step("\"Skip all tips\" hides every tip, also after a restart", skip_all_tips)
 # Last: they turn the display.
 step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
 step("auto-rotate turns the app, the orientation lock stops it", orientation_auto_rotate)

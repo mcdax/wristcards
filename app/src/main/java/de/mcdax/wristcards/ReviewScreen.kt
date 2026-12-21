@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,7 +76,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val settings = LocalSettings.current
-    val hintPrefs = remember { context.getSharedPreferences("ui_hints", android.content.Context.MODE_PRIVATE) }
+    val hintPrefs = remember { context.getSharedPreferences(HINT_PREFS, android.content.Context.MODE_PRIVATE) }
     val revealedState = rememberSaveable { mutableStateOf(false) }
     val studiedState = rememberSaveable { mutableStateOf(0) }
     val session = remember(deck?.deckId, previewCard) {
@@ -100,8 +101,26 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         stringResource(R.string.rated_again), stringResource(R.string.rated_hard),
         stringResource(R.string.rated_good), stringResource(R.string.rated_easy),
     )
-    LaunchedEffect(ratedNote) {
-        if (ratedNote != null) {
+    // Intro tips (Tips.kt): at most one per side of a card. A side that has shown one shows no other; the gesture
+    // handlers below route around a shown tip (Tips.performs).
+    val tipStore = remember { TipStore.get(context) }
+    val tipsSeen by tipStore.seen.collectAsState()
+    val tipTargets = remember { TipTargets() }
+    val sideKey = Triple(session.card?.queued?.card?.id, session.card?.queued?.card?.reps, session.revealed)
+    var shownTip by remember(sideKey) { mutableStateOf<Tip?>(null) }
+    var tipDoneOnSide by remember(sideKey) { mutableStateOf(false) }
+    // Whether the chosen tip is really on screen (TipHost); gestures and the crown go by this.
+    var tipVisible by remember(sideKey) { mutableStateOf(false) }
+    fun dismissTip() {
+        val tip = shownTip ?: return
+        tipStore.markSeen(tip)
+        shownTip = null
+        tipDoneOnSide = true
+    }
+    // The undo tip keeps the note (and its undo) on screen until it is closed; the note's time starts again then.
+    val undoTipShown = shownTip == Tip.UNDO
+    LaunchedEffect(ratedNote, undoTipShown) {
+        if (ratedNote != null && !undoTipShown) {
             kotlinx.coroutines.delay(settings.ratedNoteSeconds * 1000L)
             ratedNote = null
         }
@@ -228,6 +247,18 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         debugLog(TAG) { "result back" }
         onBack()
     }
+    // The back button with a tip shown only closes the tip, unless the tip is about going back.
+    fun pressedBack() {
+        val tip = shownTip.takeIf { tipVisible }
+        if (tip != null) {
+            dismissTip()
+            if (!Tips.performs(tip, TipGesture.BACK)) {
+                debugLog(TAG) { "tip $tip closed by the back button" }
+                return
+            }
+        }
+        leave()
+    }
     var handledGesture by remember { mutableLongStateOf(0L) }
     fun swipedRight() {
         // Once per touch: after rating, the next card would be hidden and the same swipe a back.
@@ -243,6 +274,21 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             sinceRatingMs = lastTouchDownTime - session.ratedAt,
         )
         debugLog(TAG) { "right down=$lastTouchDownX revealed=${session.revealed} card=${shown != null} -> $decision" }
+        // A shown tip: the swipe closes it, and goes on only if it is the gesture the tip shows (swipe to grade,
+        // back from the edge). A swipe in the rating lock still belongs to the rating before the tip.
+        val tip = shownTip.takeIf { tipVisible }
+        if (tip != null && decision != Gestures.Right.LOCKED) {
+            dismissTip()
+            val gesture = when (decision) {
+                Gestures.Right.RATE -> TipGesture.RATE
+                Gestures.Right.BACK -> TipGesture.BACK
+                else -> TipGesture.OTHER
+            }
+            if (!Tips.performs(tip, gesture)) {
+                debugLog(TAG) { "tip $tip closed by $decision" }
+                return
+            }
+        }
         when (decision) {
             // A quick second swipe still belongs to the last rating, even if it starts at the edge.
             Gestures.Right.LOCKED -> Unit
@@ -263,7 +309,18 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     fun swipedLeft(dx: Float) {
         val shown = session.card ?: return
         if (handledGesture == lastTouchDownTime) return
-        when (Gestures.leftSwipe(dx, leftMin, session.revealed, lastTouchDownTime - session.ratedAt)) {
+        val decision = Gestures.leftSwipe(dx, leftMin, session.revealed, lastTouchDownTime - session.ratedAt)
+        // As on the right: a shown tip is closed, and only grading on the swipe tip goes on.
+        val tip = shownTip.takeIf { tipVisible }
+        if (tip != null && decision != Gestures.Left.NONE) {
+            handledGesture = lastTouchDownTime
+            dismissTip()
+            if (decision != Gestures.Left.RATE || !Tips.performs(tip, TipGesture.RATE)) {
+                debugLog(TAG) { "tip $tip closed by left $decision" }
+                return
+            }
+        }
+        when (decision) {
             Gestures.Left.RATE -> {
                 handledGesture = lastTouchDownTime
                 rateBySwipe(shown, settings.swipeLeft)
@@ -302,12 +359,46 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 maxX = maxOf(maxX, lastX)
             }
             debugLog(TAG) { "invoked swiped=$swiped down=$lastTouchDownX last=$lastX" }
-            if (swiped) swipedRight() else leave()
+            if (swiped) swipedRight() else pressedBack()
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             debugLog(TAG) { "cancelled down=$lastTouchDownX last=$lastX max=$maxX" }
             // The system sometimes cancels fast swipes. Fingers pulled back stay a cancel.
             if (swiped && Gestures.cancelledBackCounts(lastTouchDownX, lastX, maxX, swipeMin)) swipedRight()
             throw e
+        }
+    }
+    // Which tip this side shows, if any. Only on a card that is fully there: not while rating, zoomed or failed.
+    val minImage = with(LocalDensity.current) { 32.dp.toPx() }
+    val undoShown = ratedNote != null && tipTargets[TipTargetKeys.UNDO] != null
+    val zoomable = revealed && (tipTargets[TipTargetKeys.IMAGE]?.bounds?.height ?: 0f) >= minImage
+    val tipReady = previewCard == null && session.loaded && current != null && !session.busy && zoomed == null && session.error == null
+    val tipCandidate = when {
+        !tipReady -> null
+        revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, tipInVisit = tipDoneOnSide || shownTip != null)
+        else -> Tips.question(tipsSeen, undoShown, tipInVisit = tipDoneOnSide || shownTip != null)
+    }
+    LaunchedEffect(tipCandidate) {
+        if (tipCandidate != null && shownTip == null && !tipDoneOnSide) shownTip = tipCandidate
+    }
+    val activeTip = shownTip.takeIf { tipReady }
+    val tipFrame = when (activeTip) {
+        Tip.SWIPE -> swipeTip(settings.swipeLeft, settings.swipeRight, ::dismissTip)
+        Tip.UNDO -> undoTip(::dismissTip)
+        Tip.BACK -> backTip(::dismissTip)
+        Tip.ZOOM -> zoomTip(::dismissTip)
+        else -> null
+    }
+    val tipOnScreen = activeTip != null && tipVisible
+    // The tip had the crown; give it back to the card.
+    LaunchedEffect(tipOnScreen) {
+        if (!tipOnScreen && session.loaded && session.card != null) runCatching { focus.requestFocus() }
+    }
+    // A chosen tip whose target is gone again (an image scrolled out of view) is dropped, not counted as seen; it
+    // comes back at its next occasion.
+    LaunchedEffect(shownTip, tipOnScreen) {
+        if (shownTip != null && !tipOnScreen) {
+            kotlinx.coroutines.delay(TIP_LOST_MS)
+            shownTip = null
         }
     }
     val screen = LocalConfiguration.current.screenHeightDp.dp
@@ -316,6 +407,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val round = LocalConfiguration.current.isScreenRound
     val sideMargin = if (round) 28.dp else 12.dp
     val topMargin = if (round) 36.dp else 16.dp
+    TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
     Box(Modifier.fillMaxSize().background(c.background)) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
         if (session.loaded) Column(
@@ -471,6 +563,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     modifier = Modifier
                         .widthIn(max = TOAST_MAX_WIDTH)
                         .height(32.dp)
+                        .tipTarget(TipTargetKeys.UNDO_NOTE)
                         .clip(ButtonDefaults.shape)
                         .background(scheme.surfaceContainer.copy(alpha = 0.97f)),
                 ) {
@@ -489,6 +582,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxHeight()
+                            .tipTarget(TipTargetKeys.UNDO, onTap = { undo(note) })
                             .clickable(onClickLabel = undoLabel) { undo(note) }
                             .padding(start = 8.dp, end = 12.dp),
                     ) {
@@ -502,6 +596,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 }
             }
         }
+    }
     }
 }
 

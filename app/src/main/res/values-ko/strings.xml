@@ -136,4 +136,25 @@
     <string name="full_upload_confirm">업로드</string>
     <string name="welcome_text">카드를 학습하려면 Anki 동기화 서버에 로그인하세요.</string>
     <string name="card_image">이미지</string>
+    <string name="tip_pane">팁</string>
+    <string name="tip_decks_title">덱을 탭하여 학습</string>
+    <string name="tip_decks_body">길게 누르기: 고정 또는 숨기기</string>
+    <string name="tip_decks_sync">아래로 당기기: 동기화</string>
+    <string name="tip_skip_all">모든 팁 건너뛰기</string>
+    <string name="tip_swipe_title">스와이프하여 평가</string>
+    <string name="tip_swipe_body">또는 버튼을 탭하세요</string>
+    <string name="tip_swipe_left_spoken">왼쪽으로 스와이프: %1$s</string>
+    <string name="tip_swipe_right_spoken">오른쪽으로 스와이프: %1$s</string>
+    <string name="tip_undo_title">실수로 평가했나요?</string>
+    <string name="tip_undo_body">↶ 을 탭하여 실행 취소</string>
+    <string name="tip_undo_spoken">아래의 실행 취소 화살표를 탭하면 평가가 취소됩니다</string>
+    <string name="tip_back_title">왼쪽 가장자리에서 스와이프하여 뒤로 가기</string>
+    <string name="tip_back_body">또는 뒤로 버튼을 누르세요</string>
+    <string name="tip_zoom_title">이미지를 탭하여 확대</string>
+    <string name="tip_zoom_body">그다음 크라운을 돌려 확대/축소</string>
+    <string name="tip_complication_title">시계 화면에 복습할 카드 표시</string>
+    <string name="tip_complication_body">시계 화면 길게 누르기 › 편집 › Wristcards</string>
+    <string name="tip_got_it">확인</string>
+    <string name="set_show_tips">팁 다시 보기</string>
+    <string name="tips_reset_done">팁이 다시 표시됩니다</string>
 </resources>

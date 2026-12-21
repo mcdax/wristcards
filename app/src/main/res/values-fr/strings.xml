@@ -141,4 +141,25 @@
     <string name="full_upload_confirm">Envoyer quand même</string>
     <string name="welcome_text">Connectez-vous à votre serveur de synchro Anki pour réviser vos cartes.</string>
     <string name="card_image">Image</string>
+    <string name="tip_pane">Astuce</string>
+    <string name="tip_decks_title">Touchez un paquet pour réviser</string>
+    <string name="tip_decks_body">Appui long : épingler ou masquer</string>
+    <string name="tip_decks_sync">Tirer vers le bas : synchroniser</string>
+    <string name="tip_skip_all">Ignorer toutes les astuces</string>
+    <string name="tip_swipe_title">Balayez pour évaluer</string>
+    <string name="tip_swipe_body">ou touchez un bouton</string>
+    <string name="tip_swipe_left_spoken">Balayer vers la gauche : %1$s</string>
+    <string name="tip_swipe_right_spoken">Balayer vers la droite : %1$s</string>
+    <string name="tip_undo_title">Évalué par erreur ?</string>
+    <string name="tip_undo_body">Touchez ↶ pour annuler</string>
+    <string name="tip_undo_spoken">Touchez la flèche d\'annulation en bas pour retirer l\'évaluation</string>
+    <string name="tip_back_title">Balayez depuis le bord gauche pour revenir</string>
+    <string name="tip_back_body">ou appuyez sur le bouton retour</string>
+    <string name="tip_zoom_title">Touchez l\'image pour l\'agrandir</string>
+    <string name="tip_zoom_body">puis tournez la couronne pour zoomer</string>
+    <string name="tip_complication_title">Cartes à réviser sur votre cadran</string>
+    <string name="tip_complication_body">Appui long sur le cadran › Modifier › Wristcards</string>
+    <string name="tip_got_it">Compris</string>
+    <string name="set_show_tips">Réafficher les astuces</string>
+    <string name="tips_reset_done">Les astuces s\'afficheront à nouveau</string>
 </resources>

@@ -136,4 +136,25 @@
     <string name="full_upload_confirm">仍要上传</string>
     <string name="welcome_text">登录你的 Anki 同步服务器以学习卡片。</string>
     <string name="card_image">图片</string>
+    <string name="tip_pane">提示</string>
+    <string name="tip_decks_title">点按牌组开始学习</string>
+    <string name="tip_decks_body">长按：置顶或隐藏</string>
+    <string name="tip_decks_sync">下拉：同步</string>
+    <string name="tip_skip_all">跳过所有提示</string>
+    <string name="tip_swipe_title">滑动即可评分</string>
+    <string name="tip_swipe_body">或点按按钮</string>
+    <string name="tip_swipe_left_spoken">向左滑动：%1$s</string>
+    <string name="tip_swipe_right_spoken">向右滑动：%1$s</string>
+    <string name="tip_undo_title">评错了？</string>
+    <string name="tip_undo_body">点按 ↶ 撤销</string>
+    <string name="tip_undo_spoken">点按底部的撤销箭头可撤回评分</string>
+    <string name="tip_back_title">从左边缘滑动返回</string>
+    <string name="tip_back_body">或按返回键</string>
+    <string name="tip_zoom_title">点按图片放大</string>
+    <string name="tip_zoom_body">然后转动表冠缩放</string>
+    <string name="tip_complication_title">在表盘上显示待复习卡片</string>
+    <string name="tip_complication_body">长按表盘 › 编辑 › Wristcards</string>
+    <string name="tip_got_it">知道了</string>
+    <string name="set_show_tips">重新显示提示</string>
+    <string name="tips_reset_done">提示将再次显示</string>
 </resources>

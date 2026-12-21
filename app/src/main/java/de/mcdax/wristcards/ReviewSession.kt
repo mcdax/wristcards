@@ -56,7 +56,7 @@ internal class ReviewSession(
     var ratedAt by mutableLongStateOf(0L)
         private set
 
-    private var revealsSeen by mutableStateOf(hints.getInt(KEY_REVEALS, 0))
+    private var revealsSeen by mutableStateOf(hints.getInt(REVEALS_SEEN_KEY, 0))
     /** Hint "Tap for the answer" for the very first reveals. */
     val showRevealHint get() = showsRevealHint(revealed, revealsSeen)
 
@@ -94,7 +94,7 @@ internal class ReviewSession(
         revealed = true
         if (revealsSeen < REVEAL_HINT_COUNT) {
             revealsSeen++
-            hints.edit().putInt(KEY_REVEALS, revealsSeen).apply()
+            hints.edit().putInt(REVEALS_SEEN_KEY, revealsSeen).apply()
         }
     }
 
@@ -167,11 +167,10 @@ internal class ReviewSession(
             }
         }
     }
-
-    private companion object {
-        const val KEY_REVEALS = "revealsSeen"
-    }
 }
+
+/** Reveals counted for the hint "Tap to reveal", in the UI hints ([HINT_PREFS]); "Show tips again" resets it. */
+internal const val REVEALS_SEEN_KEY = "revealsSeen"
 
 /** Order like the core's intervals: Again, Hard, Good, Easy. */
 private val GRADES = listOf(CardAnswer.Rating.AGAIN, CardAnswer.Rating.HARD, CardAnswer.Rating.GOOD, CardAnswer.Rating.EASY)

@@ -155,6 +155,11 @@ private fun ImageBlock(block: Block, ctx: BlockContext) {
                     .fillMaxWidth()
                     // Limit very tall images; on the answer, tapping opens the zoom view.
                     .heightIn(max = 220.dp)
+                    // The zoom tip points at the picture (only on the answer, where tapping enlarges).
+                    .then(
+                        if (ctx.zoomable) Modifier.tipTarget(TipTargetKeys.IMAGE, onTap = { ctx.onImageTap(bmp) }, aspect = bmp.width.toFloat() / bmp.height)
+                        else Modifier,
+                    )
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { ctx.onImageTap(bmp) },
             )
