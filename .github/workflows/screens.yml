@@ -12,6 +12,9 @@ name: Screenshots (before/after)
 # Pull requests from forks work the same way. The pull request's code is untrusted, so permissions are per job:
 # - Jobs that build or run it (apks, shots) get a read-only token, no secrets, no stored git credentials, and
 #   never write a cache: caches written here (run on the default branch) would be restored by later runs.
+#   This workflow writes no cache at all. Comment-triggered runs could not anyway, and a run from the Actions tab
+#   on the default branch would store a pull request's build in the default branch's cache. The SDK, the AVDs and
+#   the APK of the default branch come from the trusted warm-up workflow (warm-up.yml) and are only restored here.
 # - Only "ack" (reaction to the comment) and "publish" can write. They never check out or run code of the pull
 #   request. The screenshots are decoded in the read-only "collages" job; publish only checks and posts the
 #   finished collages (ci/screens_check.py).
@@ -80,7 +83,6 @@ jobs:
       number: ${{ steps.pr.outputs.number }}
       head: ${{ steps.pr.outputs.head }}
       base: ${{ steps.pr.outputs.base }}
-      fork: ${{ steps.pr.outputs.fork }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
@@ -98,9 +100,9 @@ jobs:
           # branch may have moved on since).
           base=$(gh api "repos/${{ github.repository }}/compare/$(jq -r .base.sha pr.json)...$head" --jq .merge_base_commit.sha)
           [[ "$head" =~ ^[0-9a-f]{40}$ && "$base" =~ ^[0-9a-f]{40}$ ]] || { echo "Unexpected commits: $head $base" >&2; exit 1; }
-          # Pull requests from forks are built too (read-only, see the top), but must not fill shared caches.
+          # Pull requests from forks are built too (read-only, see the top).
           fork=$([ "$(jq -r .head.repo.full_name pr.json)" = "${{ github.repository }}" ] && echo false || echo true)
-          { echo "number=$PR"; echo "head=$head"; echo "base=$base"; echo "fork=$fork"; } >> "$GITHUB_OUTPUT"
+          { echo "number=$PR"; echo "head=$head"; echo "base=$base"; } >> "$GITHUB_OUTPUT"
           echo "Pull request #$PR, head $head, base $base, fork: $fork"
       - name: Plan
         id: plan
@@ -122,7 +124,7 @@ jobs:
           path: plan/screens.json
           retention-days: 1
 
-  # Builds the pull request's code: read-only token, no credentials kept, caches only read for forks.
+  # Builds the pull request's code: read-only token, no credentials kept, caches only read.
   apks:
     needs: plan
     runs-on: ubuntu-latest
@@ -147,31 +149,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      # The runner image's SDK belongs to root; without this the cache cannot be restored into it.
-      - run: sudo chown -R "$USER" /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
-      - uses: actions/cache/restore@v6
-        id: sdk-cache
+      # SDK platform and build tools (versions in the action), restored from the default branch's cache.
+      - name: Android SDK
+        uses: ./tools/.github/actions/android-sdk
         with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-37.1
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-          key: android-sdk-37.1-bt37.0.0
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: "platforms;android-37.1 build-tools;37.0.0"
-      # Saved right away, before any code of the pull request has run, and never for forks.
-      - uses: actions/cache/save@v6
-        if: steps.sdk-cache.outputs.cache-hit != 'true' && needs.plan.outputs.fork != 'true'
-        with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-37.1
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-          key: android-sdk-37.1-bt37.0.0
+          save: "false"
       - uses: gradle/actions/setup-gradle@v6
         with:
-          # Gradle's cache is saved after the build; a fork's build must not write it (default branch scope).
-          cache-read-only: ${{ needs.plan.outputs.fork == 'true' || github.ref_name != github.event.repository.default_branch }}
-      # Built only if no APK of the same sources is cached; the base side is usually cached after the first run.
+          # Gradle's cache would be saved after the pull request's build: only read (see the top).
+          cache-read-only: true
+      # Built only if no APK of the same sources is cached; the base side is cached when the pull request branched
+      # off a commit the warm-up workflow (warm-up.yml) has seen.
       # Neutral built-in account: it prefills the sign-in form in the screenshots; nothing is contacted.
       - name: APK before
         id: before
@@ -181,7 +169,7 @@ jobs:
           sync-endpoint: https://sync.example.org/
           sync-user: demo
           sync-password: demo
-          save: ${{ needs.plan.outputs.fork != 'true' }}
+          save: "false"
       - name: APK after
         id: after
         uses: ./tools/.github/actions/debug-apk
@@ -190,7 +178,7 @@ jobs:
           sync-endpoint: https://sync.example.org/
           sync-user: demo
           sync-password: demo
-          save: ${{ needs.plan.outputs.fork != 'true' }}
+          save: "false"
       - name: Collect
         run: mkdir -p apks && cp "${{ steps.before.outputs.apk }}" apks/before.apk && cp "${{ steps.after.outputs.apk }}" apks/after.apk
       - uses: actions/upload-artifact@v7
@@ -243,6 +231,9 @@ jobs:
           yes | sdkmanager --install "cmdline-tools;22.0" > /dev/null
           yes | "$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager" --install emulator "$SYSTEM_IMAGE" > /dev/null
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      # The AVD with its quick-boot snapshot, stored by the trusted warm-up workflow (warm-up.yml) on the default
+      # branch; this job only reads the cache. The paths must stay exactly as there (the cache version depends on
+      # them).
       - name: AVD cache
         uses: actions/cache/restore@v6
         id: avd-cache
@@ -252,49 +243,28 @@ jobs:
             ~/.android/adbkey
             ~/.android/adbkey.pub
           key: ${{ matrix.cache }}
-      # The round watch normally finds the AVD of the tests workflow in the cache; the other emulators exist
-      # only here. Cold boot once, later runs resume from the quick-boot snapshot.
-      - name: Create AVD and snapshot
+      # Not cached yet (a new emulator, or the warm-up has not run): the boot below starts it cold. Nothing is
+      # stored, so there is no point in taking a snapshot first and booting a second time.
+      - name: Create AVD
         if: steps.avd-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 20
         env:
+          PROFILE: ${{ matrix.profile }}
           AVD_CONFIG: ${{ matrix.config }}
-        run: |
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$ANDROID_HOME/cmdline-tools/22.0/bin/avdmanager" create avd -n wear -k "$SYSTEM_IMAGE" -d "${{ matrix.profile }}" --force
-          # Overrides of the device profile (ci/screens_config.py), e.g. the panel size of the upright watch.
-          for setting in $AVD_CONFIG; do
-            sed -i "/^${setting%%=*} *=/d" "$ANDROID_AVD_HOME/wear.avd/config.ini"
-            echo "$setting" >> "$ANDROID_AVD_HOME/wear.avd/config.ini"
-          done
-          cat "$ANDROID_AVD_HOME/wear.avd/config.ini"
-          adb start-server
-          emulator -avd wear $EMULATOR_OPTIONS > emulator-cold.log 2>&1 &
-          adb wait-for-device
-          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-            sleep 10; tail -n 2 emulator-cold.log
-          done
-          sleep 20
-          adb emu kill
-          while pgrep -f qemu-system > /dev/null; do sleep 2; done
-      # Before the pull request's APKs run, and never for forks.
-      - name: Save AVD cache
-        if: steps.avd-cache.outputs.cache-hit != 'true' && needs.plan.outputs.fork != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ~/.android/avd
-            ~/.android/adbkey
-            ~/.android/adbkey.pub
-          key: ${{ matrix.cache }}
+        run: bash ci/create_avd.sh "$SYSTEM_IMAGE" "$PROFILE" "$AVD_CONFIG"
       - name: Boot emulator
         timeout-minutes: 15
         run: |
+          start=$(date +%s)
           emulator -avd wear $EMULATOR_OPTIONS -no-snapshot-save > emulator.log 2>&1 &
           adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
-          adb shell settings put global auto_time 0
-          adb shell cmd alarm set-time "$(date +%s%3N)"
+          # "snapshot" only if the emulator loaded one: a cached AVD whose snapshot no longer loads boots cold.
+          kind=$(grep -q "Successfully loaded snapshot" emulator.log && echo snapshot || echo cold)
+          echo "boot ($kind, AVD cache hit: ${{ steps.avd-cache.outputs.cache-hit == 'true' }}): $(( $(date +%s) - start )) s" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          # A snapshot resumes with the clock of the moment it was taken (possibly weeks ago); the due cards of the
+          # demo collection depend on the date.
+          bash ci/emulator_clock.sh
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0

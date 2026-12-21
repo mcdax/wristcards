@@ -1,0 +1,63 @@
+name: Android SDK of the build (cached)
+description: >-
+  Installs the SDK platform and build tools the Gradle build needs (compileSdk and buildToolsVersion in
+  app/build.gradle.kts), restored from the Actions cache when possible. The versions are defined here only; the jobs
+  of tests.yml, screens.yml and warm-up.yml that build the app use this action. ci.yml (release builds) installs
+  the same packages without any cache.
+
+inputs:
+  save:
+    description: >-
+      "false" to only read the cache. A fresh download is stored right away, before any code of the checkout has
+      run; jobs whose runs must not fill shared caches (see the workflows) pass "false".
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # The one place for the versions; the cache key follows from them.
+    - name: SDK versions
+      id: sdk
+      shell: bash
+      run: |
+        platform=37.1
+        build_tools=37.0.0
+        {
+          echo "root=/usr/local/lib/android/sdk"
+          echo "platform=android-$platform"
+          echo "build-tools=$build_tools"
+          echo "key=android-sdk-$platform-bt$build_tools"
+        } >> "$GITHUB_OUTPUT"
+    # The runner image's SDK belongs to root; without this the cache cannot be restored into it. Only the two
+    # parent directories and the versions of the build change owner (a recursive chown over all preinstalled
+    # versions took 45-73 s).
+    - name: Make the SDK versions of the build writable
+      shell: bash
+      env:
+        SDK: ${{ steps.sdk.outputs.root }}
+        PLATFORM: ${{ steps.sdk.outputs.platform }}
+        BUILD_TOOLS: ${{ steps.sdk.outputs.build-tools }}
+      run: |
+        sudo chown "$USER" "$SDK/platforms" "$SDK/build-tools"
+        for dir in "$SDK/platforms/$PLATFORM" "$SDK/build-tools/$BUILD_TOOLS"; do
+          if [ -e "$dir" ]; then sudo chown -R "$USER" "$dir"; fi
+        done
+    # The cache version depends on the paths as written, so restore and save use the same two lines.
+    - uses: actions/cache/restore@v6
+      id: cache
+      with:
+        path: |
+          ${{ steps.sdk.outputs.root }}/platforms/${{ steps.sdk.outputs.platform }}
+          ${{ steps.sdk.outputs.root }}/build-tools/${{ steps.sdk.outputs.build-tools }}
+        key: ${{ steps.sdk.outputs.key }}
+    - uses: android-actions/setup-android@v4
+      with:
+        packages: "platforms;${{ steps.sdk.outputs.platform }} build-tools;${{ steps.sdk.outputs.build-tools }}"
+    - uses: actions/cache/save@v6
+      if: steps.cache.outputs.cache-hit != 'true' && inputs.save == 'true'
+      with:
+        path: |
+          ${{ steps.sdk.outputs.root }}/platforms/${{ steps.sdk.outputs.platform }}
+          ${{ steps.sdk.outputs.root }}/build-tools/${{ steps.sdk.outputs.build-tools }}
+        key: ${{ steps.sdk.outputs.key }}
