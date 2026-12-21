@@ -68,7 +68,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -114,6 +113,9 @@ internal const val HINT_PREFS = "ui_hints"
 
 /** Touches starting this soon after a tip appears are swallowed without closing it (see TipOverlay). */
 private const val TIP_GRACE_MS = 400L
+
+/** Height of a tip's button (48 dp touch target plus its gap to the text). */
+private val TIP_BUTTON_HEIGHT = 52.dp
 
 /** How long a chosen tip may wait for its target before the screen drops it (unseen). */
 internal const val TIP_LOST_MS = 600L
@@ -312,11 +314,8 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
     val blur = with(density) { remember(density) { BlurEffect(6.dp.toPx(), 6.dp.toPx(), TileMode.Decal) } }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { host = it }) {
         val area = with(density) { Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()) }
-        // Height the tip's text and button need (measured by TipOverlay); the layout gives up the ring if the space
-        // next to the target is smaller.
-        var needed by remember(frame?.tip) { androidx.compose.runtime.mutableFloatStateOf(0f) }
         val layout = if (showing && frame != null) {
-            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density, needed)
+            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density)
         } else null
         val sharp = layout?.hole
         Box(
@@ -346,7 +345,6 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
                     frame,
                     layout!!,
                     onTarget = { long -> if (long) ringTarget?.longPress() else ringTarget?.tap() },
-                    onContentHeight = { needed = it },
                 )
             }
         }
@@ -361,9 +359,9 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
 internal class TipLayout(val ring: Rect?, val hole: Rect?, val hit: Rect?, val anchor: Rect?, val textTop: Float, val textBottom: Float)
 
 /**
- * Lays out a tip. A target the round display leaves no room to ring, or one that leaves less room next to it than
- * the tip's text and button need ([needed], at least 64 dp), is neither ringed nor kept sharp: the text then goes
- * over the dimmed screen (a tap on the target still works). So "Skip all tips" never hides below a short space.
+ * Lays out a tip. A target the round display leaves no room to ring, or one that leaves too little room next to it
+ * (64 dp for the text, or 40 dp plus the tip's button), is neither ringed nor kept sharp: the text then goes over the dimmed screen
+ * (a tap on the target still works). Longer text scrolls above the button, which always stays in view.
  */
 private fun tipLayout(
     frame: TipFrame,
@@ -372,7 +370,6 @@ private fun tipLayout(
     sharp: Rect?,
     round: Boolean,
     density: androidx.compose.ui.unit.Density,
-    needed: Float,
 ): TipLayout =
     with(density) {
         val width = area.width
@@ -385,7 +382,9 @@ private fun tipLayout(
         val gap = 10.dp.toPx()
         val pointed = if (ring != null && ringRect == null) null else (ringRect ?: sharp)
         val (top, bottom) = Tips.textArea(pointed ?: anchor, edge, height - edge, gap, frame.gapAbove.toPx())
-        if (pointed != null && bottom - top < maxOf(64.dp.toPx(), needed)) {
+        // Two lines of text at least (the rest scrolls), plus the button where the tip has one.
+        val minText = if (frame.action != null) 40.dp.toPx() + TIP_BUTTON_HEIGHT.toPx() else 64.dp.toPx()
+        if (pointed != null && bottom - top < minText) {
             val (allTop, allBottom) = Tips.textArea(anchor, edge, height - edge, gap)
             return TipLayout(null, null, ring, anchor, allTop, allBottom)
         }
@@ -393,7 +392,7 @@ private fun tipLayout(
     }
 
 @Composable
-private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Boolean) -> Unit, onContentHeight: (Float) -> Unit) {
+private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Boolean) -> Unit) {
     val c = LocalAnkiColors.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current
@@ -460,46 +459,50 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Bool
                 frame.decoration(this, TipGeometry(ringRect, textRect, anchor, round, phase()))
             },
     ) {
+        // The text scrolls if it is long; the tip's button stays below it, always in view.
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .offset { IntOffset(0, areaTop.roundToInt()) }
                 .fillMaxWidth()
-                .height(areaHeight)
-                .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
-                .verticalScroll(scroll),
+                .height(areaHeight),
         ) {
-            // At least as high as the area: short text sits in its middle, longer text scrolls.
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth().heightIn(min = areaHeight),
-            ) {
-            // Text and button at their own height, reported for the layout (tipLayout).
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().onSizeChanged { onContentHeight(it.height.toFloat()) },
-            ) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val space = maxHeight
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .onGloballyPositioned { coords -> overlay?.takeIf { it.isAttached }?.let { textRect = it.localBoundingBoxOf(coords) } }
-                        // Read out as soon as it appears; double tap closes it.
-                        .semantics(mergeDescendants = true) {
-                            liveRegion = LiveRegionMode.Polite
-                            onClick(label = closeLabel) {
-                                frame.onDismiss()
-                                true
-                            }
-                        },
+                        .fillMaxSize()
+                        .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
+                        .verticalScroll(scroll),
                 ) {
-                    frame.texts(this, phase)
+                    // At least as high as its space: short text sits in its middle, longer text scrolls.
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = space),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { coords -> overlay?.takeIf { it.isAttached }?.let { textRect = it.localBoundingBoxOf(coords) } }
+                                // Read out as soon as it appears; double tap closes it.
+                                .semantics(mergeDescendants = true) {
+                                    liveRegion = LiveRegionMode.Polite
+                                    onClick(label = closeLabel) {
+                                        frame.onDismiss()
+                                        true
+                                    }
+                                },
+                        ) {
+                            frame.texts(this, phase)
+                        }
+                    }
                 }
-                frame.action?.let { TipButton(it, side) }
             }
-            }
+            frame.action?.let { TipButton(it, side) }
         }
     }
 }
