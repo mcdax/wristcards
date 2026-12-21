@@ -10,6 +10,7 @@
     <string name="show_more">Показать дополнение</string>
     <string name="rating_failed">Не удалось оценить</string>
     <string name="upload_required">Нужна полная выгрузка — остановлено. Проверьте на компьютере.</string>
+    <string name="sync_error_endpoint_switch">Сервер попытался перенести синхронизацию на другой адрес. Синхронизация остановлена.</string>
     <string name="unknown_sync">Неизвестный результат синхронизации: %1$s</string>
 
     <string name="settings">Настройки</string>

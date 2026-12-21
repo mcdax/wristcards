@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 
 from anki.collection import Collection
@@ -24,6 +25,7 @@ from anki.sync_pb2 import SyncCollectionResponse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tips import TIPS, hints_xml  # noqa: E402
+import sync_redirect  # noqa: E402
 
 SERIAL, ENDPOINT, CREDENTIALS, DEMO = sys.argv[1:5]
 USER, PASSWORD = CREDENTIALS.split(":", 1)
@@ -726,6 +728,59 @@ def failed_sign_in():
             raise Failure(f"{what}: the stored preferences contain the markers {found}")
         if app_prefs("sync_auth") != stored_before:
             raise Failure(f"{what}: the stored account changed after a failed sign-in")
+
+
+def endpoint_switch_refused():
+    # A server that moves the sync to another address (HTTP 308 on the sync's first request, which the core follows
+    # to any host): the sync fails with a sentence saying so, the stored address stays, and the log has only the
+    # class. The other address is the CI server on its own port: another server for the app, while the data stays
+    # in CI. Sign-ins go through to the CI server. Afterwards the account is the CI server again.
+    server_label = "Server URL (empty = AnkiWeb)"
+    stopped = r"^The server tried to move the sync to another address\. Sync stopped\.$"
+
+    def sign_in(server):
+        open_settings(r"^Sync")
+        tap(scroll_to(r"^Server & account$"))
+        type_into(server_label, server)
+        type_into("User", USER)
+        type_into("Password", PASSWORD, masked=True)
+        tap(scroll_to(r"^Sign in$"))
+        end = time.time() + 90
+        while f'name="endpoint">{server}<' not in app_prefs("sync_auth"):
+            if time.time() > end:
+                raise Failure(f"no account with the server {server!r} stored; visible: {[n[0] for n in ui() if n[0]]}")
+            time.sleep(1)
+
+    open_settings(r"^Sync")
+    tap(scroll_to(r"^Server & account$"))
+    ci_server = form_field(server_label)[0]
+    watch_host = urllib.parse.urlsplit(ci_server).hostname
+    redirector, port = sync_redirect.start(ENDPOINT, ci_server)
+    moving = f"http://{watch_host}:{port}/"
+    try:
+        sign_in(moving)
+        for attempt in ("first sync", "second sync"):
+            sh("logcat -c")
+            start()
+            if sync_outcome():
+                raise Failure(f"{attempt}: the sync succeeded although the server moved it to another address")
+            wait_for(stopped)
+            if f'name="endpoint">{moving}<' not in (stored := app_prefs("sync_auth")):
+                found = re.search(r'name="endpoint">([^<]*)<', stored)
+                raise Failure(f"{attempt}: the stored server is {found and found.group(1)!r}, want {moving!r}")
+            log = sh("logcat -d -s Wristcards:*")
+            if "sync stopped: endpoint switch refused" not in log:
+                raise Failure(f"{attempt}: no log line 'sync stopped: endpoint switch refused'; log: {log[-800:]!r}")
+            if found := [a for a in (f":{port}", ci_server, watch_host) if a in log]:
+                raise Failure(f"{attempt}: the app's log names the addresses {found}")
+    finally:
+        redirector.shutdown()
+        sign_in(ci_server)
+        start()
+        if not sync_outcome():
+            raise Failure(f"sync with the CI server failed after signing in again; visible: {[n[0] for n in ui() if n[0]]}")
+
+
 def absent(pattern, seconds=3, desc=False):
     """Fails if a node matching `pattern` shows up within `seconds`."""
     end = time.time() + seconds
@@ -1247,6 +1302,7 @@ step("back to decks is reachable after the last card", done_back_reachable)
 step("background sync brings changes from elsewhere", background_sync)
 step("eye button shows and hides the password", password_eye)
 step("a failed sign-in shows and logs only its error class", failed_sign_in)
+step("a server cannot move the sync to another address", endpoint_switch_refused)
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
 step("\"Show tips again\" brings the tips back", tips_shown_again)

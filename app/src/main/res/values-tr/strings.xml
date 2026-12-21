@@ -10,6 +10,7 @@
     <string name="show_more">Ekstrayı göster</string>
     <string name="rating_failed">Puanlama başarısız</string>
     <string name="upload_required">Tam yükleme gerekli — durduruldu. Lütfen bilgisayarda kontrol edin.</string>
+    <string name="sync_error_endpoint_switch">Sunucu eşitlemeyi başka bir adrese taşımaya çalıştı. Eşitleme durduruldu.</string>
     <string name="unknown_sync">Bilinmeyen eşitleme sonucu: %1$s</string>
 
     <string name="settings">Ayarlar</string>

@@ -10,6 +10,7 @@
     <string name="show_more">Extra zeigen</string>
     <string name="rating_failed">Bewerten fehlgeschlagen</string>
     <string name="upload_required">Vollständiger Upload nötig – abgebrochen. Bitte am Computer prüfen.</string>
+    <string name="sync_error_endpoint_switch">Der Server wollte die Synchronisierung an eine andere Adresse verlegen. Synchronisierung abgebrochen.</string>
     <string name="unknown_sync">Unbekanntes Sync-Ergebnis: %1$s</string>
 
     <string name="settings">Einstellungen</string>

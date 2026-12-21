@@ -237,3 +237,55 @@ private fun percentEncoded(raw: String, allowed: String): String? {
     val encoded = out.toString()
     return encoded.takeUnless { Regex("%(?![0-9A-Fa-f]{2})").containsMatchIn(it) }
 }
+
+/**
+ * Whether the app may keep using [returned], an endpoint the server named during a sync, instead of [requested],
+ * the endpoint it sent the sync to (both as stored: "" for AnkiWeb, otherwise a [checkSyncUrl] address).
+ *
+ * Allowed:
+ * - the same server: same scheme, host and port (an explicit default port counts as no port); the path may differ;
+ * - an upgrade from `http` to `https` on the same host and the same port (both without a port also counts);
+ * - AnkiWeb moving the sync to its own hosts: [requested] is AnkiWeb (empty, or an `https` host `ankiweb.net` /
+ *   `*.ankiweb.net` on the default port) and [returned] is such a host too. This is the normal case: on the first
+ *   sync AnkiWeb names the numbered sync host responsible for the account, and may name another one later.
+ *
+ * Everything else is refused, also any [returned] that [checkSyncUrl] would not accept from the phone (user info,
+ * query, fragment, odd characters, numeric hosts other than dotted IPv4). Hosts are compared in their ASCII form, so
+ * an international look-alike name (`ankiwеb.net` with a Cyrillic `е`) is a different host, and so is a trailing dot
+ * (`ankiweb.net.`) or a suffix (`ankiweb.net.example.com`). IP literals are compared as text: `[::1]` and
+ * `[0:0:0:0:0:0:0:1]` count as different, which only ever refuses.
+ */
+fun endpointSwitchAllowed(requested: String, returned: String): Boolean {
+    val from = originOf(requested, SyncUrlMode.MANUAL) ?: return false
+    val to = originOf(returned, SyncUrlMode.PHONE) ?: return false
+    if (from == to) return true
+    if (from.scheme == "http" && to.scheme == "https" && from.host == to.host) {
+        if (from.port == to.port || (from.port == 80 && to.port == 443)) return true
+    }
+    return from.isAnkiWeb && to.isAnkiWeb
+}
+
+/** The core's endpoint when none is set (`HttpSyncClient::new` in rslib). */
+private const val ANKIWEB_DEFAULT_ENDPOINT = "https://sync.ankiweb.net/"
+
+private data class Origin(val scheme: String, val host: String, val port: Int) {
+    val isAnkiWeb: Boolean
+        get() = scheme == "https" && port == 443 && (host == "ankiweb.net" || host.endsWith(".ankiweb.net"))
+}
+
+/** Scheme, host and effective port of [endpoint] after [checkSyncUrl]; "" is AnkiWeb; null if refused. */
+private fun originOf(endpoint: String, mode: SyncUrlMode): Origin? {
+    val url = when (val check = checkSyncUrl(endpoint, mode)) {
+        is SyncUrlCheck.Ok -> check.url.ifEmpty { ANKIWEB_DEFAULT_ENDPOINT }
+        is SyncUrlCheck.Refused -> return null
+    }
+    val scheme = url.substringBefore("://")
+    val authority = url.substringAfter("://").substringBefore('/').substringAfterLast('@')
+    val (host, port) = if (authority.startsWith("[")) {
+        authority.substringBefore(']') + "]" to authority.substringAfter(']').removePrefix(":")
+    } else {
+        authority.substringBefore(':') to authority.substringAfter(':', "")
+    }
+    val defaultPort = if (scheme == "https") 443 else 80
+    return Origin(scheme, host, port.toIntOrNull() ?: defaultPort)
+}

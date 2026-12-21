@@ -10,6 +10,7 @@
     <string name="show_more">Afficher l\'extra</string>
     <string name="rating_failed">Échec de la notation</string>
     <string name="upload_required">Envoi complet requis — arrêté. Vérifiez sur l\'ordinateur.</string>
+    <string name="sync_error_endpoint_switch">Le serveur a tenté de déplacer la synchro vers une autre adresse. Synchro arrêtée.</string>
     <string name="unknown_sync">Résultat de synchro inconnu : %1$s</string>
 
     <string name="settings">Réglages</string>
