@@ -150,4 +150,25 @@
     <string name="full_upload_confirm">Усе одно завантажити</string>
     <string name="welcome_text">Увійдіть на сервер синхронізації Anki, щоб вчити картки.</string>
     <string name="card_image">Зображення</string>
+    <string name="tip_pane">Підказка</string>
+    <string name="tip_decks_title">Торкніться колоди, щоб учити</string>
+    <string name="tip_decks_body">Довге утримання: закріпити або приховати</string>
+    <string name="tip_decks_sync">Потягніть униз: синхронізувати</string>
+    <string name="tip_skip_all">Пропустити всі підказки</string>
+    <string name="tip_swipe_title">Свайп — оцінити</string>
+    <string name="tip_swipe_body">або торкніться кнопки</string>
+    <string name="tip_swipe_left_spoken">Проведіть ліворуч: %1$s</string>
+    <string name="tip_swipe_right_spoken">Проведіть праворуч: %1$s</string>
+    <string name="tip_undo_title">Оцінили помилково?</string>
+    <string name="tip_undo_body">Торкніться ↶, щоб скасувати</string>
+    <string name="tip_undo_spoken">Торкніться стрілки скасування внизу, щоб скасувати оцінку</string>
+    <string name="tip_back_title">Свайп від лівого краю — назад</string>
+    <string name="tip_back_body">або натисніть кнопку «Назад»</string>
+    <string name="tip_zoom_title">Торкніться зображення, щоб збільшити</string>
+    <string name="tip_zoom_body">потім обертайте коронку для масштабу</string>
+    <string name="tip_complication_title">Картки до повторення на циферблаті</string>
+    <string name="tip_complication_body">Довго утримуйте циферблат › Редагувати › Wristcards</string>
+    <string name="tip_got_it">Зрозуміло</string>
+    <string name="set_show_tips">Показати підказки знову</string>
+    <string name="tips_reset_done">Підказки з\'являться знову</string>
 </resources>

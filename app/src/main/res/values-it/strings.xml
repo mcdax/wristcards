@@ -146,4 +146,25 @@
     <string name="full_upload_confirm">Carica comunque</string>
     <string name="welcome_text">Accedi al tuo server di sincronizzazione Anki per studiare le tue carte.</string>
     <string name="card_image">Immagine</string>
+    <string name="tip_pane">Suggerimento</string>
+    <string name="tip_decks_title">Tocca un mazzo per studiare</string>
+    <string name="tip_decks_body">Tieni premuto: fissa o nascondi</string>
+    <string name="tip_decks_sync">Trascina giù: sincronizza</string>
+    <string name="tip_skip_all">Salta tutti i suggerimenti</string>
+    <string name="tip_swipe_title">Scorri per valutare</string>
+    <string name="tip_swipe_body">o tocca un pulsante</string>
+    <string name="tip_swipe_left_spoken">Scorri a sinistra: %1$s</string>
+    <string name="tip_swipe_right_spoken">Scorri a destra: %1$s</string>
+    <string name="tip_undo_title">Valutato per errore?</string>
+    <string name="tip_undo_body">Tocca ↶ per annullare</string>
+    <string name="tip_undo_spoken">Tocca la freccia Annulla in basso per ritirare la valutazione</string>
+    <string name="tip_back_title">Scorri dal bordo sinistro per tornare indietro</string>
+    <string name="tip_back_body">o premi il tasto Indietro</string>
+    <string name="tip_zoom_title">Tocca l\'immagine per ingrandirla</string>
+    <string name="tip_zoom_body">poi ruota la corona per lo zoom</string>
+    <string name="tip_complication_title">Carte da ripassare sul quadrante</string>
+    <string name="tip_complication_body">Tieni premuto il quadrante › Modifica › Wristcards</string>
+    <string name="tip_got_it">Ho capito</string>
+    <string name="set_show_tips">Mostra di nuovo i suggerimenti</string>
+    <string name="tips_reset_done">I suggerimenti verranno mostrati di nuovo</string>
 </resources>

@@ -23,6 +23,8 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `DeckListScreen.kt`, `DeckListPrefs.kt` | Deck list, legend, conflict prompt; filtering/pinning/collapsing. |
 | | `ReviewScreen.kt` | Study view: gestures, rating buttons, overlay with undo, done screen. |
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
+| | `Tips.kt` | Intro mode: which one-time tip shows on which screen visit, which gestures a tip lets through, where its text goes. Pure functions, covered by the JVM tests. |
+| | `TipOverlay.kt` | Intro mode on screen: seen tips (`TipStore`, in the UI hints next to the reveal counter), targets measured from the layout (`tipTarget`), the overlay (`TipHost`: blur/scrim, ring, text, touch handling) and the six tips. |
 | | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |
 | | `FlatTransformation.kt`, `ScrollBar.kt` | Lists without edge effects and a straight scroll bar on displays that are not round. |
 | | `DueComplication.kt` | Watch-face complication (stored numbers, fresh while the app is running, at the next visible intraday count change, after 2 h or once the Anki day rolls over). |

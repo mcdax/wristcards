@@ -43,16 +43,38 @@ def dims(size):
     return size if isinstance(size, tuple) else (size, size)
 
 
+def node_bounds(pattern):
+    """Bounds (x1, y1, x2, y2) of the first node whose text matches, or None."""
+    sh("uiautomator dump /sdcard/screens.xml >/dev/null")
+    for n in ET.fromstring(sh("cat /sdcard/screens.xml")).iter("node"):
+        if re.search(pattern, n.get("text", "")):
+            return tuple(map(int, re.findall(r"\d+", n.get("bounds"))))
+    return None
+
+
+def settled_bounds(pattern, tries=6):
+    """Like node_bounds, but only once the node stands still: a list still settling after a swipe would move
+    another row under the tap (seen on the square watch: a deck opened instead of the settings)."""
+    last = node_bounds(pattern)
+    for _ in range(tries):
+        if last is None:
+            return None
+        time.sleep(0.3)
+        now = node_bounds(pattern)
+        if now == last:
+            return now
+        last = now
+    return last
+
+
 def tap_text(pattern, size):
     """Taps the first node whose text matches; scrolls down a bit at a time until it shows up.
     Up to 25 steps: long settings pages with large font on a small watch need more than 10."""
     width, height = dims(size)
     for _ in range(25):
-        sh("uiautomator dump /sdcard/screens.xml >/dev/null")
-        for n in ET.fromstring(sh("cat /sdcard/screens.xml")).iter("node"):
-            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
-            if not re.search(pattern, n.get("text", "")):
-                continue
+        found = settled_bounds(pattern)
+        if found:
+            x1, y1, x2, y2 = found
             # Tap the part of the node that lies well inside the round display (a button at the bottom edge
             # may be half outside); if none of it does, scroll and look again.
             top, bottom = max(y1, int(height * 0.15)), min(y2, int(height * 0.85))
