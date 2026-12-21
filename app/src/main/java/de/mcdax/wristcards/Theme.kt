@@ -120,8 +120,8 @@ fun AnkiTheme(colors: AnkiColors, content: @Composable () -> Unit) {
         // Wear Material 3's own type scale and shapes: the deck list and the rating buttons take their label
         // styles (labelMedium 15/18 sp, labelSmall) and corner radii from here.
         // Font weight: every button label is medium (Material's label styles: rating, edge, undo, conflict, "Back"
-        // and settings buttons); all other text is normal, also where it borrows a label style (deck rows and their
-        // counts) and the titles of the finished, error and conflict screens.
+        // and settings buttons) and so are the titles of the finished and error screens; all other text is normal,
+        // also where it borrows a label style (deck rows and their counts).
         typography = Typography(),
         shapes = Shapes(),
     ) {

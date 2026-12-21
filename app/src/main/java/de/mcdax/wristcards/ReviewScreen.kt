@@ -627,8 +627,8 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
                 if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
                 color = scheme.onSurface,
                 fontSize = 16.sp,
-                // Normal weight: medium is for button labels (see AnkiTheme).
-                fontWeight = FontWeight.Normal,
+                // Titles and button labels in medium weight, other text normal (see AnkiTheme).
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             )
         }

@@ -58,7 +58,7 @@ internal fun ErrorNote(title: String, detail: String?, onRetry: () -> Unit, onBa
     val scheme = MaterialTheme.colorScheme
     EdgeButtonPage(stringResource(R.string.retry), onRetry) {
         Text("⚠", color = scheme.error, fontSize = 24.sp)
-        Text(title, color = scheme.onSurface, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Text(title, color = scheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         detail?.let {
             Text(it, color = scheme.onSurfaceVariant, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
