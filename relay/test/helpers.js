@@ -8,16 +8,17 @@ import { encodeB64url, sidForToken } from "../src/protocol.js";
 export const ORIGIN = "https://wristcards-setup.pages.dev";
 export const BASE = "https://relay.test";
 
-let lastIp = 0;
-/** A client address no other test uses. */
-export function freshIp() {
-  lastIp++;
-  return `198.51.${(lastIp >> 8) & 255}.${lastIp & 255}`;
-}
-
 /** @param {number} n */
 export function randomBytes(n) {
   return crypto.getRandomValues(new Uint8Array(n));
+}
+
+/**
+ * A random client address in 10.0.0.0/8. Random rather than counted, so that no two tests share an address and
+ * its rate-limit counts, not even tests in different files (a counter would start at the same address in each).
+ */
+export function freshIp() {
+  return `10.${[...randomBytes(3)].join(".")}`;
 }
 
 /** A new session: token, its text form and the sid derived from it. */

@@ -1,11 +1,13 @@
 // @ts-check
-// Constants and pure helpers of the setup protocol, version 1 (see ../PROTOCOL.md).
+// Constants and small helpers of the setup protocol, version 1 (see ../PROTOCOL.md).
 // No crypto on the envelope here: the relay never opens or builds one.
 
 /** Seconds a session lives after it was created. Never extended. */
 export const SESSION_SECONDS = 600;
 /** Exact size of an envelope; the relay accepts 1..ENVELOPE_MAX bytes and stores them unchanged. */
 export const ENVELOPE_MAX = 4096;
+/** Milliseconds the front Worker waits for a whole POST body before it answers 408. */
+export const BODY_TIMEOUT_MS = 10_000;
 /** Largest text frame the watch may send (`ack`, `cancel`). */
 export const FRAME_MAX = 64;
 /** When an alarm handler fails, it tries again after this many milliseconds. */
@@ -124,6 +126,43 @@ export function pageOrigins(value) {
  */
 export function secondsLeft(expires, now) {
   return Math.min(SESSION_SECONDS, Math.max(0, Math.ceil((expires - now) / 1000)));
+}
+
+/**
+ * Reads a body up to `max` bytes. Stops reading as soon as more arrive, or once `ms` milliseconds have passed
+ * without the end of the body (no deadline when `ms` is absent).
+ * @param {ReadableStream<Uint8Array> | null} stream
+ * @param {number} max
+ * @param {number} [ms]
+ * @returns {Promise<Uint8Array | "too large" | "too slow">}
+ */
+export async function readCapped(stream, max, ms) {
+  if (stream === null) return new Uint8Array(0);
+  const reader = stream.getReader();
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  /** @type {Promise<"too slow"> | null} */
+  const late = ms === undefined ? null : new Promise((resolve) => (timer = setTimeout(() => resolve("too slow"), ms)));
+  const out = new Uint8Array(max);
+  let length = 0;
+  try {
+    for (;;) {
+      const next = await (late ? Promise.race([reader.read(), late]) : reader.read());
+      if (next === "too slow") {
+        reader.cancel().catch(() => {});
+        return next;
+      }
+      if (next.done) return out.slice(0, length);
+      if (length + next.value.length > max) {
+        reader.cancel().catch(() => {});
+        return "too large";
+      }
+      out.set(next.value, length);
+      length += next.value.length;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

@@ -1,4 +1,4 @@
-// Routing, method checks, common headers, CORS and the origin rule (PROTOCOL.md 1.5).
+// Routing, method checks, common headers, CORS and the origin rule (PROTOCOL.md, section 5).
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index.js";
@@ -28,6 +28,11 @@ describe("routing", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("ok");
     expectCommonHeaders(res);
+    // HEAD as well (uptime monitors use it), without a body.
+    const head = await call("/v1/health", { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    expectCommonHeaders(head);
   });
 
   it("answers unknown paths with 404", async () => {

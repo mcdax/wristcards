@@ -1,7 +1,8 @@
 // @ts-check
 // One setup session: holds at most one envelope for at most SESSION_SECONDS and hands it to the watch socket.
 // Reached only through the front Worker (index.js), which has already checked the sid, the token, the origin
-// and the rate limits. The object never sees a token. State lives in storage only (the object hibernates).
+// and the rate limits, and has read the whole POST body. The object never sees a token. State lives in storage
+// only (the object hibernates).
 import { DurableObject } from "cloudflare:workers";
 import {
   ALARM_RETRY_MS,
@@ -12,6 +13,7 @@ import {
   ENVELOPE_MAX,
   FRAME_MAX,
   SESSION_SECONDS,
+  readCapped,
   secondsLeft,
   sha256Hex,
 } from "./protocol.js";
@@ -105,9 +107,10 @@ export class SetupSession extends DurableObject {
 
   /** @param {Request} request */
   async message(request) {
-    // The body first, with a hard cap; Content-Length is not trusted.
+    // The body first, with a hard cap. The front Worker has read and checked it already (with a deadline, so a
+    // slow upload never keeps this object busy); the object does not rely on that. Content-Length is not trusted.
     const body = await readCapped(request.body, ENVELOPE_MAX);
-    if (body === "too large") return reply(413);
+    if (typeof body === "string") return reply(413);
     if (body.length === 0) return reply(400);
     const digest = await sha256Hex(body);
 
@@ -232,28 +235,5 @@ function closeQuietly(ws, code, reason) {
     ws.close(code, reason);
   } catch {
     // already closing or closed
-  }
-}
-
-/**
- * Reads a body up to `max` bytes; stops reading as soon as more arrive.
- * @param {ReadableStream<Uint8Array> | null} stream
- * @param {number} max
- * @returns {Promise<Uint8Array | "too large">}
- */
-async function readCapped(stream, max) {
-  if (stream === null) return new Uint8Array(0);
-  const reader = stream.getReader();
-  const out = new Uint8Array(max);
-  let length = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return out.slice(0, length);
-    if (length + value.length > max) {
-      reader.cancel().catch(() => {});
-      return "too large";
-    }
-    out.set(value, length);
-    length += value.length;
   }
 }

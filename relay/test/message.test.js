@@ -1,9 +1,11 @@
-// The page side: posting the envelope, retries, conflicts, races, sizes and cancel (PROTOCOL.md 1.5, 1.6).
+// The page side: posting the envelope, retries, conflicts, races, sizes, slow bodies and cancel (PROTOCOL.md,
+// sections 5.2 and 6).
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import worker from "../src/index.js";
+import { BODY_TIMEOUT_MS } from "../src/protocol.js";
 import {
-  ORIGIN, changeMeta, envelope, newSession, post, sameBytes, status, stored, watch,
+  ORIGIN, changeMeta, envelope, newSession, post, sameBytes, status, stored, stub, watch,
 } from "./helpers.js";
 
 /** A request body the test hands over piece by piece, to act while the relay is still reading it. */
@@ -15,6 +17,22 @@ function slowBody() {
 
 /** Gives the relay time to process what is in flight. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+const untouchable = { idFromName() { throw new Error("object touched"); }, get() { throw new Error("object touched"); } };
+
+/**
+ * A POST of `body` with the page's headers, for calling the Worker's `fetch` directly with a hand-made `env`.
+ * @param {string} sid
+ * @param {BodyInit} body
+ * @param {Record<string, string>} [extra]
+ */
+function postRequest(sid, body, extra = {}) {
+  return new Request(`https://relay.test/v1/sessions/${sid}/message`, {
+    method: "POST",
+    body,
+    headers: { Origin: ORIGIN, "Content-Type": "application/octet-stream", ...extra },
+  });
+}
 
 describe("happy path", () => {
   it("delivers the envelope unchanged and keeps a tombstone after ack", async () => {
@@ -194,28 +212,50 @@ describe("sizes and types", () => {
 
   it("refuses a Content-Length above the cap before the body reaches the session object", async () => {
     const s = await newSession();
-    const untouchable = { idFromName() { throw new Error("object touched"); }, get() { throw new Error("object touched"); } };
-    const request = new Request(`https://relay.test/v1/sessions/${s.sid}/message`, {
-      method: "POST",
-      body: new Uint8Array(5000),
-      headers: { Origin: ORIGIN, "Content-Type": "application/octet-stream", "Content-Length": "5000" },
-    });
+    const request = postRequest(s.sid, new Uint8Array(5000), { "Content-Length": "5000" });
     const res = await worker.fetch(request, /** @type {any} */ ({ SESSIONS: untouchable, PAGE_ORIGINS: env.PAGE_ORIGINS }));
     expect(res.status).toBe(413);
   });
 
-  it("does not trust a Content-Length that is smaller than the body", async () => {
+  it("refuses more than 4096 bytes whatever Content-Length says, and stores nothing", async () => {
     const s = await newSession();
     const { socket } = await watch(s);
     await socket?.next();
-    // Claims 100 bytes, sends 5000. The runtime may refuse such a request itself; in no case is anything stored.
-    const slow = slowBody();
-    const pending = post(s.sid, slow.body, { headers: { "Content-Length": "100" } });
-    for (let i = 0; i < 5; i++) slow.writer.write(new Uint8Array(1000)).catch(() => {});
-    slow.writer.close().catch(() => {});
-    const res = await pending.catch(() => null);
-    if (res) expect([400, 413]).toContain(res.status);
-    expect((await stored(s.sid)).entries.envelope).toBeUndefined();
+    // No header, a header that claims less than is sent, and one that claims exactly the cap. The Worker's fetch
+    // is called directly so that the header arrives as sent (a runtime in front of it might refuse it earlier).
+    for (const length of [null, "100", "4096"]) {
+      const chunks = [new Uint8Array(3000), new Uint8Array(2000)];
+      const body = new ReadableStream({
+        pull(controller) {
+          const chunk = chunks.shift();
+          if (chunk) controller.enqueue(chunk);
+          else controller.close();
+        },
+      });
+      const res = await worker.fetch(
+        postRequest(s.sid, body, length === null ? {} : { "Content-Length": length }),
+        /** @type {any} */ ({ SESSIONS: env.SESSIONS, PAGE_ORIGINS: env.PAGE_ORIGINS }),
+      );
+      expect(res.status, String(length)).toBe(413);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe(ORIGIN);
+    }
+    const { entries } = await stored(s.sid);
+    expect(entries.envelope).toBeUndefined();
+    expect(entries.meta.state).toBe("open");
+  });
+
+  it("refuses an oversized or empty body in the session object too", async () => {
+    const s = await newSession();
+    const { socket } = await watch(s);
+    await socket?.next();
+    // Straight to the object, past the front Worker's checks.
+    const direct = (/** @type {Uint8Array} */ body) =>
+      stub(s.sid).fetch(new Request("https://session/message", { method: "POST", body }));
+    expect((await direct(new Uint8Array(4097))).status).toBe(413);
+    expect((await direct(new Uint8Array(0))).status).toBe(400);
+    const { entries } = await stored(s.sid);
+    expect(entries.envelope).toBeUndefined();
+    expect(entries.meta.state).toBe("open");
   });
 
   it("refuses an empty body with 400", async () => {
@@ -235,6 +275,61 @@ describe("sizes and types", () => {
       expect((await post(s.sid, envelope(), { type })).status, String(type)).toBe(415);
     }
     expect((await post(s.sid, envelope(), { type: "Application/Octet-Stream; charset=binary" })).status).toBe(200);
+  });
+});
+
+describe("slow bodies", () => {
+  it("involves the session object only once the whole body has arrived", async () => {
+    const s = await newSession();
+    const { socket } = await watch(s);
+    await socket?.next();
+    /** @type {Request[]} */
+    const seen = [];
+    const recording = {
+      idFromName: (/** @type {string} */ name) => env.SESSIONS.idFromName(name),
+      get: (/** @type {DurableObjectId} */ id) => {
+        const real = env.SESSIONS.get(id);
+        return { fetch: (/** @type {Request} */ request) => (seen.push(request), real.fetch(request)) };
+      },
+    };
+    const body = envelope();
+    const slow = slowBody();
+    const pending = worker.fetch(
+      postRequest(s.sid, slow.body),
+      /** @type {any} */ ({ SESSIONS: recording, PAGE_ORIGINS: env.PAGE_ORIGINS }),
+    );
+    await slow.writer.write(body.subarray(0, 1000));
+    await settle();
+    expect(seen).toHaveLength(0);
+    await slow.writer.write(body.subarray(1000));
+    await slow.writer.close();
+    expect((await pending).status).toBe(200);
+    expect(seen).toHaveLength(1);
+    expect(sameBytes(/** @type {Uint8Array} */ (await socket?.next()), body)).toBe(true);
+  });
+
+  it("answers 408 when the body stalls, without involving the session object", async () => {
+    const s = await newSession();
+    const slow = slowBody();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pending = worker.fetch(
+        postRequest(s.sid, slow.body),
+        /** @type {any} */ ({ SESSIONS: untouchable, PAGE_ORIGINS: env.PAGE_ORIGINS }),
+      );
+      let answered = false;
+      pending.then(() => (answered = true), () => (answered = true));
+      await slow.writer.write(new Uint8Array(1000));
+      await vi.advanceTimersByTimeAsync(BODY_TIMEOUT_MS - 1);
+      expect(answered).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const res = await pending;
+      expect(res.status).toBe(408);
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe(ORIGIN);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await stored(s.sid)).toEqual({ entries: {}, alarm: null });
   });
 });
 
