@@ -5,8 +5,10 @@ Usage: screens_check.py shots <dir>       screenshots, before the collages job d
        screens_check.py collages <dir>    collages, before the publish job (which can write) posts them
 The screenshots come from runners that ran the pull request's APKs, possibly from a fork, so they are untrusted
 data, and so are the collages made from them. Accepted is only
-  shots:    <dir>/<before|after>/<display>/<screen>.png, real PNGs of limited file and pixel size
-  collages: <dir>/<screen>.jpg (real JPEGs of limited size) and <dir>/changes.json, {"<screen>": ["<display>", ...]}
+  shots:    <dir>/<before|after>/<display>/<screen>.png, real PNGs of limited file and pixel size, or
+            <dir>/<before|after>/<display>/<screen>.failed (a screen that could not be opened; small, never parsed)
+  collages: <dir>/<screen>.jpg (real JPEGs of limited size), <dir>/changes.json, {"<screen>": ["<display>", ...]},
+            and optionally <dir>/failed.json of the same form
 for screens and displays of the checked ci/screens.json, as regular files (no links). Anything else fails the run.
 """
 import json
@@ -18,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from screens_config import CONFIG, displays, slug  # noqa: E402
 
 MAX_BYTES = 8 * 1024 * 1024
+MAX_FAILED_BYTES = 64 * 1024
 MAX_SIDE = 4096
 MAX_FILES = 2000
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -57,6 +60,7 @@ if len(files) > MAX_FILES:
 
 jpgs = set()
 changes = None
+failures = {}
 for name, path, shown in files:
     with open(path, "rb") as f:
         head = f.read(24)
@@ -67,6 +71,9 @@ for name, path, shown in files:
         width, height = struct.unpack(">II", head[16:24])
         if not (0 < width <= MAX_SIDE and 0 < height <= MAX_SIDE):
             problems.append(f"{shown}: {width} x {height} px")
+    elif mode == "shots" and name.endswith(".failed") and name[:-7] in screen_slugs:
+        if os.path.getsize(path) > MAX_FAILED_BYTES:
+            problems.append(f"{shown}: larger than {MAX_FAILED_BYTES} bytes")
     elif mode == "collages" and name.endswith(".jpg") and name[:-4] in screen_slugs:
         if head[:3] != JPEG:
             problems.append(f"{shown}: not a JPEG")
@@ -74,6 +81,11 @@ for name, path, shown in files:
     elif mode == "collages" and name == "changes.json" and os.path.getsize(path) <= 256 * 1024:
         try:
             changes = json.load(open(path))
+        except ValueError:
+            problems.append(f"{shown}: not JSON")
+    elif mode == "collages" and name == "failed.json" and os.path.getsize(path) <= 256 * 1024:
+        try:
+            failures = json.load(open(path))
         except ValueError:
             problems.append(f"{shown}: not JSON")
     else:
@@ -87,6 +99,11 @@ if mode == "collages" and not problems:
         problems.append("changes.json: not {screen: [display, ...]} of known screens and displays")
     elif set(changes) != jpgs:
         problems.append("changes.json and the collages name different screens")
+    ok = isinstance(failures, dict) and all(
+        key in jpgs and isinstance(sizes, list) and all(s in display_names for s in sizes)
+        for key, sizes in failures.items())
+    if not ok:
+        problems.append("failed.json: not {screen: [display, ...]} of screens with a collage and known displays")
 if problems:
     sys.exit(f"{mode} rejected:\n  " + "\n  ".join(problems))
 print(f"{mode} checked:", len(files))

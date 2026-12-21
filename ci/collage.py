@@ -5,6 +5,8 @@ Usage: collage.py <before dir> <after dir> <output dir>   (needs Pillow)
 Writes one <screen>.jpg per screen (rows = watch sizes; columns = before, after, changes) and changes.json:
 {"<screen>": ["<size>", ...]} with the watch sizes on which the screen looks different.
 Round displays are cut to the circle a round watch shows; the others keep their rectangle.
+A <screen>.failed instead of a PNG (screens.py could not open the screen) shows as "failed" in its cell; such a
+size is not compared, and failed.json lists it: {"<screen>": ["<size>", ...]}, only screens with failures.
 """
 import json
 import os
@@ -43,6 +45,10 @@ def display_mask(size, is_round):
 
 def load(path):
     return Image.open(path).convert("RGB") if os.path.exists(path) else None
+
+
+def failed(folder, display, key):
+    return os.path.exists(os.path.join(folder, slug(display["name"]), key + ".failed"))
 
 
 def cell(display):
@@ -114,10 +120,12 @@ def highlight(after, mask):
 os.makedirs(OUT, exist_ok=True)
 DISPLAYS = displays()
 changed = {}
+failures = {}
 for screen in CONFIG["screens"]:
     key = slug(screen["name"])
     # Only screens taken in this run (a /screens run may cover just some groups).
-    if not any(os.path.exists(os.path.join(AFTER, slug(d["name"]), key + ".png")) for d in DISPLAYS):
+    if not any(os.path.exists(os.path.join(side, slug(d["name"]), key + ext))
+               for d in DISPLAYS for side in (BEFORE, AFTER) for ext in (".png", ".failed")):
         continue
     width = LABEL + 3 * (SIZE + PAD) + PAD
     height = 64 + sum(cell(d)[1] + PAD for d in DISPLAYS) + PAD
@@ -130,21 +138,35 @@ for screen in CONFIG["screens"]:
     y = 64
     for display in DISPLAYS:
         rows = cell(display)[1]
-        before = load(os.path.join(BEFORE, slug(display["name"]), key + ".png"))
-        after = load(os.path.join(AFTER, slug(display["name"]), key + ".png"))
-        is_changed, mask = changes(before, after, display["round"])
+        fail = [side for side, folder in (("before", BEFORE), ("after", AFTER)) if failed(folder, display, key)]
+        before = None if "before" in fail else load(os.path.join(BEFORE, slug(display["name"]), key + ".png"))
+        after = None if "after" in fail else load(os.path.join(AFTER, slug(display["name"]), key + ".png"))
+        # A failed side has no picture to compare with: neither "changed" nor "no change".
+        is_changed, mask = (False, None) if fail else changes(before, after, display["round"])
         if is_changed:
             changed[key].append(display["name"])
-        label = display["name"].replace(", ", "\n") + ("\nchanged" if is_changed else "")
-        draw.multiline_text((PAD, y + rows // 2 - 20), label, fill=(255, 110, 110) if is_changed else (230, 230, 230), font=font(20))
+        if fail:
+            failures.setdefault(key, []).append(display["name"])
+        label = display["name"].replace(", ", "\n") + ("\nchanged" if is_changed else "") + ("\nfailed" if fail else "")
+        draw.multiline_text((PAD, y + rows // 2 - 20), label,
+                            fill=(255, 110, 110) if is_changed or fail else (230, 230, 230), font=font(20))
         sheet.paste(watch(before, display), (LABEL + PAD, y))
         sheet.paste(watch(after, display), (LABEL + PAD + SIZE + PAD, y))
         third = watch(highlight(after, mask) if (is_changed and after is not None) else
                       (Image.blend(after, Image.new("RGB", after.size), 0.55) if after else None), display)
         sheet.paste(third, (LABEL + PAD + 2 * (SIZE + PAD), y))
-        if not is_changed:
+        for col, side in enumerate(("before", "after")):
+            if side in fail:
+                draw.text((LABEL + PAD + col * (SIZE + PAD) + SIZE // 2 - 40, y + rows // 2 - 14), "failed",
+                          fill=(255, 200, 200), font=font(26, bold=True))
+        if fail:
+            note = "could not open\n" + " and ".join(fail)
+            draw.multiline_text((LABEL + PAD + 2 * (SIZE + PAD) + SIZE // 2 - 75, y + rows // 2 - 24), note,
+                                fill=(255, 110, 110), font=font(20))
+        elif not is_changed:
             draw.text((LABEL + PAD + 2 * (SIZE + PAD) + SIZE // 2 - 55, y + rows // 2 - 12), "no change", fill=(200, 200, 200), font=font(20))
         y += rows + PAD
     sheet.save(os.path.join(OUT, key + ".jpg"), quality=85)
 json.dump(changed, open(os.path.join(OUT, "changes.json"), "w"), indent=1)
-print("collages:", len(changed), "changed:", sum(1 for v in changed.values() if v))
+json.dump(failures, open(os.path.join(OUT, "failed.json"), "w"), indent=1)
+print("collages:", len(changed), "changed:", sum(1 for v in changed.values() if v), "with failures:", len(failures))

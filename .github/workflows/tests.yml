@@ -11,7 +11,8 @@ name: Tests
 # The pull request's code is untrusted, so permissions are per job: unit, build and emulator get a read-only token,
 # no secrets and no stored git credentials, and for forks they only read caches (runs started by a comment belong to
 # the default branch, whose caches later runs restore). Only start and report write (commit status, reaction);
-# they never check out or run the pull request's code.
+# they never check out or run the pull request's code. The emulator AVDs are only restored here: the trusted
+# warm-up workflow (warm-up.yml) stores them on the default branch (comment-triggered runs cannot write the cache).
 # Unit tests: the JVM tests (gradle testDebugUnitTest).
 # Lint: Android lint (gradle lintDebug); errors fail the run, above all calls to APIs newer than minSdk (NewApi).
 # End-to-end tests: boots a Wear OS emulator, installs the debug build with the demo collection and drives the app
@@ -227,8 +228,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      # The runner image's SDK belongs to root; without this the cache cannot be restored into it.
-      - run: sudo chown -R "$USER" /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
+      # The runner image's SDK belongs to root; without this the cache cannot be restored into it. Only the two
+      # parent directories and the versions of the build change owner (a recursive chown over all preinstalled
+      # versions took 45-73 s).
+      - name: Make the SDK versions of the build writable
+        run: |
+          sdk=/usr/local/lib/android/sdk
+          sudo chown "$USER" "$sdk/platforms" "$sdk/build-tools"
+          for dir in "$sdk/platforms/android-37.1" "$sdk/build-tools/37.0.0"; do
+            if [ -e "$dir" ]; then sudo chown -R "$USER" "$dir"; fi
+          done
       - uses: actions/cache/restore@v6
         id: sdk-cache
         with:
@@ -289,8 +298,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      # The runner image's SDK belongs to root; without this the cache cannot be restored into it.
-      - run: sudo chown -R "$USER" /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
+      # The runner image's SDK belongs to root; without this the cache cannot be restored into it. Only the two
+      # parent directories and the versions of the build change owner (a recursive chown over all preinstalled
+      # versions took 45-73 s).
+      - name: Make the SDK versions of the build writable
+        run: |
+          sdk=/usr/local/lib/android/sdk
+          sudo chown "$USER" "$sdk/platforms" "$sdk/build-tools"
+          for dir in "$sdk/platforms/android-37.1" "$sdk/build-tools/37.0.0"; do
+            if [ -e "$dir" ]; then sudo chown -R "$USER" "$dir"; fi
+          done
       - uses: actions/cache/restore@v6
         id: sdk-cache
         with:
@@ -371,7 +388,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager" --install emulator "$SYSTEM_IMAGE" > /dev/null
           ls "$ANDROID_HOME/system-images/android-${{ matrix.api }}/${{ matrix.tag }}/${{ matrix.arch || 'x86_64' }}"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
-      # Cold boot only once: later runs resume from the cached quick-boot snapshot.
+      # The AVD with its quick-boot snapshot, stored by the trusted warm-up workflow (warm-up.yml) on the default
+      # branch; this job only reads the cache. ci/avd_plan.py derives the warm-up's keys and AVDs from this job, so
+      # keep the key, the paths (the cache version depends on them) and the AVD below as they are, or update it too.
       - name: AVD cache
         uses: actions/cache/restore@v6
         id: avd-cache
@@ -382,34 +401,17 @@ jobs:
             ~/.android/adbkey
             ~/.android/adbkey.pub
           key: avd-${{ matrix.api }}-${{ matrix.tag }}-2048-v2
-      - name: Create AVD and snapshot
+      # Not cached yet (a new image, or the warm-up has not run): the boot below starts it cold. Nothing is stored,
+      # so there is no point in taking a snapshot first and booting a second time. Same commands as
+      # ci/create_avd.sh, inline because "/test" runs this workflow against a checkout that may predate that file.
+      - name: Create AVD
         if: steps.avd-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 20
         run: |
           set -x
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/22.0/bin/avdmanager" create avd -n wear -k "$SYSTEM_IMAGE" -d wearos_large_round --force
           cat "$ANDROID_AVD_HOME/wear.ini"
           grep -q "^target=android-${{ matrix.api }}" "$ANDROID_AVD_HOME/wear.ini"
-          adb start-server
-          emulator -avd wear $EMULATOR_OPTIONS > emulator-cold.log 2>&1 &
-          adb wait-for-device
-          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-            sleep 10; tail -n 2 emulator-cold.log
-          done
-          sleep 20
-          adb emu kill
-          while pgrep -f qemu-system > /dev/null; do sleep 2; done
-      # Before any code of the pull request has run (the demo collection below is its script), never for forks.
-      - name: Save AVD cache
-        if: steps.avd-cache.outputs.cache-hit != 'true' && needs.start.outputs.fork != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ~/.android/avd
-            ~/.android/adbkey
-            ~/.android/adbkey.pub
-          key: avd-${{ matrix.api }}-${{ matrix.tag }}-2048-v2
       - name: Demo collection and sync server
         run: |
           python3 -m venv /tmp/anki && /tmp/anki/bin/pip install --quiet anki pillow
@@ -420,9 +422,11 @@ jobs:
       - name: Boot emulator
         timeout-minutes: 10
         run: |
+          start=$(date +%s)
           emulator -avd wear $EMULATOR_OPTIONS -no-snapshot-save > emulator.log 2>&1 &
           adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
+          echo "boot ($([ "${{ steps.avd-cache.outputs.cache-hit }}" = true ] && echo snapshot || echo cold)): $(( $(date +%s) - start )) s"
           # The snapshot resumes with the clock of the moment it was taken; Anki sync rejects skewed clocks.
           # Set the guest clock from the runner (works without root, also on signed images).
           adb shell settings put global auto_time 0

@@ -4,6 +4,10 @@
 Usage: screens.py <adb serial> <apk> <demo collection.anki2> <output dir> [screen names, comma-separated] [emulator]
 Installs the APK fresh, loads the demo collection (sync off) and stores <output>/<display>/<screen>.png.
 Without names all screens are taken. The emulator (ci/screens_config.py, default "round") selects the displays.
+A screen that cannot be opened is tried once more from a fresh start; if that fails too, no screenshot is stored
+(it would show some other page) but <output>/<display>/<screen>.failed with the error, which the collage shows as
+"failed". The time of every screen (reset, start, steps, capture) goes to the log and, on GitHub, to the step
+summary.
 """
 import os
 import re
@@ -43,36 +47,51 @@ def dims(size):
     return size if isinstance(size, tuple) else (size, size)
 
 
-def node_bounds(pattern):
-    """Bounds (x1, y1, x2, y2) of the first node whose text matches, or None."""
+def ui_dump():
+    """The current UI tree as XML text."""
     sh("uiautomator dump /sdcard/screens.xml >/dev/null")
-    for n in ET.fromstring(sh("cat /sdcard/screens.xml")).iter("node"):
+    return sh("cat /sdcard/screens.xml")
+
+
+def find_bounds(xml, pattern):
+    """Bounds (x1, y1, x2, y2) of the first node in a UI dump whose text matches, or None."""
+    for n in ET.fromstring(xml).iter("node"):
         if re.search(pattern, n.get("text", "")):
             return tuple(map(int, re.findall(r"\d+", n.get("bounds"))))
     return None
 
 
+def node_bounds(pattern):
+    """Bounds (x1, y1, x2, y2) of the first node on screen whose text matches, or None."""
+    return find_bounds(ui_dump(), pattern)
+
+
 def settled_bounds(pattern, tries=6):
-    """Like node_bounds, but only once the node stands still: a list still settling after a swipe would move
-    another row under the tap (seen on the square watch: a deck opened instead of the settings)."""
-    last = node_bounds(pattern)
+    """(bounds or None, last UI dump): bounds like node_bounds, but only once the node stands still: a list still
+    settling after a swipe would move another row under the tap (seen on the square watch: a deck opened instead
+    of the settings)."""
+    xml = ui_dump()
+    last = find_bounds(xml, pattern)
     for _ in range(tries):
         if last is None:
-            return None
+            return None, xml
         time.sleep(0.3)
-        now = node_bounds(pattern)
+        xml = ui_dump()
+        now = find_bounds(xml, pattern)
         if now == last:
-            return now
+            return now, xml
         last = now
-    return last
+    return last, xml
 
 
 def tap_text(pattern, size):
     """Taps the first node whose text matches; scrolls down a bit at a time until it shows up.
-    Up to 25 steps: long settings pages with large font on a small watch need more than 10."""
+    Up to 25 steps: long settings pages with large font on a small watch need more than 10. Stops early when a
+    swipe changed nothing on screen (end of the list, or a page that does not scroll): the node is not there."""
     width, height = dims(size)
+    before = None
     for _ in range(25):
-        found = settled_bounds(pattern)
+        found, xml = settled_bounds(pattern)
         if found:
             x1, y1, x2, y2 = found
             # Tap the part of the node that lies well inside the round display (a button at the bottom edge
@@ -81,6 +100,9 @@ def tap_text(pattern, size):
             if top < bottom:
                 sh(f"input tap {(x1 + x2) // 2} {(top + bottom) // 2}")
                 return
+        if xml == before:
+            raise RuntimeError(f"no node with text {pattern!r} to tap (the last swipe did not move anything)")
+        before = xml
         sh(f"input swipe {width // 2} {int(height * 0.7)} {width // 2} {int(height * 0.4)} 1000")
         time.sleep(0.8)
     raise RuntimeError(f"no node with text {pattern!r}")
@@ -159,10 +181,12 @@ def reset_display():
     sh("wm size reset; wm density reset; settings put system font_scale 1.0")
 
 
-def open_screen(screen, size):
+def open_screen(screen, size, times=None):
     """Starts the app fresh (demo collection, hint counters reset) and runs the screen's steps; raises on failure.
     Every intro tip counts as seen (ci/tips.py) except those the screen lists under "tips"; hints_seen also ends the
-    "Tap to show answer" hint of the first cards."""
+    "Tap to show answer" hint of the first cards. `times`, if given, collects the seconds of each phase."""
+    times = {} if times is None else times
+    start = time.monotonic()
     sh(f"am force-stop {PKG}; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal files/collection.anki2-shm"
        f" shared_prefs/sync_auth.xml shared_prefs/ui_hints.xml; cp /data/local/tmp/screens.anki2 files/collection.anki2'")
     if screen.get("signed_out"):
@@ -172,14 +196,63 @@ def open_screen(screen, size):
         input_text=hints_xml(unseen=tips, reveals_seen=screen.get("hints_seen", False), synced="complication" in tips))
     sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-hints.xml shared_prefs/ui_hints.xml'")
     extras = (f" --es deck '{screen['deck']}'" if "deck" in screen else "") + " " + screen.get("extras", "")
+    times["reset"] = times.get("reset", 0) + time.monotonic() - start
+    start = time.monotonic()
     sh(f"input keyevent WAKEUP; am start -W -n {PKG}/.MainActivity{extras} >/dev/null")
     time.sleep(3.5)
-    for step in screen["steps"]:
-        run_step(step, size)
+    times["start"] = times.get("start", 0) + time.monotonic() - start
+    start = time.monotonic()
+    try:
+        for step in screen["steps"]:
+            run_step(step, size)
+    finally:
+        times["steps"] = times.get("steps", 0) + time.monotonic() - start
 
 
 def screencap():
     return adb("exec-out", "screencap", "-p", binary=True)
+
+
+def take(screen, display, folder):
+    """One screenshot: <screen>.png, or <screen>.failed if the screen cannot be opened twice in a row.
+    Returns (failed?, seconds per phase)."""
+    times = {}
+    error = None
+    for attempt in (1, 2):
+        try:
+            open_screen(screen, display, times)
+            error = None
+            break
+        except Exception as e:  # noqa: BLE001 - retried once, then marked as failed
+            error = e
+            print(f"{display['name']} / {screen['name']}: attempt {attempt}: {e}", flush=True)
+    base = os.path.join(folder, slug(screen["name"]))
+    start = time.monotonic()
+    if error is None:
+        open(base + ".png", "wb").write(screencap())
+    else:
+        # No screenshot: it would show whatever page the steps got stuck on, looking like a result.
+        open(base + ".failed", "w").write(f"{error}\n")
+    times["capture"] = time.monotonic() - start
+    return error is not None, times
+
+
+def report(rows, label):
+    """Per-screen times in the log and, on GitHub, in the step summary (slowest first)."""
+    phases = ("reset", "start", "steps", "capture")
+    total = sum(sum(t.values()) for *_, t in rows)
+    failed = sum(1 for _, _, f, _ in rows if f)
+    print(f"{label}: {len(rows)} screenshots in {total:.0f} s, {failed} failed", flush=True)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary or not rows:
+        return
+    with open(summary, "a") as f:
+        f.write(f"\n#### Screens {label}: {len(rows)} in {total:.0f} s, {failed} failed\n\n"
+                "| display | screen | " + " | ".join(phases) + " | total | result |\n"
+                "|---|---|" + "---:|" * (len(phases) + 1) + "---|\n")
+        for display, screen, fail, t in sorted(rows, key=lambda r: -sum(r[3].values())):
+            f.write(f"| {display} | {screen} | " + " | ".join(f"{t.get(p, 0):.1f}" for p in phases)
+                    + f" | {sum(t.values()):.1f} | {'**failed**' if fail else 'ok'} |\n")
 
 
 def main():
@@ -190,6 +263,7 @@ def main():
     install(apk, demo)
     if DEVICES.get(device, {}).get("status_bar"):
         freeze_status_bar()
+    rows = []
     try:
         for display in displays(device):
             set_display(display)
@@ -198,14 +272,14 @@ def main():
             for screen in CONFIG["screens"]:
                 if only and screen["name"] not in only:
                     continue
-                try:
-                    open_screen(screen, display)
-                except Exception as e:  # noqa: BLE001 - the collage marks the screen as failed
-                    print(f"{display['name']} / {screen['name']}: {e}", flush=True)
-                open(os.path.join(folder, slug(screen["name"]) + ".png"), "wb").write(screencap())
+                failed, times = take(screen, display, folder)
+                rows.append((display["name"], screen["name"], failed, times))
+                print(f"{display['name']} / {screen['name']}: {'FAILED' if failed else 'ok'} "
+                      + " ".join(f"{k} {v:.1f}s" for k, v in times.items()), flush=True)
             print("done", display["name"], flush=True)
     finally:
         reset_display()
+        report(rows, os.path.basename(os.path.normpath(out)))
 
 
 if __name__ == "__main__":
