@@ -51,12 +51,16 @@ class SyncCredentials(context: Context) {
         }.build()
     }
 
+    /**
+     * [endpoint] is the address the sign-in was sent to (checked by [checkSyncUrl]). It is stored as it is, never an
+     * endpoint from the login answer: the address used must be the one the user entered. (The core returns the
+     * requested endpoint unchanged at login anyway; a host switch only happens during a sync, see [updateEndpoint].)
+     */
     fun save(auth: SyncAuth, user: String, endpoint: String) {
         prefs.edit()
             .putString("hkey", encrypt(auth.hkey))
             .putString("user", user)
-            // The server may return a different endpoint at login; that one then applies.
-            .putString("endpoint", if (auth.hasEndpoint() && auth.endpoint.isNotEmpty()) auth.endpoint else endpoint)
+            .putString("endpoint", endpoint)
             .remove("signedOut")
             .apply()
     }

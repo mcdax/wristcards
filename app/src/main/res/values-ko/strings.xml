@@ -83,6 +83,12 @@
     <string name="hide_password">비밀번호 숨기기</string>
     <string name="sign_in">로그인</string>
     <string name="signing_in">로그인 중…</string>
+    <string name="sign_in_error_address">서버 주소가 올바르지 않습니다. 확인한 후 다시 시도하세요.</string>
+    <string name="sign_in_error_credentials">사용자 이름 또는 비밀번호가 잘못되었습니다.</string>
+    <string name="sign_in_error_connection">서버에 연결할 수 없습니다. 주소와 연결 상태를 확인하세요.</string>
+    <string name="sign_in_error_certificate">서버 인증서를 신뢰할 수 없습니다.</string>
+    <string name="sign_in_error_server">서버가 오류로 응답했습니다. 주소를 확인하거나 나중에 다시 시도하세요.</string>
+    <string name="sign_in_error_other">로그인하지 못했습니다. 다시 시도하세요.</string>
     <string name="sign_out">로그아웃</string>
     <string name="account_signed_in_as">%2$s의 %1$s</string>
     <string name="account_built_in">내장 계정</string>

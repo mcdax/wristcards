@@ -86,6 +86,12 @@
     <string name="hide_password">Ukryj hasło</string>
     <string name="sign_in">Zaloguj</string>
     <string name="signing_in">Logowanie…</string>
+    <string name="sign_in_error_address">Adres serwera jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
+    <string name="sign_in_error_credentials">Nieprawidłowa nazwa użytkownika lub hasło.</string>
+    <string name="sign_in_error_connection">Nie można połączyć się z serwerem. Sprawdź adres i połączenie.</string>
+    <string name="sign_in_error_certificate">Certyfikat serwera nie jest zaufany.</string>
+    <string name="sign_in_error_server">Serwer odpowiedział błędem. Sprawdź adres lub spróbuj później.</string>
+    <string name="sign_in_error_other">Logowanie nie powiodło się. Spróbuj ponownie.</string>
     <string name="sign_out">Wyloguj</string>
     <string name="account_signed_in_as">%1$s na %2$s</string>
     <string name="account_built_in">Wbudowane konto</string>

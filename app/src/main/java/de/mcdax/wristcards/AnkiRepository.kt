@@ -190,10 +190,10 @@ class AnkiRepository private constructor(private val context: Context) {
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
                         !caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)
                 }
-                if (!canUseNetwork(cellular, settings.current.cellularSync)) error(context.getString(R.string.no_wifi))
+                if (!canUseNetwork(cellular, settings.current.cellularSync)) throw NoNetworkException(context.getString(R.string.no_wifi))
             }
             // Never silently fall back to an unbound socket (possibly LTE) if a network disappeared.
-            if (target == null || !cm.bindProcessToNetwork(target)) error(context.getString(R.string.no_wifi))
+            if (target == null || !cm.bindProcessToNetwork(target)) throw NoNetworkException(context.getString(R.string.no_wifi))
             return block()
         } finally {
             cm.bindProcessToNetwork(null)
@@ -213,11 +213,18 @@ class AnkiRepository private constructor(private val context: Context) {
         ).also { auth = it }
     }
 
-    /** Sign-in from the settings; only the host key is stored. */
+    /**
+     * Sign-in from the settings; only the host key is stored. The address goes through [checkSyncUrl] first.
+     * On failure the user sees one fixed sentence per [SignInError] and the log gets only [signInLogLine]: never the
+     * exception's message, which can contain the address or whatever the server answered.
+     */
     suspend fun signIn(endpoint: String, user: String, password: String): SyncResult = withContext(Dispatchers.IO) {
+        val url = when (val check = checkSyncUrl(endpoint)) {
+            is SyncUrlCheck.Ok -> check.url
+            is SyncUrlCheck.Refused -> return@withContext signInFailed(SignInError.BAD_ADDRESS, "address refused: ${check.reason}")
+        }
         networkLock.withLock {
             try {
-                val url = normalizeEndpoint(endpoint)
                 val result = onWifi {
                     lock.withLock {
                         backend.syncLogin(
@@ -239,11 +246,15 @@ class AnkiRepository private constructor(private val context: Context) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Also in logcat: the message on screen disappears with the next sync.
-                android.util.Log.w("Wristcards", "sync failed", e)
-                SyncResult.Failed(e.message ?: e.javaClass.simpleName)
+                signInFailed(classifySignInError(e), e.javaClass.name)
             }
         }
+    }
+
+    private fun signInFailed(error: SignInError, cause: String): SyncResult.Failed {
+        // Also in logcat (the sentence on screen disappears with the next attempt), but only the class.
+        android.util.Log.w("Wristcards", signInLogLine(error, cause))
+        return SyncResult.Failed(context.getString(error.text))
     }
 
     /** Sign out: delete the host key, no fallback to BuildConfig anymore. */

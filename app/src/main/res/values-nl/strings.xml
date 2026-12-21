@@ -84,6 +84,12 @@
     <string name="hide_password">Wachtwoord verbergen</string>
     <string name="sign_in">Inloggen</string>
     <string name="signing_in">Inloggen…</string>
+    <string name="sign_in_error_address">Het serveradres is ongeldig. Controleer het en probeer het opnieuw.</string>
+    <string name="sign_in_error_credentials">Verkeerde gebruikersnaam of wachtwoord.</string>
+    <string name="sign_in_error_connection">De server is niet bereikbaar. Controleer het adres en de verbinding.</string>
+    <string name="sign_in_error_certificate">Het certificaat van de server wordt niet vertrouwd.</string>
+    <string name="sign_in_error_server">De server gaf een foutmelding. Controleer het adres of probeer het later opnieuw.</string>
+    <string name="sign_in_error_other">Inloggen mislukt. Probeer het opnieuw.</string>
     <string name="sign_out">Uitloggen</string>
     <string name="account_signed_in_as">%1$s op %2$s</string>
     <string name="account_built_in">Ingebouwd account</string>
