@@ -30,8 +30,21 @@ import androidx.wear.compose.material3.ScrollIndicatorDefaults
 internal const val THUMB_MIN = 0.3f
 internal const val THUMB_MAX = 0.7f
 
-/** Share of the screen height the straight track covers, centered: clear of the rounded corners of square watches. */
-private const val TRACK_HEIGHT = 0.5f
+/** Share of the available height the straight track covers, centered. */
+internal const val TRACK_HEIGHT = 0.8f
+
+/** Smallest gap above and below the track, clear of the slightly rounded corners of square watches. */
+private val TRACK_MARGIN = 14.dp
+
+/**
+ * Top and bottom of the straight track in a bar of [height] (px): [TRACK_HEIGHT] of it, centered, but at least
+ * [margin] (px) from either end. A bar too short for both margins gets no track (top == bottom).
+ */
+internal fun trackSpan(height: Float, margin: Float): Pair<Float, Float> {
+    if (height <= 0f) return 0f to 0f
+    val gap = maxOf(height * (1f - TRACK_HEIGHT) / 2, margin).coerceAtMost(height / 2)
+    return gap to height - gap
+}
 
 /** Share of the track the thumb covers: the visible share of the content, within [THUMB_MIN]..[THUMB_MAX]. */
 internal fun thumbSize(visible: Float, total: Float): Float =
@@ -123,6 +136,8 @@ private class ThumbSizeCache {
 /**
  * Straight vertical track at the end side of the screen with the thumb on top. [thumb] returns the thumb's top and
  * bottom as shares of the track (null: nothing to show yet); it is read while drawing, so scrolling only redraws.
+ * The bar fills the height of the screen's content area (below the status bar of Android watches without Wear OS,
+ * see MainActivity) and draws the track within it, see [trackSpan].
  */
 @Composable
 private fun StraightBar(modifier: Modifier, thumb: () -> Pair<Float, Float>?) {
@@ -133,25 +148,28 @@ private fun StraightBar(modifier: Modifier, thumb: () -> Pair<Float, Float>?) {
         modifier
             .padding(end = 2.dp)
             .width(width)
-            .fillMaxHeight(TRACK_HEIGHT)
+            .fillMaxHeight()
             .drawBehind {
                 val span = thumb() ?: return@drawBehind
-                drawSegment(0f, 1f, colors.trackColor)
-                drawSegment(span.first, span.second, colors.indicatorColor)
+                val track = trackSpan(size.height, TRACK_MARGIN.toPx())
+                drawSegment(track, 0f, 1f, colors.trackColor)
+                drawSegment(track, span.first, span.second, colors.indicatorColor)
             },
     )
 }
 
-/** Rounded line from [from] to [to] (shares of the height), as wide as the bar. */
-private fun DrawScope.drawSegment(from: Float, to: Float, color: Color) {
-    // The round caps stick out by half the width; keep them inside the bar.
+/** Rounded line from [from] to [to] (shares of the [track], top and bottom in px), as wide as the bar. */
+private fun DrawScope.drawSegment(track: Pair<Float, Float>, from: Float, to: Float, color: Color) {
+    // The round caps stick out by half the width; keep them inside the track.
     val cap = size.width / 2
-    val usable = size.height - 2 * cap
+    val usable = track.second - track.first - 2 * cap
+    if (usable <= 0f) return
     val x = size.width / 2
+    val top = track.first + cap
     drawLine(
         color,
-        Offset(x, cap + from * usable),
-        Offset(x, cap + to * usable),
+        Offset(x, top + from * usable),
+        Offset(x, top + to * usable),
         strokeWidth = size.width,
         cap = StrokeCap.Round,
     )

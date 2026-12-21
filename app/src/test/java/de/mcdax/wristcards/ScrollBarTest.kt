@@ -54,4 +54,20 @@ class ScrollBarTest {
         // Last item and its 20 px padding fully on screen.
         assertEquals(10f, lastItemDecimal(9, 200, 100, 20, 400), 0.001f)
     }
+
+    @Test fun `track covers most of the height, centered`() {
+        // 192 dp square watch at 2 px/dp: 10 % above and below, beyond the 14 dp (28 px) margin.
+        assertSpan(38.4f to 345.6f, trackSpan(384f, 28f))
+        assertEquals(TRACK_HEIGHT * 384f, trackSpan(384f, 28f).let { it.second - it.first }, 0.001f)
+    }
+
+    @Test fun `track keeps the margin from the corners on short bars`() {
+        assertSpan(28f to 172f, trackSpan(200f, 28f))
+    }
+
+    @Test fun `bar too short for both margins gets no track`() {
+        val (top, bottom) = trackSpan(40f, 28f)
+        assertEquals(top, bottom, 0.001f)
+        assertSpan(0f to 0f, trackSpan(0f, 28f))
+    }
 }
