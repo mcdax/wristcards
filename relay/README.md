@@ -51,9 +51,12 @@ origin allowed, for example `npx wrangler dev --var PAGE_ORIGINS:http://localhos
 
 ## Deploy
 
-There is no deploy job: the relay is deployed by hand, by the maintainer or someone they give the token to. A deploy
-changes what every watch talks to, so it is done from a clean checkout of a merged commit on `main`, never from a
-working copy or a pull request branch.
+A deploy changes what every watch talks to, so it only ever deploys a merged commit on `main`, never a working copy
+or a pull request branch. The usual way is the workflow `.github/workflows/deploy-relay.yml` ("Deploy relay"): it
+runs only when started by hand on `main`, tests the commit, waits for the maintainer's approval, deploys and then
+runs the checks below against the deployed relay. The Cloudflare token is a secret of the GitHub environment
+`production` and reaches only the deploy step; no pull request job ever sees it (the `web` job in `tests.yml` has no
+token). Deploying from a local checkout stays possible as a fallback (see "Manual deploy").
 
 ### Open: free-plan smoke test (S1), before the page and the app
 
@@ -70,7 +73,8 @@ before the setup page (PR 2) and the app (PR 3) build on this relay. It answers:
 - Are `preview_urls: false` and `observability.enabled: false` accepted, and is the API token below enough?
 
 The probe uses a Worker name of its own (for example `npx wrangler deploy --name wristcards-s1`, removed with
-`npx wrangler delete --name wristcards-s1`), so that it never touches the real relay. The questions about
+`npx wrangler delete --name wristcards-s1`), so that it never touches the real relay. It runs by hand (see
+"Manual deploy"), not through the deploy workflow, which only deploys the committed name. The questions about
 Cloudflare Pages belong to PR 2.
 
 ### Once, before the first deploy
@@ -92,7 +96,17 @@ Cloudflare Pages belong to PR 2.
    Account Resources: include only the Wristcards account; no zone resources. Not the "Edit Cloudflare
    Workers" template: it also grants KV, R2, Workers Tail and routes on zones, none of which the relay needs. If
    wrangler reports a missing permission, add only that one. Whoever holds the token can change the relay. It
-   is used only in the deploy step below, never in CI.
+   is used only in the deploy step, never in a pull request job.
+4. On GitHub, Settings → Environments → New environment `production`:
+   - Deployment protection rules: **Required reviewers** = the maintainer. Leave "Prevent self-review" off when
+     the maintainer is the only reviewer, otherwise nobody can approve a run they started themselves.
+   - Deployment branches and tags: **Selected branches and tags**, only `main`.
+   - Environment secrets: `CLOUDFLARE_API_TOKEN` (the token from step 3) and `CLOUDFLARE_ACCOUNT_ID` (Workers &
+     Pages → Account ID in the sidebar). Environment secrets, not repository secrets: only jobs of this
+     environment can read them, and only after the approval.
+5. After the first deploy: Settings → Secrets and variables → Actions → Variables → New repository variable
+   `RELAY_URL` = the relay URL from step 2 (`https://<worker name>.<subdomain>.workers.dev`, no path). Until it
+   exists, enter the URL in the run form (field "Relay URL"); a run without either stops before asking for approval.
 
 ### Names
 
@@ -115,6 +129,30 @@ never changes (PROTOCOL.md, section 2).
 
 ### Each deploy
 
+Actions → **Deploy relay** → Run workflow → branch `main` → Run workflow. The run deploys the commit that was the tip
+of `main` when it was started:
+
+1. Job `test` (no environment, no secrets): test vectors, relay tests and `wrangler deploy --dry-run`. A run that
+   was not started on `main`, or that has no relay URL, stops here.
+2. Job `deploy` waits for approval: the maintainer opens the run, checks the commit and approves ("Review
+   deployments" → `production` → Approve and deploy).
+3. It installs again from the lockfile (without the token), shows the bindings (dry run) and runs
+   `npx wrangler deploy`, the only step with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in its environment.
+4. Then the checks from "Check after the deploy" against the relay URL: routes and CORS, the WebSocket probe and the
+   rate limit. If one fails, the run fails; the deploy stays in place (see "Roll back or remove"). The run summary
+   shows the deployed commit and the Cloudflare version id.
+
+Deploys never run side by side (one concurrency group, never cancelled). Who may start the workflow does not
+matter: nothing is deployed without the approval.
+
+On the first deploy wrangler applies the Durable Object migration `v1` (a SQLite-backed class). Never edit or
+remove an applied migration; a new class or a rename needs a new migration tag.
+
+### Manual deploy
+
+Fallback when GitHub Actions is not available, by the maintainer or someone they give a token to. Always from a
+clean checkout of a merged commit on `main`:
+
 ```sh
 git clone https://github.com/mcdax/wristcards.git wristcards-deploy
 cd wristcards-deploy
@@ -130,14 +168,11 @@ unset CLOUDFLARE_API_TOKEN
 ```
 
 If the account has more than one membership, also export `CLOUDFLARE_ACCOUNT_ID`. On a personal machine
-`npx wrangler login` works instead of a token.
-
-On the first deploy wrangler applies the Durable Object migration `v1` (a SQLite-backed class). Never edit or
-remove an applied migration; a new class or a rename needs a new migration tag.
+`npx wrangler login` works instead of a token. Then run the checks below by hand.
 
 ### Check after the deploy
 
-From the `relay` directory of the same checkout:
+The deploy workflow runs these checks itself. By hand, from the `relay` directory of the same checkout:
 
 ```sh
 relay=https://wristcards-setup.<subdomain>.workers.dev

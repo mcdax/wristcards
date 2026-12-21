@@ -1,4 +1,5 @@
-// Setup relay for Wristcards (see README.md). Deployed by hand with `npx wrangler deploy`; there is no deploy job.
+// Setup relay for Wristcards (see README.md). Deployed from main by the "Deploy relay" workflow after the
+// maintainer's approval (.github/workflows/deploy-relay.yml), or by hand with `npx wrangler deploy` as a fallback.
 // Names that depend on the Cloudflare account can be changed here or on the command line (README.md, "Deploy").
 // No account id and no secrets in this file.
 {
