@@ -824,7 +824,7 @@ internal fun backTip(onDismiss: () -> Unit): TipFrame {
         decoration = deco@{ g ->
             val band = g.anchor ?: return@deco
             val y = band.center.y
-            // The edge lights up: along the circle on a round display, a strip on a square one.
+            // The edge lights up: along the circle on a round display, the whole left edge on a square one.
             if (g.round) {
                 // The stroke ends 4 dp inside the round edge.
                 val r = size.minDimension / 2 - 7.dp.toPx()
@@ -835,9 +835,10 @@ internal fun backTip(onDismiss: () -> Unit): TipFrame {
                     style = Stroke(6.dp.toPx(), cap = StrokeCap.Round),
                 )
             } else {
+                // The whole left edge: the swipe works from anywhere along it.
                 drawRect(
                     Brush.horizontalGradient(listOf(c.accent.copy(alpha = 0.6f), c.accent.copy(alpha = 0f)), startX = 0f, endX = 14.dp.toPx()),
-                    Offset(0f, y - 50.dp.toPx()), Size(14.dp.toPx(), 100.dp.toPx()),
+                    Offset(0f, 0f), Size(14.dp.toPx(), size.height),
                 )
             }
             val x0 = if (g.round) edgeX(y, size.width, size.height) + 16.dp.toPx() else 15.dp.toPx()
