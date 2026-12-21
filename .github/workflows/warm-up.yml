@@ -2,7 +2,8 @@ name: Warm-up caches
 
 # Fills the Actions cache of the default branch with what the emulator jobs of "/test" and "/screens" would
 # otherwise create in every run: one AVD with a quick-boot snapshot per emulator, and the debug APK of this commit
-# with the /screens settings (the "before" side of every pull request that branches off here).
+# with the /screens settings (the "before" side of every pull request that branches off here). It also takes the
+# "before" screenshots of this commit for "/screens" (job before-shots, artifacts screens-before-*; not in the cache).
 #
 # Why a workflow of its own: "/test" and "/screens" start from a pull request comment, and such runs cannot write
 # the cache ("cache write denied: token has no writable scopes"), so a missing AVD or APK was created again in every
@@ -30,12 +31,23 @@ name: Warm-up caches
 # - android-sdk-<platform>-bt<build tools>: the SDK packages of the build (.github/actions/android-sdk, also used by
 #   tests.yml and screens.yml).
 #
+# "Before" screenshots: artifacts of this run, kept 30 days (artifacts do not count against the cache budget). Each
+# file is <key>.png, the key a hash of everything the screenshot depends on (ci/screens.py: APK file,
+# screen entry, display, emulator, scripts, versions). screens.yml reuses those of the commit a pull request branched
+# off, and only from a run of this workflow on a commit of the default branch (ci/warm_up_run.py): this workflow runs
+# only the default branch's code, its APK and its screens.json, so the screenshots are what "/screens" would take
+# for the "before" side. Screenshots of the previous run whose keys still match (same APK: commits that change no app
+# code) are copied instead of taken again.
+#
 # Cache budget: GitHub keeps 10 GB of caches per repository and removes the least recently used entries above that.
 # The default branch needs about 8.5 GB: seven AVDs of 0.9-1.3 GB each, Gradle about 1 GB, the SDK 0.1 GB and one
-# APK of 40 MB per commit with app changes. That leaves little for other branches: pushes to pull requests add
-# a 40 MB APK each, and AVDs stored on other branches by older versions of the workflows (1 GB each) should be
-# deleted by hand (gh cache list / gh cache delete). Otherwise GitHub may evict AVDs of the default branch, and
-# emulator jobs boot cold until the next warm-up run.
+# APK of 40 MB per commit with app changes. That leaves little for other branches: pushes to pull requests store no
+# APK (tests.yml stores its debug APK only on the default branch), and AVDs stored on other branches by older
+# versions of the workflows (1 GB each) should be deleted by hand (gh cache list / gh cache delete). Otherwise GitHub
+# may evict AVDs of the default branch, and emulator jobs boot cold until the next warm-up run.
+#
+# A wrong "before" screenshot would be copied from run to run as long as its key matches: run this workflow from the
+# Actions tab with "fresh" to take all of them anew.
 on:
   push:
     branches: [main]
@@ -44,6 +56,12 @@ on:
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: Take every "before" screenshot anew (no copies from the previous run)
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -69,6 +87,8 @@ jobs:
       actions: read   # lists the existing caches
     outputs:
       avds: ${{ steps.plan.outputs.avds }}
+      screens: ${{ steps.screens.outputs.matrix }}
+      previous: ${{ steps.screens.outputs.previous }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -89,6 +109,26 @@ jobs:
             echo "|---|---|---|"
             jq -r --argjson missing "$missing" '.[] | "| \(.cache) | \(.image) | \(if (.cache as $k | $missing | any(.[]; .cache == $k)) then "created now" else "cached" end) |"' <<< "$all"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      # All screens of this commit (its own screens.json), one runner per emulator (it is not waited for, and fewer
+      # runners leave more for "/test" and "/screens"), and the latest earlier run of this workflow with "before"
+      # screenshots, for those that have not changed. The plan job only runs on the default branch (ref_name).
+      # A failure here only skips the screenshots, never the AVDs.
+      - name: Screens
+        id: screens
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRESH: ${{ inputs.fresh }}
+        run: |
+          matrix=$(python3 -I ci/screens_plan.py "" --by-emulator)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          previous=
+          if [ "$FRESH" != true ]; then
+            previous=$(python3 -I ci/warm_up_run.py "${{ github.repository }}" "${{ github.ref_name }}" --exclude "${{ github.run_id }}")
+          fi
+          [[ "$previous" =~ ^[0-9]*$ ]] || { echo "Unexpected run id: $previous" >&2; exit 1; }
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "Before screenshots: ${previous:+unchanged ones from run $previous}${previous:-all taken anew}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Creates a missing AVD, boots it cold once and stores it with its quick-boot snapshot.
   avd:
@@ -197,6 +237,7 @@ jobs:
         uses: ./.github/actions/android-sdk
       - uses: gradle/actions/setup-gradle@v6
       - name: APK
+        id: apk
         uses: ./.github/actions/debug-apk
         with:
           dir: .
@@ -204,3 +245,105 @@ jobs:
           sync-user: ${{ env.SYNC_USER }}
           sync-password: ${{ env.SYNC_PASSWORD }}
           save: "true"
+      # For before-shots: the same file the cache holds, so its hash matches the APK screens.yml restores.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: warm-up-apk
+          path: ${{ steps.apk.outputs.apk }}
+          retention-days: 1
+
+  # The "before" screenshots of this commit (see the top). Runs only the default branch's own APK, screens.json and
+  # scripts.
+  before-shots:
+    needs: [plan, avd, apk]
+    # After the AVDs (a missing one is created first, so it boots from the snapshot), also when none was missing.
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.apk.result == 'success' &&
+      needs.plan.outputs.screens != '' && needs.plan.outputs.screens != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read   # the previous run's screenshots
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.screens) }}
+    name: before-shots (${{ matrix.name }})
+    env:
+      SYSTEM_IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Demo collection
+        run: |
+          python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet anki
+          mkdir -p /tmp/demo && /tmp/py/bin/python -I ci/make_demo_collection.py /tmp/demo/collection.anki2
+      # As in screens.yml.
+      - name: Install emulator and system image
+        run: |
+          yes | sdkmanager --install "cmdline-tools;22.0" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager" --install emulator "$SYSTEM_IMAGE" > /dev/null
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      - name: AVD cache
+        uses: actions/cache/restore@v6
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+          key: ${{ matrix.cache }}
+      - name: Create AVD
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        env:
+          PROFILE: ${{ matrix.profile }}
+          AVD_CONFIG: ${{ matrix.config }}
+        run: bash ci/create_avd.sh "$SYSTEM_IMAGE" "$PROFILE" "$AVD_CONFIG"
+      - name: Boot emulator
+        timeout-minutes: 15
+        run: bash ci/boot_emulator.sh "${{ steps.avd-cache.outputs.cache-hit == 'true' }}"
+      - uses: actions/download-artifact@v8
+        with:
+          name: warm-up-apk
+          path: apk
+      - name: Previous screenshots
+        if: needs.plan.outputs.previous != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ needs.plan.outputs.previous }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          pattern: screens-before-*
+          merge-multiple: true
+          path: reuse
+      - name: Screenshots
+        env:
+          SCREENS: ${{ matrix.screens }}
+          DEVICE: ${{ matrix.device }}
+        run: |
+          # Versions in the screenshots' keys (as in screens.yml); a unique value if unknown, so nothing matches.
+          versions=$(bash ci/screens_env.sh "$SYSTEM_IMAGE" /tmp/py/bin/python) || versions="unknown $GITHUB_RUN_ID"
+          python3 -I ci/screens.py emulator-5554 apk/app-debug.apk /tmp/demo/collection.anki2 /tmp/shots/before "$SCREENS" "$DEVICE" \
+            --reuse reuse --store before --env "$versions"
+      # Also after a failure or timeout: every stored screenshot is complete and under its own key (a file cut short
+      # is only a *.part).
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens-before-${{ matrix.name }}
+          path: |
+            before
+            !before/**/*.part
+          retention-days: 30
+          if-no-files-found: ignore
