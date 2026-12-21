@@ -23,11 +23,13 @@ Pick the cheapest test that would fail without the change:
 ## Pull requests
 
 - Run `./gradlew testDebugUnitTest` before you push.
-- Every push to a pull request runs the required check `tests` (unit tests, lint + emulator tests, Wear OS 7, 5, 4,
-  3 and Android 11 without Wear OS) on the latest commit; docs-only changes pass right away. Comment `/test` to run
-  it again.
+- Every push to a pull request runs unit tests, lint and the build. The emulator tests (Wear OS 7, 5, 4, 3, Android
+  11 without Wear OS, round display) run when a maintainer comments `/test`; that full run sets the required check
+  `tests` and is needed before merging. `/test wear-os-7` runs only the named jobs (`wear-os-7`, `wear-os-5`,
+  `wear-os-4`, `wear-os-3`, `android-11-watch`, `round-display`), as a quick check in between.
+  Docs-only changes pass right away.
 - Comment `/screens` for before/after collages when anything visible changes.
-- Pull requests from forks: the tests run on every push, but only a maintainer's `/test` sets the `tests` status
+- Pull requests from forks: the unit tests run on every push, but only a maintainer's `/test` sets the `tests` status
   (and only maintainers can comment `/test` or `/screens`). Ask for it in the pull request when you are done.
 - New or changed strings go into every `app/src/main/res/values*/strings.xml`.
 - Pull requests are squash-merged.

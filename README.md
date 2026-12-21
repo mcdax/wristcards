@@ -49,10 +49,12 @@ The debug build can contain a built-in test account from `local.properties` (`sy
 ## Tests
 
 - `./gradlew testDebugUnitTest` runs the JVM unit tests.
-- The **Tests** workflow (on every push to a pull request; again with a `/test` comment or from the Actions tab;
-  docs-only changes pass without a run) runs the unit tests, Android lint and
-  the emulator tests: it boots Wear OS 7, 5, 4 and 3 emulators and one with Android 11 without Wear OS, installs
-  the debug build with a demo collection ([ci/make_demo_collection.py](ci/make_demo_collection.py)) and drives the
+- The **Tests** workflow runs the unit tests, Android lint and the build on every push to a pull request, and
+  the emulator tests on a `/test` comment (all of them, the merge gate; `/test <job>` for single ones:
+  `wear-os-7`, `wear-os-5`, `wear-os-4`, `wear-os-3`, `android-11-watch`, `round-display`) or from the
+  Actions tab; docs-only changes pass without a run. The emulator tests boot Wear OS 7, 5, 4 and 3 emulators and
+  one with Android 11 without Wear OS, install
+  the debug build with a demo collection ([ci/make_demo_collection.py](ci/make_demo_collection.py)) and drive the
   app from outside via adb ([ci/swipe_test.py](ci/swipe_test.py), 25 cases for what needs the real system; the full
   gesture grid is a unit test, `GesturesTest`) plus a flow test ([ci/flow_test.py](ci/flow_test.py)) against a real
   Anki sync server: download, cloze/list/image rendering, rating and undo in the collection and on the server, and
@@ -65,7 +67,8 @@ The debug build can contain a built-in test account from `local.properties` (`sy
   collages as a PR comment (each run posts a new one at the end of the pull request and removes the previous one;
   `/screens study cards` or `/screens answer` takes only those groups or screens, one runner per group in parallel
   plus one each for the square and the upright watch). Adding a screen is one entry in that file.
-- **Pull requests from forks** get the same checks. Pushes run the tests with a read-only token, which cannot set
+- **Pull requests from forks** get the same checks. Pushes run the unit tests, lint and build with a read-only
+  token, which cannot set
   the `tests` status; a maintainer comments `/test` (and `/screens`) after reading the changes. Jobs that build or
   run pull request code have read-only access, no secrets and do not write caches for forks; only the jobs that
   post results can write, and they treat the results as data.
