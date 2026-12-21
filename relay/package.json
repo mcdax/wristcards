@@ -1,0 +1,21 @@
+{
+  "name": "wristcards-setup-relay",
+  "private": true,
+  "description": "Relay for setting up Wristcards from the phone: passes one end-to-end encrypted message from the setup page to the watch.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "vectors": "node tools/make-vectors.mjs > vectors-v1.txt",
+    "vectors:check": "node tools/make-vectors.mjs --check vectors-v1.txt",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.1",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.1"
+  }
+}
