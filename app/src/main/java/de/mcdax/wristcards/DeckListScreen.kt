@@ -50,6 +50,7 @@ import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.minimumInteractiveComponentSize
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 
@@ -187,9 +188,12 @@ internal fun DeckList(
                 color = c.textDim,
                 fontSize = 13.sp,
                 modifier = Modifier
-                    .padding(top = 6.dp)
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onSettings)
+                    // The touch area is at least Material's 48 dp tall, the text centred in it. A smaller entry
+                    // is reported to accessibility (and UI tests) inflated to 48 dp, but a tap in the inflated part
+                    // above it lands in the gap to the last deck and opens that deck if the deck row is nearer.
+                    .minimumInteractiveComponentSize()
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
@@ -279,10 +283,12 @@ private fun TransformingLazyColumnItemScope.DeckRow(
             fontSize = if (sub) 14.sp else label.fontSize,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            // Material's labelMedium (15/18 sp, medium weight) without its 0.4 sp letter spacing, which would make
-            // names wrap or hyphenate earlier on small watches.
+            // Material's labelMedium (15/18 sp) without its 0.4 sp letter spacing, which would make names wrap or
+            // hyphenate earlier on small watches, and in normal weight: medium is for button labels (see AnkiTheme),
+            // a deck row reads as a list entry.
             // Hyphenate long words by syllable instead of "Allgemeinwisse/n".
             style = label.copy(
+                fontWeight = FontWeight.Normal,
                 letterSpacing = 0.sp,
                 hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
                 lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
@@ -296,8 +302,8 @@ private fun TransformingLazyColumnItemScope.DeckRow(
                 count(deck.learnCount, c.learnCount); append("  ")
                 count(deck.reviewCount, c.reviewCount)
             },
-            // labelSmall is 13 sp, as the counts were before.
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+            // labelSmall is 13 sp, as the counts were before; normal weight like the name.
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
             // Enough space on the right so the round edge doesn't cut off the last number.
             modifier = Modifier.padding(start = 6.dp, end = if (entry.hasChildren) 0.dp else 18.dp),
         )
