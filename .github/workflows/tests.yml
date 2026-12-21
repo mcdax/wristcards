@@ -5,8 +5,8 @@ name: Tests
 # merge, only that run can set the "tests" status to success – or "/test wear-os-7" (several names allowed) for a
 # quick look at some of them in between; such a partial run never sets success. Also from the Actions tab /
 # `gh workflow run tests.yml -f ref=<branch or commit>` (all). A pull request that only changes docs gets the
-# "tests" status right away without a run.
-# Pull requests from forks: pushes run the tests with GitHub's read-only token, which cannot set the "tests" status
+# "tests" status right away without a run ("/test" still tests it).
+# Pull requests from forks: pushes run the unit tests, lint and build with GitHub's read-only token, which cannot set the "tests" status
 # (the run itself shows the result). A maintainer comments "/test" after reading the changes; that run sets it.
 # The pull request's code is untrusted, so permissions are per job: unit, build and emulator get a read-only token,
 # no secrets and no stored git credentials, and for forks they only read caches (runs started by a comment belong to
@@ -98,9 +98,7 @@ jobs:
               gh api "repos/$repo/pulls/$ISSUE" > pr.json
               sha=$(jq -r .head.sha pr.json)
               fork=$([ "$(jq -r .head.repo.full_name pr.json)" = "$repo" ] && echo false || echo true)
-              status=true
-              gh api "repos/$repo/issues/comments/${{ github.event.comment.id }}/reactions" -f content=rocket > /dev/null \
-                || echo "Could not react to the comment" >&2 ;;
+              status=true ;;
             workflow_dispatch)
               enc=$(jq -rn --arg r "$REF" '$r|@uri')
               # Only the tip of a branch of this repository counts as trusted code; a commit hash may be a fork's.
@@ -118,7 +116,7 @@ jobs:
             echo "Pull request from a fork: the tests run, but this run cannot set the commit status \`tests\`." \
               "A maintainer comments \`/test\` on the pull request after reading the changes." >> "$GITHUB_STEP_SUMMARY"
           fi
-      # Pushes that only change docs need no 10-minute run; they get the required status right away.
+      # Pushes that only change docs need no run; they get the required status right away.
       - name: Docs only?
         id: docs
         if: github.event_name == 'pull_request'
@@ -140,13 +138,17 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           COMMENT: ${{ github.event.comment.body }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          ISSUE: ${{ github.event.issue.number }}
         run: |
+          set -f  # no glob expansion of comment words
           # Wear OS 7 like on the target watch: there, swiping back is a system gesture. Only signed images exist
           # for Wear OS 6+. Wear OS 5 still uses the old window swipe-to-dismiss; the test skips the one case it
           # swallows. Wear OS 3 (Android 11, minSdk) exists only as a 32-bit image; its `input` command is slow, so
           # the gesture test writes touch events straight to the touchscreen there (see ci/swipe_test.py).
           # android-11-watch: Android 11 without Wear OS, like the OPPO watch from #39/#41: a plain image on the same
-          # square 454 x 454 display at 320 dpi; it has a status bar and a lock screen; back is only the back key.
+          # square 454 x 454 display at 320 dpi (the Wear profile also leaves out the navigation bar, as on that watch);
+          # it has a status bar and a lock screen; back is only the back key.
           # round-display: every list scrolled through on three watch sizes, nothing may lie outside the round
           # display (ci/round_test.py); own runner, so it runs in parallel to the others.
           all='[
@@ -162,14 +164,30 @@ jobs:
             pull_request) names='' ;;
             workflow_dispatch) names=$(jq -r '.[].name' <<< "$all") ;;
             issue_comment)
-              words=$(head -n1 <<< "$COMMENT" | tr -s ' \t\r' ' ' | cut -d' ' -f2- -s)
+              first=$(head -n1 <<< "$COMMENT" | tr -s ' \t\r' ' ')
+              react() { gh api "repos/${{ github.repository }}/issues/comments/$COMMENT_ID/reactions" -f content="$1" > /dev/null \
+                || echo "Could not react to the comment" >&2; }
+              # Only "/test" itself, not "/testing" or "/tests".
+              if [ "${first%% *}" != /test ]; then
+                react confused
+                gh api "repos/${{ github.repository }}/issues/$ISSUE/comments" > /dev/null \
+                  -f body="\`${first%% *}\` is not a command. Use \`/test\` (all emulator tests) or \`/test <job> ...\`." || true
+                exit 1
+              fi
+              words=$(cut -d' ' -f2- -s <<< "$first")
               if [ -z "$words" ]; then
                 names=$(jq -r '.[].name' <<< "$all")
               else
                 names=$(tr ' ' '\n' <<< "$words" | grep -v '^$' || true)
                 for n in $names; do
-                  jq -e --arg n "$n" 'any(.[]; .name == $n)' <<< "$all" > /dev/null \
-                    || { echo "Unknown emulator job \"$n\"; known: $(jq -r '[.[].name] | join(", ")' <<< "$all")" >&2; exit 1; }
+                  if ! jq -e --arg n "$n" 'any(.[]; .name == $n)' <<< "$all" > /dev/null; then
+                    known=$(jq -r '[.[].name] | join(", ")' <<< "$all")
+                    echo "Unknown emulator job \"$n\"; known: $known" >&2
+                    react confused
+                    gh api "repos/${{ github.repository }}/issues/$ISSUE/comments" > /dev/null \
+                      -f body="Unknown emulator job \`$n\`. Known: $known. Nothing was started." || true
+                    exit 1
+                  fi
                 done
                 partial=true
               fi ;;
@@ -177,6 +195,7 @@ jobs:
           sel=$(jq -c --arg names "$names" '($names | split("\n") | map(select(. != ""))) as $n
             | {include: [.[] | select(.name as $x | $n | index($x))]}' <<< "$all")
           emulators=$([ -n "$names" ] && echo true || echo false)
+          [ "$EVENT" = issue_comment ] && react rocket
           { echo "matrix=$sel"; echo "emulators=$emulators"; echo "partial=$partial"; } >> "$GITHUB_OUTPUT"
           echo "Emulator jobs: ${names:-none (push: unit tests, lint and build only; comment /test for the emulator tests)}" \
             | tee -a "$GITHUB_STEP_SUMMARY"
@@ -322,7 +341,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.start.outputs.matrix) }}
-    name: ${{ matrix.name }}
+    name: emulator (${{ matrix.name }})
     env:
       SYSTEM_IMAGE: system-images;android-${{ matrix.api }};${{ matrix.tag }};${{ matrix.arch || 'x86_64' }}
     steps:
@@ -480,6 +499,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Report commit status
+        # A run cancelled by a newer push or /test leaves the status to that run.
+        if: ${{ !cancelled() }}
         run: |
           if [ "${{ needs.unit.result }}" != success ] || [ "${{ needs.build.result }}" != success ]; then
             state=failure; text="Unit tests, lint or build failed, see run"
