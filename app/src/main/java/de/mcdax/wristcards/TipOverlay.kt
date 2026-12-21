@@ -86,6 +86,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
@@ -450,7 +452,12 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Bool
         Modifier
             .fillMaxSize()
             .onGloballyPositioned { overlay = it }
-            .semantics { paneTitle = title }
+            .semantics {
+                paneTitle = title
+                // For the emulator tests (ci/flow_test.py): whether the tip rings its target here.
+                testTagsAsResourceId = true
+            }
+            .testTag(if (ringRect != null) "tip_ringed" else "tip")
             .pointerInput(Unit) {
                 tipGestures(
                     graceUntil,

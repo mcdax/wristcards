@@ -743,17 +743,32 @@ def swipe_on_swipe_tip_grades_once():
         set_tips()
 
 
+def tip_ringed():
+    """Whether the tip on screen rings its target (TipOverlay tags itself tip_ringed / tip for the tests)."""
+    ids = {n.get("resource-id", "") for n in ui_tree().iter("node")}
+    if "tip_ringed" in ids:
+        return True
+    if "tip" in ids:
+        return False
+    raise Failure(f"no tip overlay in the UI tree; resource ids: {sorted(i for i in ids if i)[:20]}")
+
+
 def tip_ring_tap_opens_deck():
-    # A tap on the ringed deck closes the tip and opens the deck, as tapping it does without the tip.
+    # A tap on the ringed deck closes the tip and opens the deck, as tapping it does without the tip. Where the
+    # display leaves no room for the ring next to the deck, the tip has none, and the same tap only closes it.
     try:
         row = first_deck_row()
         set_tips(unseen=("decks",))
         start()
         tip_up(DECK_TIP)
+        ringed = tip_ringed()
         tap(row)
-        wait_for(r"Tap to show answer|^Back to decks$|^Swipe from the left edge")
+        if ringed:
+            wait_for(r"Tap to show answer|^Back to decks$|^Swipe from the left edge")
+            absent(r"^Languages$", seconds=1)
+        else:
+            wait_for(r"Languages")
         absent(DECK_TIP, seconds=1)
-        absent(r"^Languages$", seconds=1)
     finally:
         set_tips()
 
