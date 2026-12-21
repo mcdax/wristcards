@@ -213,6 +213,11 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.sha }}
           persist-credentials: false
+      # A branch from before relay/ existed fails here with a clear message (update it from main). It is never
+      # skipped: deleting relay/ must not get around the relay tests.
+      - name: Relay present
+        working-directory: .
+        run: test -f relay/package.json || { echo "::error::Branch predates relay/, update from main"; exit 1; }
       - uses: actions/setup-node@v7
         with:
           node-version: 22
