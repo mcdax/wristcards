@@ -30,15 +30,18 @@ Every change that alters behaviour or appearance comes with a test that would fa
 
 The emulator tests and screenshots run on GitHub only. Do not try to run `ci/*.py` locally.
 
-- Every push to a pull request runs unit tests, lint and emulator tests (Wear OS 7, 5, 4, 3 and Android 11 without
-  Wear OS) and sets the commit status `tests` on the latest commit; a push that only changes docs gets the status
-  right away. Merging requires it. A comment `/test` runs the tests again.
+- Every push to a pull request runs unit tests, lint and the build; the commit status `tests` then stays pending.
+  The emulator tests (Wear OS 7, 5, 4, 3, Android 11 without Wear OS, round display) run only on request: a comment
+  `/test` runs all of them and is the quality gate – only that run sets `tests` to success, and merging requires it.
+  `/test wear-os-7` (one or more job names) is a quick partial check in between and never sets success. A push that
+  only changes docs gets the status right away.
 - A comment `/screens` produces before/after collages on three round watch sizes, a square Wear OS watch and an
   upright Android watch without Wear OS.
-- Pull requests from forks: pushes run the tests read-only and cannot set `tests`; a maintainer's `/test` does.
+- Pull requests from forks: pushes run the unit tests read-only and cannot set `tests`; a maintainer's `/test` does.
   CI jobs that run pull request code never get write permissions, secrets or (for forks) cache writes; keep it
   that way when you touch `.github/workflows/`.
-- After your last push, wait for `tests` and report the result. If anything visible changed and you are allowed to
+- After your last push, wait for the unit tests and build and report the result. Comment `/test` only when the work
+  is ready for merging (or when asked), then wait for it and report. If anything visible changed and you are allowed to
   comment on the pull request, comment `/screens`; otherwise state in the pull request that it has not run.
 - Never report a check as passed unless you have seen it pass.
 

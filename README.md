@@ -49,9 +49,9 @@ The debug build can contain a built-in test account from `local.properties` (`sy
 ## Tests
 
 - `./gradlew testDebugUnitTest` runs the JVM unit tests.
-- The **Tests** workflow (on every push to a pull request; again with a `/test` comment or from the Actions tab;
-  docs-only changes pass without a run) runs the unit tests, Android lint and
-  the emulator tests: it boots Wear OS 7, 5, 4 and 3 emulators and one with Android 11 without Wear OS, installs
+- The **Tests** workflow runs the unit tests, Android lint and the build on every push to a pull request, and the
+  emulator tests on a `/test` comment (all of them, the merge gate; `/test <job>` for single ones) or from the
+  Actions tab; docs-only changes pass without a run. The emulator tests: it boots Wear OS 7, 5, 4 and 3 emulators and one with Android 11 without Wear OS, installs
   the debug build with a demo collection ([ci/make_demo_collection.py](ci/make_demo_collection.py)) and drives the
   app from outside via adb ([ci/swipe_test.py](ci/swipe_test.py), 25 cases for what needs the real system; the full
   gesture grid is a unit test, `GesturesTest`) plus a flow test ([ci/flow_test.py](ci/flow_test.py)) against a real
