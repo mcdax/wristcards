@@ -119,7 +119,14 @@ fun AnkiTheme(colors: AnkiColors, content: @Composable () -> Unit) {
         colorScheme = ankiColorScheme(colors),
         // Wear Material 3's own type scale and shapes: the deck list and the rating buttons take their label
         // styles (labelMedium 15/18 sp, labelSmall) and corner radii from here.
-        typography = Typography(),
+        // Comparison variant: the label styles in normal instead of medium weight.
+        typography = Typography().let { t ->
+            t.copy(
+                labelLarge = t.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+                labelMedium = t.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+                labelSmall = t.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+            )
+        },
         shapes = Shapes(),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalAnkiColors provides colors) {
