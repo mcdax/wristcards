@@ -1,5 +1,5 @@
 {
-  "_comment": "Screens for the /screens PR collages. Each screen starts the app fresh (optionally in a deck) and runs its steps. tap_text taps the first node whose text matches the regex (scrolling if needed). signed_out shows the app as after signing out; hints_seen hides the \"Tap to show answer\" hint of the first cards; every intro tip counts as seen (ci/tips.py) except those listed under tips; extras are added to the am start command (debug-build hooks, e.g. --ez conflict true). route opens a page of the debug build directly, with the back stack a user would have (e.g. settings/page/SYNC; the steps then start there); steps_without_route are the taps from the deck list for debug builds that predate route or do not know it (the base branch of older pull requests); without them such a build cannot take the screen. expect is a regex that must match a text on screen before the screenshot is taken (otherwise the attempt fails), e.g. the page a route opens. Screens of one group that start alike and whose steps continue those of another screen are taken in one sequence from a single start. Vertical swipes are slow (1.5 s) so lists stop exactly where the finger does, without fling; that keeps scrolled screens identical between runs. displays are the round Wear OS watch sizes (size = width = height in px). rect_displays are displays without a round shape; each names its emulator (ci/screens_config.py: square = square Wear OS watch, tall = upright Android watch without Wear OS) and its screens are taken on runners of their own (ci/screens_plan.py). Coordinates are fractions of the display's width and height. Groups run in parallel; '/screens study cards' or '/screens answer' takes only those groups or screens; 'fresh' (e.g. '/screens fresh study') takes every 'before' screenshot anew instead of reusing the warm-up's.",
+  "_comment": "Screens for the /screens PR collages. Each screen starts the app fresh (optionally in a deck) and runs its steps. tap_text taps the first node whose text matches the regex (scrolling if needed). signed_out shows the app as after signing out; hints_seen hides the \"Tap to show answer\" hint of the first cards; every intro tip counts as seen (ci/tips.py) except those listed under tips; extras are added to the am start command (debug-build hooks, e.g. --ez conflict true). route opens a page of the debug build directly, with the back stack a user would have (e.g. settings/page/SYNC; the steps then start there); steps_without_route are the taps from the deck list for debug builds that predate route or do not know it (the deck list is scrolled to its end first, where the Settings row stands still well inside the screen) (the base branch of older pull requests); without them such a build cannot take the screen. expect is a regex that must match a text on screen before the screenshot is taken (otherwise the attempt fails), e.g. the page a route opens. Screens of one group that start alike and whose steps continue those of another screen are taken in one sequence from a single start. Vertical swipes are slow (1.5 s) so lists stop exactly where the finger does, without fling; that keeps scrolled screens identical between runs. displays are the round Wear OS watch sizes (size = width = height in px). rect_displays are displays without a round shape; each names its emulator (ci/screens_config.py: square = square Wear OS watch, tall = upright Android watch without Wear OS) and its screens are taken on runners of their own (ci/screens_plan.py). Coordinates are fractions of the display's width and height. Groups run in parallel; '/screens study cards' or '/screens answer' takes only those groups or screens; 'fresh' (e.g. '/screens fresh study') takes every 'before' screenshot anew instead of reusing the warm-up's.",
   "displays": [
     {
       "name": "227 dp",
@@ -219,6 +219,38 @@
           1500
         ],
         [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
           "tap_text",
           "Settings"
         ]
@@ -240,6 +272,38 @@
         ]
       ],
       "steps_without_route": [
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
         [
           "swipe",
           0.5,
@@ -297,6 +361,38 @@
       "expect": "^Sync on app start$",
       "steps": [],
       "steps_without_route": [
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.85,
+          0.5,
+          0.2,
+          1500
+        ],
         [
           "swipe",
           0.5,

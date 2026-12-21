@@ -376,9 +376,11 @@ jobs:
       # Only <before|after>/<display>/<screen>.png of known displays and screens, real PNGs of sane size.
       - name: Check screenshots
         run: python3 -I ci/screens_check.py shots shots
+      # The change detection first (ci/collage_test.py, made-up pictures): a scroll offset is no change, a real change is.
       - name: Collages
         run: |
           python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet pillow
+          /tmp/py/bin/python -I ci/collage_test.py
           /tmp/py/bin/python -I ci/collage.py shots/before shots/after collages
       - name: Bundle
         run: python3 -I ci/screens_bundle.py shots collages bundle
