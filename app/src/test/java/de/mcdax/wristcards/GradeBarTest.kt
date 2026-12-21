@@ -36,13 +36,4 @@ class GradeBarTest {
         assertTrue("monotonic: $widths", widths.zipWithNext().all { (a, b) -> a >= b })
         assertTrue("floor: $widths", widths.all { it >= 24f })
     }
-
-    // Material's CompactButton draws its container inside 8 dp of tap padding on top and bottom. The rating
-    // buttons keep their visible size (34 dp, 40 dp with word and time) and their 14 dp gap to the bottom edge.
-    @Test fun `Material compact buttons keep the visible size and position of the rating buttons`() {
-        assertEquals(34f, gradeButtonSlot(twoLines = false, tapPadding = 8f) - 2 * 8f, 0.01f)
-        assertEquals(40f, gradeButtonSlot(twoLines = true, tapPadding = 8f) - 2 * 8f, 0.01f)
-        assertEquals(14f, gradeBarBottomPadding(tapPadding = 8f) + 8f, 0.01f)
-        assertEquals(0f, gradeBarBottomPadding(tapPadding = 20f), 0.01f)
-    }
 }

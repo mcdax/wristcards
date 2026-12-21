@@ -56,10 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
-import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -598,7 +596,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     // "Again" is Material's error role; Hard, Good and Easy have no Material role and keep Anki's colours.
     val colors = listOf(scheme.onErrorContainer, c.hard, c.good, c.easy)
     val containers = listOf(scheme.errorContainer, tonalContainer(c.hard, scheme.background), tonalContainer(c.good, scheme.background), tonalContainer(c.easy, scheme.background))
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+    val labelStyle = MaterialTheme.typography.labelSmall
     val labels = listOf(
         stringResource(R.string.opt_again), stringResource(R.string.opt_hard),
         stringResource(R.string.opt_good), stringResource(R.string.opt_easy),
@@ -613,12 +611,10 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     // Without words and without times a symbol remains, so the button isn't empty.
     val symbols = listOf("✕", "–", "✓", "★")
     val twoLines = showLabels && showIntervals
-    // Material's CompactButton is 48 dp tall: a 32 dp container plus 8 dp of tap padding above and below. The
-    // container keeps the old height here (the slot replaces the 48 dp), and the row sits 8 dp lower, so the
-    // container stays 14 dp above the bottom edge as before.
-    val tapPadding = CompactButtonDefaults.TapTargetPadding.calculateTopPadding().value
+    // Comparison build: Material's CompactButton at its default size (32 dp container inside 48 dp with tap padding)
+    // and default content padding.
     Row(
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = gradeBarBottomPadding(tapPadding).dp),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = GRADE_BAR_BOTTOM.dp),
         horizontalArrangement = Arrangement.spacedBy(gap.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -630,8 +626,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
                 enabled = enabled,
                 modifier = Modifier
                     .padding(bottom = if (outer) raise.dp else 0.dp)
-                    .width(width.dp)
-                    .height(gradeButtonSlot(twoLines, tapPadding).dp),
+                    .width(width.dp),
                 // Opaque tonal containers, so card text behind them doesn't show through.
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = containers[i],
@@ -640,8 +635,6 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
                     // The buttons are disabled only for a moment while a rating is saved; dimming the words would flicker.
                     disabledContentColor = color,
                 ),
-                // Material's 12 dp side padding would leave no room for the word on a 33 dp button.
-                contentPadding = PaddingValues(0.dp),
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -652,7 +645,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
                         // Shrinks long words (e.g. "Nochmal" on narrow buttons) instead of cutting them off.
                         androidx.compose.foundation.text.BasicText(
                             if (showLabels) labels[i] else symbols[i],
-                            style = labelStyle.copy(color = color, fontWeight = FontWeight.Medium, lineHeight = 11.sp),
+                            style = labelStyle.copy(color = color),
                             maxLines = 1,
                             softWrap = false,
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
@@ -664,11 +657,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
                     if (showIntervals) {
                         androidx.compose.foundation.text.BasicText(
                             intervals.getOrElse(i) { "" },
-                            style = labelStyle.copy(
-                                color = if (twoLines) color.copy(alpha = 0.8f) else color,
-                                fontWeight = if (twoLines) FontWeight.Normal else FontWeight.Medium,
-                                lineHeight = 10.sp,
-                            ),
+                            style = labelStyle.copy(color = if (twoLines) color.copy(alpha = 0.8f) else color),
                             maxLines = 1,
                             softWrap = false,
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
@@ -683,16 +672,10 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     }
 }
 
-/** Visible height in dp of a rating button: word and time in two lines, or one of them. */
-internal fun gradeButtonHeight(twoLines: Boolean): Float = if (twoLines) 40f else 34f
+/** Height in dp of Material's CompactButton including its tap padding (32 dp container + 8 dp above and below). */
+internal const val GRADE_BUTTON_SLOT = 48f
 
-/** Height of a rating button's slot: Material's CompactButton draws its container [tapPadding] dp inside on top and bottom. */
-internal fun gradeButtonSlot(twoLines: Boolean, tapPadding: Float): Float = gradeButtonHeight(twoLines) + 2 * tapPadding
-
-/** Bottom padding of the rating row so the container's bottom stays [GRADE_BAR_BOTTOM] dp above the edge. */
-internal fun gradeBarBottomPadding(tapPadding: Float): Float = (GRADE_BAR_BOTTOM - tapPadding).coerceAtLeast(0f)
-
-/** Gap between the bottom edge of the display and the rating buttons' containers. */
+/** Gap between the bottom edge of the display and the rating row. */
 internal const val GRADE_BAR_BOTTOM = 14f
 
 /**
@@ -723,7 +706,7 @@ internal fun centeredContent(content: Float, screen: Float, middle: Float, top: 
 @Composable
 private fun gradeBarClearance(): Dp {
     val configuration = LocalConfiguration.current
-    return (GRADE_BAR_BOTTOM + gradeBarRaise(configuration.screenWidthDp, configuration.isScreenRound) + gradeButtonHeight(twoLines = true) + 2f).dp
+    return (GRADE_BAR_BOTTOM + gradeBarRaise(configuration.screenWidthDp, configuration.isScreenRound) + GRADE_BUTTON_SLOT + 2f).dp
 }
 
 /** Gap between the rating row and the left and right edge of a display that is not round. */

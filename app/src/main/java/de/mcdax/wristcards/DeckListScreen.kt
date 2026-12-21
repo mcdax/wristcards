@@ -5,12 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -211,10 +209,7 @@ internal fun DeckList(
     }
 }
 
-/**
- * Material 3 button of the conflict prompt. Keeps Material's 52 dp minimum height: a rare screen with a choice
- * that can overwrite data, where a large target matters more than density.
- */
+/** Material 3 button of the conflict prompt, with Material's default size and padding (comparison build). */
 @Composable
 private fun TransformingLazyColumnItemScope.ListPill(label: String, background: Color, foreground: Color, onClick: () -> Unit) {
     Button(
@@ -222,19 +217,11 @@ private fun TransformingLazyColumnItemScope.ListPill(label: String, background: 
         modifier = itemModifier(),
         transformation = itemTransformation(),
         colors = ButtonDefaults.buttonColors(containerColor = background, contentColor = foreground),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
     ) {
         // Long labels wrap centered inside the button instead of running into the round edge.
         Text(label, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
-
-/**
- * Smallest height of a deck row. Material's Button asks for 52 dp; a deck row is as tall as its content
- * (38 dp for a one-line name, 40 dp with the collapse arrow, 56 dp for two lines), as before the switch to Material,
- * so a small watch still shows as many decks. Any value above 0 replaces Material's minimum.
- */
-private val DECK_ROW_MIN_HEIGHT = 36.dp
 
 @Composable
 private fun TransformingLazyColumnItemScope.DeckRow(
@@ -251,27 +238,24 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     val scheme = MaterialTheme.colorScheme
     val label = MaterialTheme.typography.labelMedium
     // Material 3 filled tonal button: container surfaceContainer (subdecks: surfaceContainerLow, a touch darker),
-    // Material's button shape, ripple and edge transformation. Paddings inside are the old ones, see
-    // DECK_ROW_MIN_HEIGHT.
+    // Material's button shape, ripple and edge transformation. Comparison build: Material's default height
+    // (52 dp minimum), content padding and label styles, no density overrides.
     FilledTonalButton(
         onClick = { onOpen(deck) },
         onLongClick = onLongPress, // long press opens DeckMenu
         modifier = itemModifier(indent)
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
-            .padding(start = indent)
-            .heightIn(min = DECK_ROW_MIN_HEIGHT),
+            .padding(start = indent),
         transformation = itemTransformation(indent),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = if (sub) scheme.surfaceContainerLow else scheme.surfaceContainer,
             contentColor = scheme.onSurface,
         ),
-        contentPadding = PaddingValues(0.dp),
     ) {
         if (sub) {
             Box(
                 Modifier
-                    .padding(start = 7.dp)
                     .width(3.dp)
                     .height(22.dp)
                     .clip(RoundedCornerShape(2.dp))
@@ -281,18 +265,14 @@ private fun TransformingLazyColumnItemScope.DeckRow(
         Text(
             (if (entry.pinned && entry.key.startsWith("pin-")) "★ " else "") + deck.name,
             color = if (empty) scheme.onSurfaceVariant else scheme.onSurface,
-            fontSize = if (sub) 14.sp else label.fontSize,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            // Material's labelMedium (15/18 sp, medium weight) without its 0.4 sp letter spacing, which would make
-            // names wrap or hyphenate earlier on small watches.
-            // Hyphenate long words by syllable instead of "Allgemeinwisse/n".
+            // Material's labelMedium as is. Hyphenate long words by syllable instead of "Allgemeinwisse/n".
             style = label.copy(
-                letterSpacing = 0.sp,
                 hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
                 lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
             ),
-            modifier = Modifier.weight(1f).padding(start = if (sub) 8.dp else 14.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier.weight(1f).padding(start = if (sub) 8.dp else 0.dp),
         )
         Text(
             buildAnnotatedString {
@@ -301,8 +281,7 @@ private fun TransformingLazyColumnItemScope.DeckRow(
                 count(deck.learnCount, c.learnCount); append("  ")
                 count(deck.reviewCount, c.reviewCount)
             },
-            // labelSmall is 13 sp, as the counts were before.
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+            style = MaterialTheme.typography.labelSmall,
             // Enough space on the right so the round edge doesn't cut off the last number.
             modifier = Modifier.padding(start = 6.dp, end = if (entry.hasChildren) 0.dp else 18.dp),
         )
