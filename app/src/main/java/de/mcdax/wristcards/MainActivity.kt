@@ -87,6 +87,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        // For screenshots: --es debugRoute settings/page/SYNC opens that settings page, with the pages a user passes
+        // on the way below it (debugBackStack). ci/screens.py looks for this name in the APK.
+        val openRoute = debugIntent?.getStringExtra("debugRoute")
         // Follows the system's rotation, including the one the user set (the Wear OS wrist setting); "Lock
         // orientation" only stops auto-rotate from turning the app further. Reasons in requestedOrientation().
         // Applied here too and not only by the collector below, so that it does not depend on when that first runs.
@@ -105,7 +108,7 @@ class MainActivity : ComponentActivity() {
                 // neither (the insets are zero, nothing changes there); Android watches without Wear OS do, and
                 // the bars would sit on top of the screen titles and the rating buttons.
                 Box(Modifier.fillMaxSize().background(LocalAnkiColors.current.background).windowInsetsPadding(WindowInsets.systemBars)) {
-                    App(startup, openDeck, previewCard, restoring = savedInstanceState != null, onReady = { contentReady = true })
+                    App(startup, openDeck, previewCard, openRoute, restoring = savedInstanceState != null, onReady = { contentReady = true })
                 }
             }
         }
