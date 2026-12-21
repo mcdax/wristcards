@@ -68,6 +68,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -114,8 +115,8 @@ internal const val HINT_PREFS = "ui_hints"
 /** Touches starting this soon after a tip appears are swallowed without closing it (see TipOverlay). */
 private const val TIP_GRACE_MS = 400L
 
-/** Height of a tip's button (48 dp touch target plus its gap to the text). */
-private val TIP_BUTTON_HEIGHT = 52.dp
+/** Height of a tip's button (its touch target plus the gap to the text). */
+private val TIP_BUTTON_HEIGHT = 44.dp
 
 /** How long a chosen tip may wait for its target before the screen drops it (unseen). */
 internal const val TIP_LOST_MS = 600L
@@ -314,8 +315,11 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
     val blur = with(density) { remember(density) { BlurEffect(6.dp.toPx(), 6.dp.toPx(), TileMode.Decal) } }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { host = it }) {
         val area = with(density) { Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()) }
+        // Height the tip's text and button need, measured by TipOverlay; the ring is given up if the space next to
+        // the target is smaller (tipLayout).
+        var needed by remember(frame?.tip) { androidx.compose.runtime.mutableFloatStateOf(0f) }
         val layout = if (showing && frame != null) {
-            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density)
+            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density, needed)
         } else null
         val sharp = layout?.hole
         Box(
@@ -345,6 +349,7 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
                     frame,
                     layout!!,
                     onTarget = { long -> if (long) ringTarget?.longPress() else ringTarget?.tap() },
+                    onNeeded = { needed = it },
                 )
             }
         }
@@ -359,9 +364,10 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
 internal class TipLayout(val ring: Rect?, val hole: Rect?, val hit: Rect?, val anchor: Rect?, val textTop: Float, val textBottom: Float)
 
 /**
- * Lays out a tip. A target the round display leaves no room to ring, or one that leaves too little room next to it
- * (64 dp for the text, or 40 dp plus the tip's button), is neither ringed nor kept sharp: the text then goes over the dimmed screen
- * (a tap on the target still works). Longer text scrolls above the button, which always stays in view.
+ * Lays out a tip. A target the round display leaves no room to ring, or one that leaves less room next to it than
+ * the tip's text and button take ([needed], measured), is neither ringed nor kept sharp: the text then goes over the
+ * dimmed screen, and a tap only closes the tip. Text longer than the screen scrolls above the button, which always
+ * stays in view.
  */
 private fun tipLayout(
     frame: TipFrame,
@@ -370,6 +376,7 @@ private fun tipLayout(
     sharp: Rect?,
     round: Boolean,
     density: androidx.compose.ui.unit.Density,
+    needed: Float,
 ): TipLayout =
     with(density) {
         val width = area.width
@@ -378,21 +385,25 @@ private fun tipLayout(
         val ringRect = ring?.let { Tips.fitInCircle(it, width / 2, height / 2, minOf(width, height) / 2, 9.dp.toPx(), round, minSize = 24.dp.toPx()) }
         val anchor = frame.anchor?.let { Rect(0f, height * it.start, width, height * it.endInclusive) }
         // Text area: the larger free space above or below what the tip points at, away from the round edge.
-        val edge = if (round) height * 0.11f else 12.dp.toPx()
-        val gap = 10.dp.toPx()
+        // The round display is narrow near its top and bottom: keep the text a bit further away up there.
+        val edgeTop = if (round) height * 0.13f else 12.dp.toPx()
+        val edgeBottom = if (round) height * 0.10f else 12.dp.toPx()
+        val gap = 6.dp.toPx()
         val pointed = if (ring != null && ringRect == null) null else (ringRect ?: sharp)
-        val (top, bottom) = Tips.textArea(pointed ?: anchor, edge, height - edge, gap, frame.gapAbove.toPx())
-        // Two lines of text at least (the rest scrolls), plus the button where the tip has one.
-        val minText = if (frame.action != null) 40.dp.toPx() + TIP_BUTTON_HEIGHT.toPx() else 64.dp.toPx()
-        if (pointed != null && bottom - top < minText) {
-            val (allTop, allBottom) = Tips.textArea(anchor, edge, height - edge, gap)
-            return TipLayout(null, null, ring, anchor, allTop, allBottom)
+        val (top, bottom) = Tips.textArea(pointed ?: anchor, edgeTop, height - edgeBottom, gap, frame.gapAbove.toPx())
+        // What the text and button need (measured; before the first measurement two lines and the button).
+        val button = if (frame.action != null) TIP_BUTTON_HEIGHT.toPx() else 0f
+        val need = if (needed > 0f) needed else 34.dp.toPx() + button
+        if (pointed != null && bottom - top < need) {
+            // No ring: nothing shows where the target is, so a tap only closes the tip (no hit).
+            val (allTop, allBottom) = Tips.textArea(anchor, edgeTop, height - edgeBottom, gap)
+            return TipLayout(null, null, null, anchor, allTop, allBottom)
         }
         TipLayout(if (pointed == null) null else ringRect, if (pointed == null) null else sharp, ring, anchor, top, bottom)
     }
 
 @Composable
-private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Boolean) -> Unit) {
+private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Boolean) -> Unit, onNeeded: (Float) -> Unit) {
     val c = LocalAnkiColors.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current
@@ -412,6 +423,7 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Bool
     val areaHeight = with(density) { (areaBottom - areaTop).coerceAtLeast(48.dp.toPx()).toDp() }
     val side = if (round) (config.screenWidthDp * 0.13f).dp else 14.dp
     val scroll = rememberScrollState()
+    val buttonPx = with(density) { if (frame.action != null) TIP_BUTTON_HEIGHT.toPx() else 0f }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     frame.onBack?.let { androidx.activity.compose.BackHandler(onBack = it) }
@@ -484,10 +496,11 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Bool
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .onGloballyPositioned { coords -> overlay?.takeIf { it.isAttached }?.let { textRect = it.localBoundingBoxOf(coords) } }
+                                .onSizeChanged { onNeeded(it.height + buttonPx) }
                                 // Read out as soon as it appears; double tap closes it.
                                 .semantics(mergeDescendants = true) {
                                     liveRegion = LiveRegionMode.Polite
@@ -547,12 +560,12 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.tipGestu
 @Composable
 private fun TipButton(action: TipAction, side: Dp) {
     val c = LocalAnkiColors.current
-    // 48 dp high: a comfortable touch target on the watch.
+    // 40 dp high plus the gap above: room for a fingertip without pushing the text out of a small display.
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .padding(top = 4.dp, start = side, end = side)
-            .heightIn(min = 48.dp)
+            .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(50))
             .clickable(role = Role.Button, onClick = action.onClick)
             .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -560,13 +573,13 @@ private fun TipButton(action: TipAction, side: Dp) {
         Text(
             action.label,
             color = if (action.pill) c.text else c.accent,
-            fontSize = if (action.pill) 14.sp else 13.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             modifier = if (action.pill) {
-                Modifier.clip(RoundedCornerShape(50)).background(c.surface).padding(horizontal = 18.dp, vertical = 8.dp)
+                Modifier.clip(RoundedCornerShape(50)).background(c.surface).padding(horizontal = 16.dp, vertical = 7.dp)
             } else {
-                Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             },
         )
     }
@@ -609,11 +622,11 @@ private fun DrawScope.arrowHead(tip: Offset, pointsRight: Boolean, color: Color,
 
 // --- The tips themselves ---
 
-/** Primary line of a tip (at least 14 sp). */
+/** Primary line of a tip (14 sp). */
 @Composable
 private fun TipTitle(text: String) {
     val side = tipSide()
-    Text(text, color = Color.White, fontSize = 15.sp, lineHeight = 19.sp, textAlign = TextAlign.Center,
+    Text(text, color = Color.White, fontSize = 14.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(horizontal = side))
 }
 
@@ -621,8 +634,8 @@ private fun TipTitle(text: String) {
 @Composable
 private fun TipLine(text: String, small: Boolean = false) {
     val side = tipSide()
-    Text(text, color = if (small) Color(0xFF9E9E9E) else Color(0xFFC4C4C4), fontSize = if (small) 12.sp else 13.sp,
-        lineHeight = if (small) 15.sp else 17.sp, textAlign = TextAlign.Center,
+    Text(text, color = if (small) Color(0xFF9E9E9E) else Color(0xFFC4C4C4), fontSize = 12.sp,
+        lineHeight = 15.sp, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(horizontal = side))
 }
 
@@ -710,7 +723,7 @@ private fun SwipeArrows(left: Pair<String, Color>?, right: Pair<String, Color>?,
             Text(
                 side?.first.orEmpty(),
                 color = side?.second ?: Color.Transparent,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 textAlign = if (i == 0) TextAlign.Start else TextAlign.End,
@@ -769,7 +782,7 @@ internal fun undoTip(onDismiss: () -> Unit): TipFrame {
             }
             BasicText(
                 text,
-                style = TextStyle(color = Color(0xFFC4C4C4), fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center),
+                style = TextStyle(color = Color(0xFFC4C4C4), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center),
                 inlineContent = mapOf(
                     "undo" to InlineTextContent(Placeholder(1.2.em, 1.2.em, PlaceholderVerticalAlign.TextCenter)) {
                         Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.fillMaxSize())
@@ -787,7 +800,7 @@ internal fun backTip(onDismiss: () -> Unit): TipFrame {
     val c = LocalAnkiColors.current
     return TipFrame(
         tip = Tip.BACK,
-        anchor = 0.34f..0.46f,
+        anchor = 0.28f..0.40f,
         onDismiss = onDismiss,
         onBack = null,
         decoration = deco@{ g ->
@@ -877,15 +890,15 @@ internal fun complicationTip(due: Int, onDismiss: () -> Unit): TipFrame {
         onDismiss = onDismiss,
         action = TipAction(stringResource(R.string.tip_got_it), pill = true, onClick = onDismiss),
         texts = {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(bottom = 4.dp).size(50.dp).clearAndSetSemantics { }) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(bottom = 2.dp).size(40.dp).clearAndSetSemantics { }) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 4.5.dp.toPx()
+                    val stroke = 4.dp.toPx()
                     val inset = stroke / 2
                     val arcSize = Size(size.width - stroke, size.height - stroke)
                     drawArc(Color(0xFF3A3F4A), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
                     drawArc(c.accent, -90f, 240f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
                 }
-                Text("$due", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("$due", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             TipTitle(stringResource(R.string.tip_complication_title))
             TipLine(stringResource(R.string.tip_complication_body))
