@@ -19,7 +19,7 @@ import androidx.wear.compose.material3.lazy.TransformedContainerPainterScope
  * Lists on displays that are not round (square Wear OS watches, upright Android watches): there is no round edge
  * to keep items away from, so they behave like a plain list: no shrinking, fading or narrowing towards the top
  * and bottom. RoundList uses this spec there instead of Wear's, so every item helper (itemModifier,
- * itemTransformation, textItemModifier, transformedBackground, transformedContent) and the Material components
+ * itemTransformation, textItemModifier, transformedContainer, transformedContent) and the Material components
  * that take an itemTransformation() draw items unchanged.
  */
 

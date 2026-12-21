@@ -16,7 +16,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -30,7 +29,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
@@ -447,15 +445,10 @@ private fun Modifier.fitLines(lines: TextLines, viewport: Viewport, scope: Trans
         }
     }
 
-/** Own background that narrows towards the round edge like the Material components do. */
-internal fun Modifier.transformedBackground(t: SurfaceTransformation, color: Color, shape: Shape): Modifier =
-    graphicsLayer { with(t) { applyContainerTransformation() } }
-        .paint(t.createContainerPainter(ColorPainter(color), shape), sizeToIntrinsics = false)
-
 /** For an item made of several parts (label above a field): the whole item narrows towards the round edge. */
 internal fun Modifier.transformedContainer(t: SurfaceTransformation): Modifier =
     graphicsLayer { with(t) { applyContainerTransformation() } }
 
-/** Content on top of [transformedBackground] or inside [transformedContainer]. */
+/** Content inside [transformedContainer]. */
 internal fun Modifier.transformedContent(t: SurfaceTransformation): Modifier =
     graphicsLayer { with(t) { applyContentTransformation() } }

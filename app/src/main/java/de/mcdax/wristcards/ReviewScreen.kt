@@ -56,7 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 import anki.scheduler.CardAnswer
@@ -589,7 +594,11 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     onRate: (Int) -> Unit,
 ) {
     val c = LocalAnkiColors.current
-    val colors = listOf(c.again, c.hard, c.good, c.easy)
+    val scheme = MaterialTheme.colorScheme
+    // "Again" is Material's error role; Hard, Good and Easy have no Material role and keep Anki's colours.
+    val colors = listOf(scheme.onErrorContainer, c.hard, c.good, c.easy)
+    val containers = listOf(scheme.errorContainer, tonalContainer(c.hard, scheme.background), tonalContainer(c.good, scheme.background), tonalContainer(c.easy, scheme.background))
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
     val labels = listOf(
         stringResource(R.string.opt_again), stringResource(R.string.opt_hard),
         stringResource(R.string.opt_good), stringResource(R.string.opt_easy),
@@ -604,60 +613,87 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     // Without words and without times a symbol remains, so the button isn't empty.
     val symbols = listOf("✕", "–", "✓", "★")
     val twoLines = showLabels && showIntervals
+    // Material's CompactButton is 48 dp tall: a 32 dp container plus 8 dp of tap padding above and below. The
+    // container keeps the old height here (the slot replaces the 48 dp), and the row sits 8 dp lower, so the
+    // container stays 14 dp above the bottom edge as before.
+    val tapPadding = CompactButtonDefaults.TapTargetPadding.calculateTopPadding().value
     Row(
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = gradeBarBottomPadding(tapPadding).dp),
         horizontalArrangement = Arrangement.spacedBy(gap.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         buttons.forEachIndexed { pos, i ->
             val outer = !twoButtons && (pos == 0 || pos == buttons.lastIndex)
             val color = colors[i]
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            CompactButton(
+                onClick = { onRate(i) },
+                enabled = enabled,
                 modifier = Modifier
                     .padding(bottom = if (outer) raise.dp else 0.dp)
                     .width(width.dp)
-                    .height(if (twoLines) 40.dp else 34.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    // Opaque, so card text behind it doesn't show through.
-                    .background(c.background)
-                    .background(color.copy(alpha = if (enabled) 0.22f else 0.08f))
-                    .clickable(enabled = enabled) { onRate(i) },
+                    .height(gradeButtonSlot(twoLines, tapPadding).dp),
+                // Opaque tonal containers, so card text behind them doesn't show through.
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = containers[i],
+                    contentColor = color,
+                    disabledContainerColor = tonalContainer(color, scheme.background, TONAL_DISABLED_ALPHA),
+                    // The buttons are disabled only for a moment while a rating is saved; dimming the words would flicker.
+                    disabledContentColor = color,
+                ),
+                // Material's 12 dp side padding would leave no room for the word on a 33 dp button.
+                contentPadding = PaddingValues(0.dp),
             ) {
-                if (showLabels || !showIntervals) {
-                    // Shrinks long words (e.g. "Nochmal" on narrow buttons) instead of cutting them off.
-                    androidx.compose.foundation.text.BasicText(
-                        if (showLabels) labels[i] else symbols[i],
-                        style = androidx.compose.ui.text.TextStyle(color = color, fontWeight = FontWeight.Medium, lineHeight = 11.sp),
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = 7.sp, maxFontSize = if (showLabels) 10.sp else 15.sp, stepSize = 0.5.sp,
-                        ),
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                    )
-                }
-                if (showIntervals) {
-                    androidx.compose.foundation.text.BasicText(
-                        intervals.getOrElse(i) { "" },
-                        style = androidx.compose.ui.text.TextStyle(
-                            color = if (twoLines) color.copy(alpha = 0.8f) else color,
-                            fontWeight = if (twoLines) FontWeight.Normal else FontWeight.Medium,
-                            lineHeight = 10.sp,
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = 7.sp, maxFontSize = if (twoLines) 9.sp else 11.sp, stepSize = 0.5.sp,
-                        ),
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                    )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    if (showLabels || !showIntervals) {
+                        // Shrinks long words (e.g. "Nochmal" on narrow buttons) instead of cutting them off.
+                        androidx.compose.foundation.text.BasicText(
+                            if (showLabels) labels[i] else symbols[i],
+                            style = labelStyle.copy(color = color, fontWeight = FontWeight.Medium, lineHeight = 11.sp),
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                minFontSize = 7.sp, maxFontSize = if (showLabels) 10.sp else 15.sp, stepSize = 0.5.sp,
+                            ),
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
+                    if (showIntervals) {
+                        androidx.compose.foundation.text.BasicText(
+                            intervals.getOrElse(i) { "" },
+                            style = labelStyle.copy(
+                                color = if (twoLines) color.copy(alpha = 0.8f) else color,
+                                fontWeight = if (twoLines) FontWeight.Normal else FontWeight.Medium,
+                                lineHeight = 10.sp,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                minFontSize = 7.sp, maxFontSize = if (twoLines) 9.sp else 11.sp, stepSize = 0.5.sp,
+                            ),
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+/** Visible height in dp of a rating button: word and time in two lines, or one of them. */
+internal fun gradeButtonHeight(twoLines: Boolean): Float = if (twoLines) 40f else 34f
+
+/** Height of a rating button's slot: Material's CompactButton draws its container [tapPadding] dp inside on top and bottom. */
+internal fun gradeButtonSlot(twoLines: Boolean, tapPadding: Float): Float = gradeButtonHeight(twoLines) + 2 * tapPadding
+
+/** Bottom padding of the rating row so the container's bottom stays [GRADE_BAR_BOTTOM] dp above the edge. */
+internal fun gradeBarBottomPadding(tapPadding: Float): Float = (GRADE_BAR_BOTTOM - tapPadding).coerceAtLeast(0f)
+
+/** Gap between the bottom edge of the display and the rating buttons' containers. */
+internal const val GRADE_BAR_BOTTOM = 14f
 
 /**
  * How far the outer rating buttons are raised: a flat arc on small watches (10 dp at 192 dp and below),
@@ -687,7 +723,7 @@ internal fun centeredContent(content: Float, screen: Float, middle: Float, top: 
 @Composable
 private fun gradeBarClearance(): Dp {
     val configuration = LocalConfiguration.current
-    return (14f + gradeBarRaise(configuration.screenWidthDp, configuration.isScreenRound) + 40f + 2f).dp
+    return (GRADE_BAR_BOTTOM + gradeBarRaise(configuration.screenWidthDp, configuration.isScreenRound) + gradeButtonHeight(twoLines = true) + 2f).dp
 }
 
 /** Gap between the rating row and the left and right edge of a display that is not round. */
