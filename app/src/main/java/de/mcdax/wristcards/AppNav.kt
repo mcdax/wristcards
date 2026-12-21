@@ -36,11 +36,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
+/**
+ * The destinations to open one after the other for the debug extra "debugRoute" (MainActivity, used by the screenshots
+ * in ci/screens.json): a settings page comes with the settings overview below it, as when a user taps there, so back
+ * leads to the same place. Empty for anything else.
+ */
+internal fun debugBackStack(route: String): List<String> = when {
+    route == "settings" -> listOf("settings")
+    route.startsWith("settings/page/") -> listOf("settings", route)
+    else -> emptyList()
+}
+
 @Composable
 internal fun App(
     startup: Deferred<Result<AnkiRepository>>,
     openDeck: String? = null,
     previewCard: Long? = null,
+    openRoute: String? = null,
     restoring: Boolean = false,
     onReady: () -> Unit = {},
 ) {
@@ -62,12 +74,12 @@ internal fun App(
                 pending = scope.async(Dispatchers.IO) { openRepository(context.applicationContext) }
             },
         )
-        else -> LoadedApp(r.getOrThrow(), openDeck, previewCard, restoring)
+        else -> LoadedApp(r.getOrThrow(), openDeck, previewCard, openRoute, restoring)
     }
 }
 
 @Composable
-private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long?, restoring: Boolean) {
+private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long?, openRoute: String?, restoring: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val nav = rememberSwipeDismissableNavController()
@@ -97,6 +109,7 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
         if (restoring) return@LaunchedEffect
         when {
             previewCard != null -> nav.navigate("preview/$previewCard")
+            openRoute != null -> debugBackStack(openRoute).forEach { nav.navigate(it) }
             else -> decks.firstOrNull { it.name == openDeck }?.let { nav.navigate("review/${it.deckId}") }
                 ?: run { if (store.current.syncOnOpen && !signedOut) runSync() } // Auto-sync on open
         }
