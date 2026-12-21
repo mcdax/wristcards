@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
@@ -52,7 +62,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
@@ -60,7 +72,7 @@ import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
-import androidx.wear.compose.material3.CompactButtonDefaults
+import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
@@ -686,9 +698,15 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
 }
 
 /**
- * Rating buttons on the lower arc: word on top, next review small below.
- * The outer ones sit higher, like the edge of the display; on a display that is not round they form a straight
- * row over the full width. onRate gets the index (Again, Hard, Good, Easy).
+ * Rating buttons along the bottom edge: word on top, next review small below. onRate gets the index (Again, Hard,
+ * Good, Easy).
+ *
+ * Like Material's EdgeButton on the finished screen, the buttons reach down to the edge of the display, with no gap
+ * below them. On a round display the row is a cap of the circle cut into segments: each button is rounded on top
+ * and cut by the round edge below. The tops stay where the buttons used to end, the outer ones higher like the
+ * edge of the display, so the buttons cover no more of the card than before; word and time sit in the top part,
+ * which stays clear of the curve (see [gradeSegments]). On a display that is not round they form a straight bar of
+ * equal height over the full width, square at the bottom.
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
@@ -710,34 +728,34 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
         stringResource(R.string.opt_good), stringResource(R.string.opt_easy),
     )
     val buttons = if (twoButtons) listOf(0, 2) else listOf(0, 1, 2, 3)
-    val screen = LocalConfiguration.current.screenWidthDp
-    val round = LocalConfiguration.current.isScreenRound
-    val gap = if (twoButtons) 12f else 2f
-    // Four buttons on a flat arc must fit the round display; two wide ones sit in the middle.
-    val raise = gradeBarRaise(screen, round)
-    val width = if (twoButtons) 70f else gradeButtonWidth(screen, buttons.size, gap, maxWidth = 44f, raisedBottom = 14f + raise, round = round)
+    val configuration = LocalConfiguration.current
+    val screen = configuration.screenWidthDp
+    val round = configuration.isScreenRound
     // Without words and without times a symbol remains, so the button isn't empty.
     val symbols = listOf("✕", "–", "✓", "★")
     val twoLines = showLabels && showIntervals
-    // Material's CompactButton is 48 dp tall: a 32 dp container plus 8 dp of tap padding above and below. The
-    // container keeps the old height here (the slot replaces the 48 dp), and the row sits 8 dp lower, so the
-    // container stays 14 dp above the bottom edge as before.
-    val tapPadding = CompactButtonDefaults.TapTargetPadding.calculateTopPadding().value
-    Row(
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = gradeBarBottomPadding(tapPadding).dp),
-        horizontalArrangement = Arrangement.spacedBy(gap.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
+    val segments = gradeSegments(screen, round, buttons.size, twoLines)
+    // The segments are laid out from the left; with a right-to-left language "Again" is on the right, as in a Row.
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val radius = screen / 2f
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(segments.maxOf { it.height }.dp)) {
         buttons.forEachIndexed { pos, i ->
-            val outer = !twoButtons && (pos == 0 || pos == buttons.lastIndex)
+            val s = segments[if (rtl) buttons.lastIndex - pos else pos]
             val color = colors[i]
-            CompactButton(
+            Button(
                 onClick = { onRate(i) },
                 enabled = enabled,
                 modifier = Modifier
-                    .padding(bottom = if (outer) raise.dp else 0.dp)
-                    .width(width.dp)
-                    .height(gradeButtonSlot(twoLines, tapPadding).dp),
+                    .align(androidx.compose.ui.AbsoluteAlignment.BottomLeft)
+                    .absoluteOffset(x = s.left.dp)
+                    .width(s.width.dp)
+                    .height(s.height.dp),
+                // Rounded on top like Material's compact button was; the circle is the display's edge.
+                shape = GradeSegmentShape(
+                    corner = gradeButtonHeight(twoLines).dp / 2,
+                    circleCenter = if (round) DpOffset((radius - s.left).dp, (s.height - radius).dp) else null,
+                    radius = radius.dp,
+                ),
                 // Opaque tonal containers, so card text behind them doesn't show through.
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = containers[i],
@@ -746,13 +764,14 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
                     // The buttons are disabled only for a moment while a rating is saved; dimming the words would flicker.
                     disabledContentColor = color,
                 ),
-                // Material's 12 dp side padding would leave no room for the word on a 33 dp button.
+                // Material's side padding would leave no room for the word on a 33 dp button.
                 contentPadding = PaddingValues(0.dp),
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxSize(),
+                    // Word and time in the top part of the button (round: above the curve), the rest is button.
+                    modifier = Modifier.align(Alignment.Top).fillMaxWidth().height(s.labelHeight.dp),
                 ) {
                     if (showLabels || !showIntervals) {
                         // Shrinks long words (e.g. "Nochmal" on narrow buttons) instead of cutting them off.
@@ -764,7 +783,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
                                 minFontSize = 7.sp, maxFontSize = if (showLabels) 10.sp else 15.sp, stepSize = 0.5.sp,
                             ),
-                            modifier = Modifier.padding(horizontal = 2.dp),
+                            modifier = Modifier.padding(horizontal = GRADE_LABEL_SIDE.dp),
                         )
                     }
                     if (showIntervals) {
@@ -780,7 +799,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
                                 minFontSize = 7.sp, maxFontSize = if (twoLines) 9.sp else 11.sp, stepSize = 0.5.sp,
                             ),
-                            modifier = Modifier.padding(horizontal = 2.dp),
+                            modifier = Modifier.padding(horizontal = GRADE_LABEL_SIDE.dp),
                         )
                     }
                 }
@@ -789,17 +808,38 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     }
 }
 
-/** Visible height in dp of a rating button: word and time in two lines, or one of them. */
+/**
+ * Shape of a rating button: rounded on top with [corner], square at the bottom. On a round display additionally cut
+ * by the display's edge, a circle of [radius] around [circleCenter] (relative to the button's top left corner).
+ */
+private data class GradeSegmentShape(val corner: Dp, val circleCenter: DpOffset?, val radius: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: Density): Outline {
+        val r = with(density) { corner.toPx() }.coerceAtMost(minOf(size.width, size.height) / 2)
+        val box = Path().apply {
+            addRoundRect(RoundRect(Rect(Offset.Zero, size), topLeft = CornerRadius(r), topRight = CornerRadius(r)))
+        }
+        val center = circleCenter ?: return Outline.Generic(box)
+        val circle = Path().apply {
+            with(density) { addOval(Rect(Offset(center.x.toPx(), center.y.toPx()), radius.toPx())) }
+        }
+        return Outline.Generic(Path.combine(PathOperation.Intersect, box, circle))
+    }
+}
+
+/** Visible height in dp of the part of a rating button that holds word and time in two lines, or one of them. */
 internal fun gradeButtonHeight(twoLines: Boolean): Float = if (twoLines) 40f else 34f
 
-/** Height of a rating button's slot: Material's CompactButton draws its container [tapPadding] dp inside on top and bottom. */
-internal fun gradeButtonSlot(twoLines: Boolean, tapPadding: Float): Float = gradeButtonHeight(twoLines) + 2 * tapPadding
-
-/** Bottom padding of the rating row so the container's bottom stays [GRADE_BAR_BOTTOM] dp above the edge. */
-internal fun gradeBarBottomPadding(tapPadding: Float): Float = (GRADE_BAR_BOTTOM - tapPadding).coerceAtLeast(0f)
-
-/** Gap between the bottom edge of the display and the rating buttons' containers. */
+/** Height at which the rating buttons used to end above the bottom edge; their part with word and time still starts there. */
 internal const val GRADE_BAR_BOTTOM = 14f
+
+/** Side padding of word and time inside a rating button. */
+internal const val GRADE_LABEL_SIDE = 2f
+
+/** Space between the bottom of the part with word and time and the lowest text in it (it is centred, 40 dp hold 21 dp of text). */
+internal const val GRADE_LABEL_INSET = 8f
+
+/** Least distance between the text on a rating button and the round edge of the display. */
+internal const val GRADE_LABEL_EDGE = 2f
 
 /**
  * How far the outer rating buttons are raised: a flat arc on small watches (10 dp at 192 dp and below),
@@ -809,7 +849,51 @@ internal const val GRADE_BAR_BOTTOM = 14f
 internal fun gradeBarRaise(screenDp: Int, round: Boolean = true): Float =
     if (round) 10f + 8f * ((screenDp - 192) / 35f).coerceIn(0f, 1f) else 0f
 
-/** Height of the rating row from the bottom edge (padding, raised outer buttons, button height, gap). */
+/**
+ * One rating button in dp: [left] from the left edge of the display, [width], [height] from the bottom edge up
+ * (every button starts at the bottom edge). Word and time are centred in the top [labelHeight] of it.
+ */
+internal data class GradeSegment(val left: Float, val width: Float, val height: Float, val labelHeight: Float)
+
+/**
+ * The [count] (4 or 2) rating buttons for a display [screenDp] wide.
+ *
+ * Each button reaches from the bottom edge up to where it ended before: [GRADE_BAR_BOTTOM] plus the part with word
+ * and time ([gradeButtonHeight]), the outer two of four raised by [gradeBarRaise]. So they never cover more of the
+ * card than [gradeBarClearance] keeps free. On a [round] display the bottom of each button is cut by the circle;
+ * the buttons are as wide as possible (at most 44 dp, 70 dp for two) while the text of the outermost one still
+ * stays [GRADE_LABEL_EDGE] inside the circle. On a display that is not round the buttons share the full width.
+ */
+internal fun gradeSegments(screenDp: Int, round: Boolean, count: Int, twoLines: Boolean): List<GradeSegment> {
+    val gap = if (count > 2) 2f else 8f
+    val label = gradeButtonHeight(twoLines)
+    val raise = if (count > 2) gradeBarRaise(screenDp, round) else 0f
+    val width = if (round) {
+        val r = screenDp / 2f
+        // Lowest text of the outermost button, and how far out the circle (less the margin) is at that height.
+        val textBottom = GRADE_BAR_BOTTOM + raise + GRADE_LABEL_INSET
+        val dy = r - textBottom
+        val inner = r - GRADE_LABEL_EDGE
+        val reach = kotlin.math.sqrt((inner * inner - dy * dy).coerceAtLeast(0f)) + GRADE_LABEL_SIDE
+        ((2 * reach - gap * (count - 1)) / count).coerceIn(24f, if (count > 2) 44f else 70f)
+    } else {
+        (screenDp - gap * (count - 1)) / count
+    }
+    val start = (screenDp - count * width - gap * (count - 1)) / 2
+    return List(count) { pos ->
+        val outer = pos == 0 || pos == count - 1
+        val height = GRADE_BAR_BOTTOM + label + if (outer) raise else 0f
+        // Round: in the top part, above the curve. Not round: the whole button is visible, so in its middle.
+        GradeSegment(start + pos * (width + gap), width, height, if (round) label else height)
+    }
+}
+
+/**
+ * Space in dp the rating buttons take from the bottom edge, plus a small gap: the answer is centred above it and
+ * scrolls until its last line is above it.
+ */
+internal fun gradeBarClearance(screenDp: Int, round: Boolean): Float =
+    GRADE_BAR_BOTTOM + gradeBarRaise(screenDp, round) + gradeButtonHeight(twoLines = true) + 2f
 /**
  * Centers the content on [middle] within a [screen]-high area. Growing content moves up just enough to keep
  * [bottom] free; once it no longer fits, it starts at [top] and the height covers both margins (scrolling).
@@ -829,25 +913,7 @@ internal fun centeredContent(content: Float, screen: Float, middle: Float, top: 
 @Composable
 private fun gradeBarClearance(): Dp {
     val configuration = LocalConfiguration.current
-    return (GRADE_BAR_BOTTOM + gradeBarRaise(configuration.screenWidthDp, configuration.isScreenRound) + gradeButtonHeight(twoLines = true) + 2f).dp
-}
-
-/** Gap between the rating row and the left and right edge of a display that is not round. */
-private const val GRADE_BAR_SIDE = 8f
-
-/**
- * Width of one rating button so that the row, with its outer buttons raised to [raisedBottom] dp above the
- * bottom edge, stays inside the round display of [screenDp] dp. The rounded corners may touch the edge.
- * On a display that is not [round] the row may use the full width minus a small gap on both sides.
- */
-internal fun gradeButtonWidth(
-    screenDp: Int, count: Int, gap: Float, maxWidth: Float, raisedBottom: Float, round: Boolean = true,
-): Float {
-    if (!round) return ((screenDp - 2 * GRADE_BAR_SIDE - gap * (count - 1)) / count).coerceIn(24f, maxWidth)
-    val r = screenDp / 2f
-    val dy = r - raisedBottom
-    val reach = kotlin.math.sqrt((r * r - dy * dy).coerceAtLeast(0f)) + 6f
-    return ((2 * reach - gap * (count - 1)) / count).coerceIn(24f, maxWidth)
+    return gradeBarClearance(configuration.screenWidthDp, configuration.isScreenRound).dp
 }
 
 private fun vibrate(context: android.content.Context, effect: Int) {
