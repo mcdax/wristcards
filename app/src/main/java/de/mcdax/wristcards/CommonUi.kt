@@ -25,47 +25,122 @@ import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonColors
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.EdgeButton
+import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 
-/** Error with a short explanation and "Try again", optionally "Back". */
+/**
+ * Error with a short explanation; "Try again" is the Material 3 EdgeButton at the bottom edge, "Back" (optional)
+ * a tonal button below the text.
+ */
 @Composable
 internal fun ErrorNote(title: String, detail: String?, onRetry: () -> Unit, onBack: (() -> Unit)? = null) {
-    val c = LocalAnkiColors.current
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        modifier = Modifier.fillMaxSize().background(c.background).padding(horizontal = 28.dp),
-    ) {
-        Text("⚠", color = c.again, fontSize = 24.sp)
-        Text(title, color = c.text, fontSize = 15.sp, textAlign = TextAlign.Center)
-        detail?.let { Text(it, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-        PillButton(stringResource(R.string.retry), c.accent, c.background, onRetry)
-        onBack?.let { PillButton(stringResource(R.string.back_to_decks), c.surface, c.text, it) }
+    val scheme = MaterialTheme.colorScheme
+    EdgeButtonPage(stringResource(R.string.retry), onRetry) {
+        Text("⚠", color = scheme.error, fontSize = 24.sp)
+        Text(title, color = scheme.onSurface, fontSize = 15.sp, textAlign = TextAlign.Center)
+        detail?.let {
+            Text(it, color = scheme.onSurfaceVariant, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        onBack?.let { PillButton(stringResource(R.string.back_to_decks), ButtonDefaults.filledTonalButtonColors(), it) }
     }
 }
 
+/** Gap between the content of an [EdgeButtonPage] and the top of its EdgeButton. */
+private val EDGE_BUTTON_GAP = 4.dp
+
+/** Height of Material's EdgeButtonSize.Small plus the 3 dp it keeps from the bottom edge; Material exposes neither. */
+private val EDGE_BUTTON_SMALL_HEIGHT = 56.dp + 3.dp
+
+/**
+ * Screen with one main action as Material 3's EdgeButton along the bottom edge (it follows the round edge; on a
+ * display that is not round it keeps its shape at the bottom) and short content centred in the space above it:
+ * finished deck, errors. If the content does not fit (small watch, large font), it scrolls (crown too) and its
+ * end stays above the button. The button is Material's small size: two lines, so long translations of the label
+ * wrap instead of being cut off.
+ */
 @Composable
-internal fun PillButton(label: String, background: Color, foreground: Color, onClick: () -> Unit) {
-    Text(
-        label,
-        color = foreground,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.Medium,
-        // Long labels wrap centered inside the pill instead of running into the round edge.
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(background)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-    )
+internal fun EdgeButtonPage(buttonLabel: String, onButton: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val configuration = LocalConfiguration.current
+    val round = configuration.isScreenRound
+    val side = if (round) 28.dp else 12.dp
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            modifier = Modifier
+                .fillMaxSize()
+                .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
+                .verticalScroll(scroll)
+                // At least screen height so short content stays centred above the button; longer content scrolls.
+                .heightIn(min = configuration.screenHeightDp.dp)
+                .padding(
+                    start = side, end = side, top = if (round) 24.dp else 12.dp,
+                    bottom = EDGE_BUTTON_SMALL_HEIGHT + EDGE_BUTTON_GAP,
+                ),
+            content = content,
+        )
+        // Only when something is really out of sight (the minimum height leaves a few pixels of play).
+        val minScroll = with(LocalDensity.current) { 24.dp.toPx() }
+        if (scroll.maxValue > minScroll) ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))
+        EdgeButton(
+            onClick = onButton,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            buttonSize = EdgeButtonSize.Small,
+        ) {
+            Text(buttonLabel, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * Smallest height of a [PillButton]. Material's Button asks for 52 dp; the pill is as tall as its content
+ * (about 38 dp for one line), as before the switch to Material. Any value above 0 replaces Material's minimum.
+ */
+private val PILL_MIN_HEIGHT = 36.dp
+
+/**
+ * Material 3 Button at the size of the app's former pill: 14 sp label without Material's letter spacing, 18 dp
+ * side and 10 dp top and bottom padding, no 52 dp minimum height. As wide as its label (long labels wrap centred
+ * inside the button), so on a round display it stays clear of the edge. [transformation] for list items.
+ */
+@Composable
+internal fun PillButton(
+    label: String,
+    colors: ButtonColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    transformation: SurfaceTransformation? = null,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = PILL_MIN_HEIGHT),
+        transformation = transformation,
+        colors = colors,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, letterSpacing = 0.sp),
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 /** There is little room at the bottom of the round display: keep hints high and narrow enough to stay fully visible. */

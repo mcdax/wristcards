@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +22,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import androidx.compose.ui.text.AnnotatedString
@@ -49,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
@@ -212,21 +209,19 @@ internal fun DeckList(
 }
 
 /**
- * Material 3 button of the conflict prompt. Keeps Material's 52 dp minimum height: a rare screen with a choice
- * that can overwrite data, where a large target matters more than density.
+ * Material 3 button of the conflict prompt, at the size of the former pills (see [PillButton]): Material's 52 dp
+ * minimum and 15 sp label made "Upload watch version" wrap and run into the round edge on small, square and
+ * upright watches.
  */
 @Composable
 private fun TransformingLazyColumnItemScope.ListPill(label: String, background: Color, foreground: Color, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
+    PillButton(
+        label,
+        ButtonDefaults.buttonColors(containerColor = background, contentColor = foreground),
+        onClick,
         modifier = itemModifier(),
         transformation = itemTransformation(),
-        colors = ButtonDefaults.buttonColors(containerColor = background, contentColor = foreground),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-    ) {
-        // Long labels wrap centered inside the button instead of running into the round edge.
-        Text(label, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    }
+    )
 }
 
 /**

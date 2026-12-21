@@ -366,7 +366,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     screen = screen,
                     middle = if (revealed) (topMargin + screen - gradeBarClearance()) / 2 else screen / 2,
                     top = topMargin,
-                    // The finished deck has no toast at the bottom, so it may use more of the screen.
+                    // Without a card (finished deck, errors: pages of their own below) there is no toast at the bottom.
                     bottom = if (revealed) gradeBarClearance() + 14.dp else if (current == null) 16.dp else 60.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -374,19 +374,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             when {
                 // Short local card changes without a flashing loading hint.
                 !session.loaded || session.busy -> Unit
-                current == null -> when (session.error) {
-                    is ReviewError.LoadFailed -> ErrorNote(
-                        stringResource(R.string.load_failed), errorText,
-                        onRetry = session::retryLoad,
-                        onBack = { leave() },
-                    )
-                    // Undo of the last rating sits below the button here; the toast would cover it.
-                    null -> DoneNote(
-                        deck?.name.orEmpty(), session.studied, onBack = { leave() },
-                        rated = ratedNote, onUndo = ::undo,
-                    )
-                    else -> Unit
-                }
+                // Finished deck and load error are pages of their own with the EdgeButton, see below.
+                current == null -> Unit
                 else -> {
                     val side = if (revealed) current.answer else current.question
                     val cloze = if (revealed) c.answerBg to c.answerFg else c.hintBg to c.hintFg
@@ -429,6 +418,22 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             if (session.error !is ReviewError.LoadFailed) errorText?.let { Text(it, color = c.again, fontSize = 12.sp) }
         }
 
+        // End of the deck and a failed load: full-screen pages with Material's EdgeButton at the bottom edge,
+        // above the (then empty) card column.
+        if (session.loaded && !session.busy && current == null) when (session.error) {
+            is ReviewError.LoadFailed -> ErrorNote(
+                stringResource(R.string.load_failed), errorText,
+                onRetry = session::retryLoad,
+                onBack = { leave() },
+            )
+            // Undo of the last rating sits on this page; the toast would cover it.
+            null -> DoneNote(
+                deck?.name.orEmpty(), session.studied, onBack = { leave() },
+                rated = ratedNote, onUndo = ::undo,
+            )
+            else -> Unit
+        }
+
         // Indicates that the card continues (text under the buttons).
         // Only if something is really out of sight; every card is minimally scrollable because of the minimum height.
         if (settings.showScrollbar && session.loaded && current != null && scroll.maxValue > with(LocalDensity.current) { 60.dp.toPx() }) {
@@ -458,24 +463,27 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             if (note != null) {
                 // One row: rating word, divider, undo arrow. The word alone would not fit next to
                 // "Undo" spelled out at the bottom of the round display, so the arrow carries the action.
+                // Wear Material 3 has no toast or snackbar, so the bar stays our own; shape, colour roles and
+                // label style are Material's, as on the buttons.
+                val scheme = MaterialTheme.colorScheme
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .widthIn(max = TOAST_MAX_WIDTH)
                         .height(32.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(c.surface.copy(alpha = 0.97f)),
+                        .clip(ButtonDefaults.shape)
+                        .background(scheme.surfaceContainer.copy(alpha = 0.97f)),
                 ) {
                     Text(
                         note.text,
                         color = note.color,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).padding(start = 14.dp, end = 8.dp),
                     )
-                    Box(Modifier.width(1.dp).height(16.dp).background(c.textDim.copy(alpha = 0.4f)))
+                    Box(Modifier.width(1.dp).height(16.dp).background(scheme.outlineVariant))
                     val undoLabel = stringResource(R.string.undo)
                     Box(
                         contentAlignment = Alignment.Center,
@@ -487,7 +495,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         Icon(
                             painterResource(R.drawable.ic_undo),
                             contentDescription = undoLabel,
-                            tint = c.accent,
+                            tint = scheme.primary,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -505,48 +513,35 @@ private data class RatedNote(val text: String, val color: Color, val cardId: Lon
 
 /**
  * The line "N cards studied in <deck>" on the finished screen. With a large system font it is left out, so that the
- * button and the undo below it still fit on small round watches.
+ * undo button still fits above the EdgeButton on small round watches.
  */
 internal fun showsDoneCount(fontScale: Float) = fontScale < 1.15f
 
-/** End of a deck: what has been done and a clear way back. */
+/**
+ * End of a deck: what has been done, "Back to decks" as Material's EdgeButton at the bottom edge and, as long as
+ * the toast would have been shown, a compact button to undo the last rating.
+ */
 @Composable
 private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
     val c = LocalAnkiColors.current
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        // Compact, so that button and undo fit on small watches too.
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    val scheme = MaterialTheme.colorScheme
+    EdgeButtonPage(stringResource(R.string.back_to_decks), onBack) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp)
             Text(
                 if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
-                color = c.text,
+                color = scheme.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             )
         }
-        if (showsDoneCount(androidx.compose.ui.platform.LocalDensity.current.fontScale)) Text(
+        if (showsDoneCount(LocalDensity.current.fontScale)) Text(
             if (studied > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.done_count, studied, studied, deckName)
             else deckName,
-            color = c.textDim,
+            color = scheme.onSurfaceVariant,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
-        )
-        Text(
-            stringResource(R.string.back_to_decks),
-            color = c.background,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .clip(RoundedCornerShape(50))
-                .background(c.accent)
-                .clickable(onClick = onBack)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
         )
         // Undo for the last card, as long as the toast would have been shown.
         androidx.compose.animation.AnimatedVisibility(
@@ -557,22 +552,25 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
             // Keeps the last note while fading out.
             val note = remember { mutableStateOf(rated) }.apply { if (rated != null) value = rated }.value
             if (note != null) {
-                val undoLabel = stringResource(R.string.undo)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClickLabel = undoLabel) { onUndo(note) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                // Material's compact button: undo arrow and the rating word in its colour.
+                CompactButton(
+                    onClick = { onUndo(note) },
+                    icon = {
+                        Icon(
+                            painterResource(R.drawable.ic_undo),
+                            contentDescription = stringResource(R.string.undo),
+                            tint = scheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    colors = ButtonDefaults.filledTonalButtonColors(),
                 ) {
-                    Icon(
-                        painterResource(R.drawable.ic_undo),
-                        contentDescription = undoLabel,
-                        tint = c.accent,
-                        modifier = Modifier.size(16.dp),
+                    Text(
+                        note.text,
+                        color = note.color,
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                        maxLines = 1,
                     )
-                    Text(note.text, color = note.color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
         }
