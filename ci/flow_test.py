@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end flow test: sync with a real Anki sync server, card rendering, rating, undo and a sync conflict,
-the password field of the sign-in form and the display orientation.
+the password field of the sign-in form, a failed sign-in and the display orientation.
 
 Usage: flow_test.py <adb serial> <server endpoint> <user:password> <demo collection.anki2>
 Needs the anki Python package (server-side checks act as a second Anki client) and a running sync server
@@ -577,6 +577,108 @@ def password_eye():
     expect("after a second tap below the visible pill on the eye", masked, "Show password")
 
 
+def close_keyboard():
+    """Closes the on-screen keyboard if a tap brought it up; the focused field keeps the focus (see password_eye)."""
+    end = time.time() + 15
+    while not keyboard_shown() and time.time() < end:
+        time.sleep(0.5)
+    if keyboard_shown():
+        sh("input keyevent BACK")
+        end = time.time() + 10
+        while keyboard_shown() and time.time() < end:
+            time.sleep(0.5)
+        if keyboard_shown():
+            raise Failure("the on-screen keyboard is still shown after the back key")
+
+
+def form_field(label):
+    """The sign-in form's input field under the label, scrolled near the middle, as (text, center)."""
+    lab, tree = scroll_to(rf"^{re.escape(label)}$", tree=True, band=(0.25, 0.6))
+    best = None
+    for node in tree.iter("node"):
+        if node.get("class") != "android.widget.EditText":
+            continue
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
+        if y1 >= lab[2][1] and (best is None or y1 < best[2]):
+            best = (node.get("text", ""), ((x1 + x2) // 2, (y1 + y2) // 2), y1)
+    if best is None:
+        raise Failure(f"no input field under {label!r}")
+    return best[0], best[1]
+
+
+def type_into(label, text, masked=False):
+    """Replaces the content of the field under the label (only letters, digits and :/.@ in text)."""
+    _, center = form_field(label)
+    sh(f"input tap {center[0]} {center[1]}")
+    close_keyboard()
+    sh("input keyevent KEYCODE_MOVE_END")
+    sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 80))
+    if text:
+        sh(f"input text '{text}'")
+    want = "•" * len(text) if masked else text
+    end = time.time() + 15
+    while (shown := form_field(label)[0]) != want:
+        if time.time() > end:
+            raise Failure(f"the field {label!r} shows {shown!r}, want {want!r}")
+        time.sleep(1)
+
+
+def app_prefs(name="*"):
+    return adb("exec-out", f"run-as {PKG} sh -c 'cat shared_prefs/{name}.xml 2>/dev/null; true'")
+
+
+def failed_sign_in():
+    # A real sign-in that fails, with marker strings in the user name, the password and the server address (also as
+    # user info). Nothing typed may come back in the error sentence, in the log or in the stored preferences: messages
+    # of the network layer can contain the address, and server answers anything. Only the CI server's throwaway
+    # account is involved; logcat and screenshots of this step are artifacts.
+    user, password, path = "mkuser7q2", "mkpass9x4", "mkpath3w8"
+    markers = (user, password, path)
+    server_label = "Server URL (empty = AnkiWeb)"
+    stored_before = app_prefs("sync_auth")
+    open_settings(r"^Sync")
+    tap(scroll_to(r"^Server & account$"))
+    # The form is prefilled with the built-in account's server: the CI sync server as the watch reaches it.
+    ci_server = form_field(server_label)[0]
+    if not ci_server.startswith("http"):
+        raise Failure(f"the server field shows {ci_server!r}, want the built-in CI server")
+    attempts = (
+        ("wrong password at the CI server", ci_server, r"^Wrong user name or password\.$", "WRONG_CREDENTIALS"),
+        ("unreachable server", f"http://127.0.0.1:1/{path}/", r"^Could not reach the server\. Check the address and the connection\.$",
+         "NO_CONNECTION"),
+        ("user info in the address", f"http://{user}:{password}@{ci_server.split('://', 1)[1].rstrip('/')}/{path}/",
+         r"^The server address is not valid\. Check it and try again\.$", "BAD_ADDRESS"),
+    )
+    for what, server, sentence, error_class in attempts:
+        sh("logcat -c")
+        type_into(server_label, server)
+        type_into("User", user)
+        type_into("Password", password, masked=True)
+        tap(scroll_to(r"^Sign in$"))
+        wait_for(sentence, timeout=90)
+        for node in ui_tree().iter("node"):
+            # The server and user fields still show what was typed; everything else must not.
+            if node.get("class") == "android.widget.EditText":
+                continue
+            shown = node.get("text", "") + " " + node.get("content-desc", "")
+            if any(m in shown for m in markers):
+                raise Failure(f"{what}: the screen shows a marker in {shown.strip()!r}")
+        if form_field("Password")[0] != "":
+            raise Failure(f"{what}: the password field is not empty after the failed sign-in")
+        log = sh("logcat -d")
+        if f"sign-in failed: {error_class} (" not in log:
+            raise Failure(f"{what}: no log line 'sign-in failed: {error_class}'; Wristcards log: "
+                          f"{sh('logcat -d -s Wristcards:*')[-800:]!r}")
+        if found := [m for m in markers if m in log]:
+            lines = [line for line in log.splitlines() if any(m in line for m in found)]
+            raise Failure(f"{what}: logcat contains the markers {found}: {lines[:5]!r}")
+        prefs = app_prefs()
+        if found := [m for m in markers if m in prefs]:
+            raise Failure(f"{what}: the stored preferences contain the markers {found}")
+        if app_prefs("sync_auth") != stored_before:
+            raise Failure(f"{what}: the stored account changed after a failed sign-in")
+
+
 def rotation():
     """Display rotation in quarter turns (0-3) as the window manager has it, and its lines of the dump for messages.
     The UI tree and screenshots are in rotated coordinates: they look the same whichever way up the display is."""
@@ -864,6 +966,7 @@ step("undo of the last card works on the finished screen", done_undo)
 step("back to decks is reachable after the last card", done_back_reachable)
 step("background sync brings changes from elsewhere", background_sync)
 step("eye button shows and hides the password", password_eye)
+step("a failed sign-in shows and logs only its error class", failed_sign_in)
 # Last: they turn the display.
 step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
 step("auto-rotate turns the app, the orientation lock stops it", orientation_auto_rotate)
