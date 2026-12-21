@@ -68,7 +68,7 @@ async function seal(key, nonce, sidText, plain, version = 1) {
   return concat(new Uint8Array([version]), nonce, ct);
 }
 
-/** The watch's rules (PROTOCOL.md 1.3, 1.4), written out independently. Returns "ok" | "invalid" | "unsupported". */
+/** The watch's rules (PROTOCOL.md, sections 3 and 4), written out independently. Returns "ok" | "invalid" | "unsupported". */
 export async function open(key, sidText, envelope) {
   if (envelope.length !== ENVELOPE_SIZE) return { result: "invalid" };
   if (envelope[0] !== 1) return { result: "unsupported" };
@@ -208,7 +208,7 @@ export async function generate() {
     ["password-malformed-utf8", "invalid", await seal(s.key, s.nonce, s.sidText, payload(server, user, new Uint8Array([0xed, 0xa0, 0x80])))],
     ["server-malformed-utf8", "invalid", await seal(s.key, s.nonce, s.sidText, payload(new Uint8Array([0x68, 0xff]), user, password))],
     ["user-control-character", "invalid", await seal(s.key, s.nonce, s.sidText, payload(server, enc.encode("mal\u0007lory"), password))],
-    ["server-bidi-override", "invalid", await seal(s.key, s.nonce, s.sidText, payload(enc.encode("https://exa‮elpmaxe.org/"), user, password))],
+    ["server-bidi-override", "invalid", await seal(s.key, s.nonce, s.sidText, payload(enc.encode("https://exa\u202eelpmaxe.org/"), user, password))],
     ["server-newline", "invalid", await seal(s.key, s.nonce, s.sidText, payload(enc.encode("https://a.example/\nb"), user, password))],
   ];
   for (const [name, expect, envelope] of negatives) {

@@ -1,4 +1,5 @@
-// sid derivation and canonical base64url against the shared vectors (vectors-v1.txt, PROTOCOL.md 1.1).
+// sid derivation and canonical base64url against the shared vectors (vectors-v1.txt; PROTOCOL.md, sections 1
+// and 10).
 // The same file is used by the page tests and the app's JVM tests.
 import { describe, expect, it } from "vitest";
 import vectorsText from "../vectors-v1.txt?raw";
