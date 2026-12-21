@@ -87,9 +87,8 @@
     <string name="signing_in">Connexion…</string>
     <string name="sign_in_error_address">L\'adresse du serveur n\'est pas valide. Vérifiez-la et réessayez.</string>
     <string name="sign_in_error_credentials">Nom d\'utilisateur ou mot de passe incorrect.</string>
-    <string name="sign_in_error_connection">Impossible de joindre le serveur. Vérifiez l\'adresse et la connexion.</string>
-    <string name="sign_in_error_certificate">Le certificat du serveur n\'est pas approuvé.</string>
-    <string name="sign_in_error_server">Le serveur a répondu par une erreur. Vérifiez l\'adresse ou réessayez plus tard.</string>
+    <string name="sign_in_error_connection">Impossible de joindre le serveur. Vérifiez l\'adresse, la connexion et le certificat.</string>
+    <string name="sign_in_error_server">Le serveur a signalé une erreur. Vérifiez l\'adresse, mettez à jour l\'appli ou réessayez plus tard.</string>
     <string name="sign_in_error_other">Échec de la connexion. Réessayez.</string>
     <string name="sign_out">Se déconnecter</string>
     <string name="account_signed_in_as">%1$s sur %2$s</string>

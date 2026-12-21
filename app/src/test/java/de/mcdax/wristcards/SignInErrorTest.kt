@@ -19,19 +19,23 @@ class SignInErrorTest {
             BackendError.Kind.SYNC_AUTH_ERROR to SignInError.WRONG_CREDENTIALS,
             BackendError.Kind.SYNC_SERVER_MESSAGE to SignInError.SERVER,
             BackendError.Kind.SYNC_OTHER_ERROR to SignInError.SERVER,
+            // Network errors include a certificate the network layer does not trust: the core's message does not
+            // say so (only "error sending request"), and the class does not depend on the message.
             BackendError.Kind.NETWORK_ERROR to SignInError.NO_CONNECTION,
+            // At sign-in only the core's own address check reports invalid input, before anything is sent.
+            BackendError.Kind.INVALID_INPUT to SignInError.BAD_ADDRESS,
             BackendError.Kind.INTERRUPTED to SignInError.OTHER,
-            BackendError.Kind.INVALID_INPUT to SignInError.OTHER,
             BackendError.Kind.IO_ERROR to SignInError.OTHER,
+            BackendError.Kind.JSON_ERROR to SignInError.OTHER,
         )
         for ((kind, want) in table) assertEquals(kind.name, want, classifySignInError(backend(kind)))
     }
 
-    @Test fun `certificate problems are told apart from other network errors`() {
-        val tls = "A network error occurred.\n\nError details: error sending request: invalid peer certificate: UnknownIssuer"
-        assertEquals(SignInError.CERTIFICATE, classifySignInError(backend(BackendError.Kind.NETWORK_ERROR, tls)))
-        assertEquals(SignInError.NO_CONNECTION, classifySignInError(backend(BackendError.Kind.NETWORK_ERROR, "Connection refused")))
-        assertEquals(SignInError.NO_CONNECTION, classifySignInError(backend(BackendError.Kind.NETWORK_ERROR, "")))
+    @Test fun `the class does not depend on the message`() {
+        for (kind in listOf(BackendError.Kind.NETWORK_ERROR, BackendError.Kind.SYNC_OTHER_ERROR, BackendError.Kind.INVALID_INPUT)) {
+            val classes = listOf("", marker, "certificate", "Invalid sync server specified.").map { classifySignInError(backend(kind, it)) }
+            assertEquals(kind.name, 1, classes.toSet().size)
+        }
     }
 
     @Test fun `no network and unknown exceptions`() {
@@ -50,5 +54,9 @@ class SignInErrorTest {
     @Test fun `every class has its own sentence, no network keeps the existing one`() {
         assertEquals(SignInError.entries.size, SignInError.entries.map { it.text }.toSet().size)
         assertEquals(R.string.no_wifi, SignInError.NO_NETWORK.text)
+    }
+
+    @Test fun `only a refused address keeps the password, since nothing was sent`() {
+        assertEquals(listOf(SignInError.BAD_ADDRESS), SignInError.entries.filter { it.keepsPassword })
     }
 }

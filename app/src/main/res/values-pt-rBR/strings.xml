@@ -87,9 +87,8 @@
     <string name="signing_in">Entrando…</string>
     <string name="sign_in_error_address">O endereço do servidor não é válido. Verifique e tente novamente.</string>
     <string name="sign_in_error_credentials">Usuário ou senha incorretos.</string>
-    <string name="sign_in_error_connection">Não foi possível acessar o servidor. Verifique o endereço e a conexão.</string>
-    <string name="sign_in_error_certificate">O certificado do servidor não é confiável.</string>
-    <string name="sign_in_error_server">O servidor respondeu com um erro. Verifique o endereço ou tente mais tarde.</string>
+    <string name="sign_in_error_connection">Não foi possível acessar o servidor. Verifique o endereço, a conexão e o certificado.</string>
+    <string name="sign_in_error_server">O servidor informou um erro. Verifique o endereço, atualize o app ou tente mais tarde.</string>
     <string name="sign_in_error_other">Falha ao entrar. Tente novamente.</string>
     <string name="sign_out">Sair</string>
     <string name="account_signed_in_as">%1$s em %2$s</string>

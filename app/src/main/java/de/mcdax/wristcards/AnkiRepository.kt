@@ -37,7 +37,8 @@ data class ReviewCard(
 /** Result of a sync or sign-in. */
 sealed interface SyncResult {
     data object Ok : SyncResult
-    data class Failed(val message: String) : SyncResult
+    /** [keepPassword]: a failed sign-in sent nothing ([SignInError.keepsPassword]); the form keeps the password. */
+    data class Failed(val message: String, val keepPassword: Boolean = false) : SyncResult
     /**
      * Server and watch both have incompatible changes (e.g. note type changed on the PC, different account).
      * One side has to win, so only after asking: sync(resolve = …).
@@ -214,12 +215,13 @@ class AnkiRepository private constructor(private val context: Context) {
     }
 
     /**
-     * Sign-in from the settings; only the host key is stored. The address goes through [checkSyncUrl] first.
-     * On failure the user sees one fixed sentence per [SignInError] and the log gets only [signInLogLine]: never the
-     * exception's message, which can contain the address or whatever the server answered.
+     * Sign-in; only the host key is stored. The address goes through [checkSyncUrl] first, with the policy for
+     * where it came from ([mode]). On failure the user sees one fixed sentence per [SignInError] and the log gets
+     * only [signInLogLine]: never the exception's message, which can contain the address or whatever the server
+     * answered.
      */
-    suspend fun signIn(endpoint: String, user: String, password: String): SyncResult = withContext(Dispatchers.IO) {
-        val url = when (val check = checkSyncUrl(endpoint)) {
+    suspend fun signIn(endpoint: String, user: String, password: String, mode: SyncUrlMode): SyncResult = withContext(Dispatchers.IO) {
+        val url = when (val check = checkSyncUrl(endpoint, mode)) {
             is SyncUrlCheck.Ok -> check.url
             is SyncUrlCheck.Refused -> return@withContext signInFailed(SignInError.BAD_ADDRESS, "address refused: ${check.reason}")
         }
@@ -254,7 +256,7 @@ class AnkiRepository private constructor(private val context: Context) {
     private fun signInFailed(error: SignInError, cause: String): SyncResult.Failed {
         // Also in logcat (the sentence on screen disappears with the next attempt), but only the class.
         android.util.Log.w("Wristcards", signInLogLine(error, cause))
-        return SyncResult.Failed(context.getString(error.text))
+        return SyncResult.Failed(context.getString(error.text), keepPassword = error.keepsPassword)
     }
 
     /** Sign out: delete the host key, no fallback to BuildConfig anymore. */

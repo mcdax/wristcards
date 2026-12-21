@@ -108,11 +108,3 @@ class SyncCredentials(context: Context) {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
     }
 }
-
-/** "anki.example.org" → "https://anki.example.org/"; the core appends paths, which needs the slash. */
-fun normalizeEndpoint(input: String): String {
-    val s = input.trim()
-    if (s.isEmpty()) return ""
-    val withScheme = if ("://" in s) s else "https://$s"
-    return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
-}

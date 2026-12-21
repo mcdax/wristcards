@@ -86,9 +86,8 @@
     <string name="signing_in">Giriş yapılıyor…</string>
     <string name="sign_in_error_address">Sunucu adresi geçersiz. Kontrol edip yeniden deneyin.</string>
     <string name="sign_in_error_credentials">Kullanıcı adı veya parola yanlış.</string>
-    <string name="sign_in_error_connection">Sunucuya ulaşılamadı. Adresi ve bağlantıyı kontrol edin.</string>
-    <string name="sign_in_error_certificate">Sunucunun sertifikasına güvenilmiyor.</string>
-    <string name="sign_in_error_server">Sunucu bir hatayla yanıt verdi. Adresi kontrol edin veya daha sonra yeniden deneyin.</string>
+    <string name="sign_in_error_connection">Sunucuya ulaşılamadı. Adresi, bağlantıyı ve sertifikayı kontrol edin.</string>
+    <string name="sign_in_error_server">Sunucu bir hata bildirdi. Adresi kontrol edin, uygulamayı güncelleyin veya daha sonra yeniden deneyin.</string>
     <string name="sign_in_error_other">Oturum açılamadı. Yeniden deneyin.</string>
     <string name="sign_out">Çıkış yap</string>
     <string name="account_signed_in_as">%2$s üzerinde %1$s</string>

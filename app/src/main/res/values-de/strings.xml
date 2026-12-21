@@ -86,9 +86,8 @@
     <string name="signing_in">Melde an…</string>
     <string name="sign_in_error_address">Die Serveradresse ist ungültig. Bitte prüfen und erneut versuchen.</string>
     <string name="sign_in_error_credentials">Benutzername oder Passwort falsch.</string>
-    <string name="sign_in_error_connection">Server nicht erreichbar. Adresse und Verbindung prüfen.</string>
-    <string name="sign_in_error_certificate">Dem Zertifikat des Servers wird nicht vertraut.</string>
-    <string name="sign_in_error_server">Der Server hat mit einem Fehler geantwortet. Adresse prüfen oder später erneut versuchen.</string>
+    <string name="sign_in_error_connection">Server nicht erreichbar. Adresse, Verbindung und Zertifikat prüfen.</string>
+    <string name="sign_in_error_server">Der Server meldet einen Fehler. Adresse prüfen, App aktualisieren oder später erneut versuchen.</string>
     <string name="sign_in_error_other">Anmeldung fehlgeschlagen. Bitte erneut versuchen.</string>
     <string name="sign_out">Abmelden</string>
     <string name="account_signed_in_as">%1$s auf %2$s</string>
