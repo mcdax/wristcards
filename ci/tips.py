@@ -2,7 +2,8 @@
 
 A fresh install shows a tip on the first deck list, card and answer; a tip covers the screen and its first touch only
 closes it. The tests and screens show the app as without tips (every tip seen) unless they are about a tip, so they
-install shared_prefs/ui_hints.xml from hints_xml() before starting the app.
+install shared_prefs/ui_hints.xml from hints_xml() before starting the app. Builds without the tips ignore the tip
+keys in that file, so the same file works for the "before" build of a /screens run.
 """
 
 # Stored keys of the tips (Tip.key in Tips.kt). A new tip in the app needs its key here.
