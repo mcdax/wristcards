@@ -613,14 +613,52 @@ private data class RatedNote(val text: String, val color: Color, val cardId: Lon
 internal fun showsDoneCount(fontScale: Float) = fontScale < 1.15f
 
 /**
- * End of a deck: what has been done, "Back to decks" as Material's EdgeButton at the bottom edge and, as long as
+ * End of a deck: what has been done, "Back to decks" as the button of [EdgeButtonPage] and, as long as
  * the toast would have been shown, a compact button to undo the last rating.
  */
 @Composable
 private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
     val c = LocalAnkiColors.current
     val scheme = MaterialTheme.colorScheme
-    EdgeButtonPage(stringResource(R.string.back_to_decks), onBack) {
+    // Undo for the last card, as long as the toast would have been shown. It sits midway between the text and
+    // "Back to decks" while it is shown or fading out; afterwards the text is centred again.
+    val undoVisible = remember { androidx.compose.animation.core.MutableTransitionState(rated != null) }
+    undoVisible.targetState = rated != null
+    val undo: (@Composable () -> Unit)? = if (undoVisible.currentState || undoVisible.targetState) {
+        {
+            androidx.compose.animation.AnimatedVisibility(
+                visibleState = undoVisible,
+                enter = androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.fadeOut(),
+            ) {
+                // Keeps the last note while fading out.
+                val note = remember { mutableStateOf(rated) }.apply { if (rated != null) value = rated }.value
+                if (note != null) {
+                    // Material's compact button: undo arrow and the rating word in its colour.
+                    CompactButton(
+                        onClick = { onUndo(note) },
+                        icon = {
+                            Icon(
+                                painterResource(R.drawable.ic_undo),
+                                contentDescription = stringResource(R.string.undo),
+                                tint = scheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                    ) {
+                        Text(
+                            note.text,
+                            color = note.color,
+                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    } else null
+    EdgeButtonPage(stringResource(R.string.back_to_decks), onBack, below = undo) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp)
             Text(
@@ -639,37 +677,6 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
         )
-        // Undo for the last card, as long as the toast would have been shown.
-        androidx.compose.animation.AnimatedVisibility(
-            visible = rated != null,
-            enter = androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.fadeOut(),
-        ) {
-            // Keeps the last note while fading out.
-            val note = remember { mutableStateOf(rated) }.apply { if (rated != null) value = rated }.value
-            if (note != null) {
-                // Material's compact button: undo arrow and the rating word in its colour.
-                CompactButton(
-                    onClick = { onUndo(note) },
-                    icon = {
-                        Icon(
-                            painterResource(R.drawable.ic_undo),
-                            contentDescription = stringResource(R.string.undo),
-                            tint = scheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
-                    colors = ButtonDefaults.filledTonalButtonColors(),
-                ) {
-                    Text(
-                        note.text,
-                        color = note.color,
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
     }
 }
 

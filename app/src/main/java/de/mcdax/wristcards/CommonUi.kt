@@ -2,6 +2,8 @@ package de.mcdax.wristcards
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,15 +77,38 @@ private val EDGE_BUTTON_GAP = 4.dp
  */
 private val EDGE_BUTTON_SMALL_SPACE = 3.dp + 56.dp + 3.dp
 
+/** Height of the pill that replaces the EdgeButton on a display that is not round: the 48 dp touch target. */
+private val BOTTOM_PILL_HEIGHT = 48.dp
+
+/** Side padding inside that pill. */
+private val BOTTOM_PILL_PADDING = 18.dp
+
+/** Smallest width of that pill, so a short label still gives a button that is easy to hit. */
+private val BOTTOM_PILL_MIN_WIDTH = 96.dp
+
+/** Margin below that pill and on its sides. */
+private val BOTTOM_PILL_MARGIN = 8.dp
+
 /**
- * Screen with one main action as Material 3's EdgeButton along the bottom edge (it follows the round edge; on a
- * display that is not round it keeps its shape at the bottom) and short content centred in the space above it:
- * finished deck, errors. The content scrolls (crown too) inside that space only, so it never runs under the
- * button: if it does not fit (small watch, large font), it is cut off above the button and can be scrolled.
- * The button is Material's small size, its label [EdgeButtonLabel].
+ * Screen with one main action at the bottom and short content centred in the space above it: finished deck,
+ * errors. On a round display the action is Material 3's EdgeButton (small size), whose bottom follows the round
+ * edge. Its shape is fixed, so on a display that is not round (square Wear OS watch, upright watch without Wear OS)
+ * it would look like a circle segment; there it is a Material 3 Button instead, a pill as wide as its label,
+ * centred at the bottom with a small margin, same colours. Both use [EdgeButtonLabel]. The content scrolls (crown
+ * too) inside the space above the button only, so it never runs under the button: if it does not fit (small
+ * watch, large font), it is cut off above the button and can be scrolled.
+ *
+ * [below], if given, is a secondary action between the content and the button: the content then sits at the top
+ * and [below] exactly midway between the content's last line and the button's top (on a round display the top
+ * of the EdgeButton's shape), so it has as much room above as below.
  */
 @Composable
-internal fun EdgeButtonPage(buttonLabel: String, onButton: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun EdgeButtonPage(
+    buttonLabel: String,
+    onButton: () -> Unit,
+    below: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val scroll = rememberScrollState()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -91,30 +116,74 @@ internal fun EdgeButtonPage(buttonLabel: String, onButton: () -> Unit, content: 
     // Round: the content sits in the wide middle band of the circle; 20 dp keeps e.g. "1 card studied in Flags" on
     // one line at 192 dp, so the undo button still fits above the EdgeButton.
     val side = if (round) 20.dp else 12.dp
+    val colors = ButtonDefaults.buttonColors()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = EDGE_BUTTON_SMALL_SPACE + EDGE_BUTTON_GAP)) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-                modifier = Modifier
+        // Round: the EdgeButton's space is fixed and reserved by padding. Not round: the pill sits below the
+        // content in the same column, so the content gets exactly the height the pill leaves.
+        Column(Modifier.fillMaxSize().padding(bottom = if (round) EDGE_BUTTON_SMALL_SPACE + EDGE_BUTTON_GAP else 0.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val scrolling = Modifier
                     .fillMaxSize()
                     .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
                     .verticalScroll(scroll)
                     // At least as tall as the space above the button, so short content stays centred in it.
                     .heightIn(min = maxHeight)
-                    .padding(start = side, end = side, top = if (round) 20.dp else 12.dp),
-                content = content,
-            )
+                    .padding(start = side, end = side, top = if (round) 20.dp else 12.dp)
+                if (below == null) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                        modifier = scrolling,
+                        content = content,
+                    )
+                } else {
+                    // Content at the top, an empty line at the bottom, [below] between them with equal free space
+                    // on both sides. The bottom of this column is still [buttonGap] above the button, so [below]
+                    // gets that much more padding on top; the 6 dp on both sides keep it off its neighbours.
+                    val buttonGap = if (round) EDGE_BUTTON_GAP + 3.dp else EDGE_BUTTON_GAP
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        modifier = scrolling,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            content = content,
+                        )
+                        Box(Modifier.padding(top = 6.dp + buttonGap, bottom = 6.dp)) { below() }
+                        Spacer(Modifier.height(0.dp))
+                    }
+                }
+            }
+            if (!round) {
+                Button(
+                    onClick = onButton,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(start = BOTTOM_PILL_MARGIN, end = BOTTOM_PILL_MARGIN, top = EDGE_BUTTON_GAP, bottom = BOTTOM_PILL_MARGIN)
+                        .heightIn(min = BOTTOM_PILL_HEIGHT),
+                    colors = colors,
+                    contentPadding = PaddingValues(horizontal = BOTTOM_PILL_PADDING, vertical = 4.dp),
+                ) {
+                    // The minimum width sits on the label, which centres itself in it: Material's button row
+                    // would put a short label at its start.
+                    EdgeButtonLabel(buttonLabel, Modifier.widthIn(min = BOTTOM_PILL_MIN_WIDTH - BOTTOM_PILL_PADDING * 2))
+                }
+            }
         }
         // Only when something is really out of sight (dp to px rounding can leave a pixel of play).
         val minScroll = with(LocalDensity.current) { 1.dp.toPx() }
         if (scroll.maxValue > minScroll) ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))
-        EdgeButton(
-            onClick = onButton,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            buttonSize = EdgeButtonSize.Small,
-        ) {
-            EdgeButtonLabel(buttonLabel)
+        if (round) {
+            EdgeButton(
+                onClick = onButton,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                buttonSize = EdgeButtonSize.Small,
+                colors = colors,
+            ) {
+                EdgeButtonLabel(buttonLabel)
+            }
         }
     }
 }
@@ -129,14 +198,14 @@ private val EDGE_LABEL_MIN_ONE_LINE = 11.sp
 private val EDGE_LABEL_MIN_TWO_LINES = 8.sp
 
 /**
- * Label of an EdgeButton, medium weight without Material's letter spacing like [PillButton]. The label area of
+ * Label of the button of an [EdgeButtonPage], medium weight without Material's letter spacing like [PillButton]. The label area of
  * the small EdgeButton is narrow (about 92 dp wide at 227 dp, about 75 dp at 192 dp) and low, so the label
  * prefers one line and shrinks from 14 down to 11 sp for it ("Back to decks" stays on one line at 192 dp). Only
  * when even 11 sp is too wide (large font, long translations) it uses two lines, which shrink further until they
  * fit the height of the label area; the label is never cut off.
  */
 @Composable
-private fun EdgeButtonLabel(label: String) {
+private fun EdgeButtonLabel(label: String, modifier: Modifier = Modifier) {
     val style = LocalTextStyle.current.copy(
         color = LocalContentColor.current,
         fontWeight = FontWeight.Medium,
@@ -146,7 +215,7 @@ private fun EdgeButtonLabel(label: String) {
         textAlign = TextAlign.Center,
     )
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val oneLine = remember(label, style, constraints.maxWidth, measurer) {
             measurer.measure(label, style.copy(fontSize = EDGE_LABEL_MIN_ONE_LINE), maxLines = 1, softWrap = false)
                 .size.width <= constraints.maxWidth
