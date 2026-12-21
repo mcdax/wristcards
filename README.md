@@ -75,8 +75,9 @@ The debug build can contain a built-in test account from `local.properties` (`sy
   missing. Runs started by a comment cannot write the cache, so they only restore these; without them they boot the
   emulators cold. These entries take most of GitHub's 10 GB per repository; see the workflow for the budget. It also
   takes the "before" screenshots of that commit (kept as artifacts for 30 days): `/screens` reuses those whose
-  inputs (APK, screen, display, emulator, scripts) are unchanged for a pull request that branched off there and
-  takes only the rest.
+  inputs (APK, screen, display, emulator, scripts, demo collection) are unchanged for a pull request that branched
+  off there and takes only the rest. `/screens fresh` (also with groups: `/screens fresh study`) takes all of them
+  anew; the warm-up run from the Actions tab with `fresh` does the same for its own.
 - **Pull requests from forks** get the same checks. Pushes run the unit tests, lint and build with a read-only
   token, which cannot set
   the `tests` status; a maintainer comments `/test` (and `/screens`) after reading the changes. Jobs that build or

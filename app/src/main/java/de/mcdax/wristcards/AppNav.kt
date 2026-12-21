@@ -39,11 +39,12 @@ import kotlinx.coroutines.launch
 /**
  * The destinations to open one after the other for the debug extra "debugRoute" (MainActivity, used by the screenshots
  * in ci/screens.json): a settings page comes with the settings overview below it, as when a user taps there, so back
- * leads to the same place. Empty for anything else.
+ * leads to the same place. [pages] are the names of the settings pages. Empty for anything else, including a page
+ * that does not exist.
  */
-internal fun debugBackStack(route: String): List<String> = when {
+internal fun debugBackStack(route: String, pages: Collection<String>): List<String> = when {
     route == "settings" -> listOf("settings")
-    route.startsWith("settings/page/") -> listOf("settings", route)
+    route.startsWith("settings/page/") && route.removePrefix("settings/page/") in pages -> listOf("settings", route)
     else -> emptyList()
 }
 
@@ -109,7 +110,15 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
         if (restoring) return@LaunchedEffect
         when {
             previewCard != null -> nav.navigate("preview/$previewCard")
-            openRoute != null -> debugBackStack(openRoute).forEach { nav.navigate(it) }
+            openRoute != null -> {
+                val stack = debugBackStack(openRoute, settingsPageNames)
+                // ci/screens.py reads this line: for a route this build does not know, it takes the screen through
+                // taps instead of the deck list it would otherwise capture.
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.i("WristcardsRoute", (if (stack.isEmpty()) "unknown " else "opened ") + openRoute)
+                }
+                stack.forEach { nav.navigate(it) }
+            }
             else -> decks.firstOrNull { it.name == openDeck }?.let { nav.navigate("review/${it.deckId}") }
                 ?: run { if (store.current.syncOnOpen && !signedOut) runSync() } // Auto-sync on open
         }

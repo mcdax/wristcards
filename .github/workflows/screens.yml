@@ -1,9 +1,10 @@
 name: Screenshots (before/after)
 
 # Comment "/screens" on a pull request (needs write access), optionally followed by groups or screen names
-# ("/screens study image"), or run it from the Actions tab with the PR number. Builds the base branch and the
-# pull request, takes the screens from ci/screens.json on several watch sizes in the emulator (one runner
-# per group, in parallel) and posts before/after collages as a new PR comment, replacing the previous one; screens
+# ("/screens study image"), or run it from the Actions tab with the PR number. "fresh" ("/screens fresh study", or the
+# input of the same name) takes every "before" screenshot anew instead of reusing the warm-up's (see below).
+# Builds the base branch and the pull request, takes the screens from ci/screens.json on several watch sizes in the
+# emulator (one runner per group, in parallel) and posts before/after collages as a new PR comment, replacing the previous one; screens
 # not taken in a run keep their previous collage. Not a merge gate. Scripts and tools always come from the default branch.
 # Besides the round Wear OS watch there are two emulators without a round display (ci/screens_config.py): a
 # square Wear OS watch and an upright Android watch without Wear OS. Each takes all chosen screens on two runners
@@ -39,6 +40,11 @@ on:
         description: Groups or screen names, space-separated (empty = all)
         required: false
         default: ""
+      fresh:
+        description: Take every "before" screenshot anew (no reuse of the warm-up's)
+        type: boolean
+        required: false
+        default: false
 
 # Read-only by default; jobs that write ask for it themselves.
 permissions:
@@ -117,19 +123,30 @@ jobs:
         id: plan
         env:
           SELECTION: ${{ github.event.comment.body || inputs.only }}
+          FRESH: ${{ inputs.fresh && 'fresh' || '' }}
         run: |
           # The pull request's list of screens, so it can choose screens it adds itself (data only; the scripts
           # stay those of main, and screens_plan.py rejects names that could be misused in paths or the comment).
           gh api "repos/${{ github.repository }}/contents/ci/screens.json?ref=${{ steps.pr.outputs.head }}" \
             -H "Accept: application/vnd.github.raw" > ci/screens.json
+          # Its settings pages too, so a route may name a page the pull request adds (only read as text for the names
+          # of the enum SettingsPage; main's own copy counts as well).
+          mkdir -p plan
+          gh api "repos/${{ github.repository }}/contents/app/src/main/java/de/mcdax/wristcards/SettingsScreen.kt?ref=${{ steps.pr.outputs.head }}" \
+            -H "Accept: application/vnd.github.raw" > plan/SettingsScreen.kt || echo "No SettingsScreen.kt in the pull request"
           # Separate assignment: inside echo "$(...)" a failing plan (unknown screen) would go unnoticed.
-          matrix=$(python3 -I ci/screens_plan.py "$(echo "$SELECTION" | head -1)")
+          matrix=$(python3 -I ci/screens_plan.py "$FRESH $(echo "$SELECTION" | head -1)" \
+            --pages app/src/main/java/de/mcdax/wristcards/SettingsScreen.kt --pages plan/SettingsScreen.kt)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          mkdir -p plan && cp ci/screens.json plan/
+          fresh=$(jq -r 'any(.[]; .fresh)' <<< "$matrix")
+          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
+          if [ "$fresh" = true ]; then echo "fresh: every before screenshot is taken anew" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          rm -f plan/SettingsScreen.kt && cp ci/screens.json plan/
       # The warm-up run that took the "before" screenshots of the commit the pull request branched off (empty if there
-      # is none, e.g. the warm-up has not run for it: then the shots jobs take them all).
+      # is none, e.g. the warm-up has not run for it, or with "fresh": then the shots jobs take them all).
       - name: Before screenshots from the warm-up
         id: before
+        if: steps.plan.outputs.fresh != 'true'
         env:
           BASE: ${{ steps.pr.outputs.base }}
         run: |
@@ -148,6 +165,8 @@ jobs:
   apks:
     needs: plan
     runs-on: ubuntu-latest
+    # The shots jobs wait for it; a build hanging longer is broken anyway.
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -286,19 +305,26 @@ jobs:
           pattern: screens-before-*
           merge-multiple: true
           path: reuse
+      # The apks job has a timeout of 15 minutes; a few API errors (or no such job) in a row end the wait.
       - name: Wait for the APKs
-        timeout-minutes: 25
+        timeout-minutes: 20
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          errors=0
           while true; do
-            state=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?filter=latest&per_page=100" \
-              --jq '.jobs[] | select(.name == "apks") | "\(.status) \(.conclusion)"') || state="unknown"
+            if state=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?filter=latest&per_page=100" \
+                --jq '.jobs[] | select(.name == "apks") | "\(.status) \(.conclusion)"') && [ -n "$state" ]; then
+              errors=0
+            else
+              errors=$((errors + 1)); state="unknown"
+              if [ "$errors" -ge 4 ]; then echo "Could not read the state of the apks job $errors times in a row" >&2; exit 1; fi
+            fi
             case "$state" in
               "completed success") break ;;
               completed*) echo "The apks job did not succeed: $state" >&2; exit 1 ;;
             esac
-            sleep 10
+            sleep 20
           done
       - uses: actions/download-artifact@v8
         with:
@@ -315,11 +341,16 @@ jobs:
             --reuse reuse --env "$versions"
           python3 -I ci/screens.py emulator-5554 apks/after.apk /tmp/demo/collection.anki2 shots/after "$SCREENS" "$DEVICE" \
             --env "$versions"
+      # Also after a failure or timeout: what was taken still makes collages (a file cut short is only a *.part).
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: shots-${{ matrix.name }}
-          path: shots
+          path: |
+            shots
+            !shots/**/*.part
           retention-days: 7
+          if-no-files-found: ignore
 
   # Decodes the screenshots (untrusted data from the runners that ran the pull request's APKs) into collages.
   # Read-only, so a malformed image cannot reach a write token; publish gets only the finished collages.
