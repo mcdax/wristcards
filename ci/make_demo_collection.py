@@ -105,6 +105,14 @@ def png(width, height, pixel):
 # One card with an image, synced as media (used by the end-to-end test).
 flag = col.media.write_data("flag-japan.png", png(120, 80, lambda x, y: (188, 0, 45) if (x - 60) ** 2 + (y - 40) ** 2 < 24 ** 2 else (255, 255, 255)))
 add(basic, deck("Geography::Flags"), [f'Which country? <img src="{flag}">', "Japan"])
+# An image on an answer (the second Physics card), where tapping it enlarges it; the zoom tip points at it.
+spectrum = col.media.write_data("spectrum.png", png(160, 80, lambda x, y: (
+    int(255 * max(0, 1 - abs(x - 20) / 50)) + int(255 * max(0, 1 - abs(x - 140) / 40)) // 2,
+    int(255 * max(0, 1 - abs(x - 80) / 50)),
+    int(255 * max(0, 1 - abs(x - 130) / 50)))))
+light = col.get_note(col.find_notes('"front:Speed of light*"')[0])
+light.fields[1] += f'<br><img src="{spectrum}">'
+col.update_note(light)
 
 # Make a few cards due already so the numbers look mixed.
 for cid in list(col.find_cards("deck:Languages::Spanish"))[:3] + list(col.find_cards("deck:Geography::Capitals"))[:4]:
