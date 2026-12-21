@@ -6,13 +6,20 @@ name: Warm-up caches
 #
 # Why a workflow of its own: "/test" and "/screens" start from a pull request comment, and such runs cannot write
 # the cache ("cache write denied: token has no writable scopes"), so a missing AVD or APK was created again in every
-# run. This workflow runs only for pushes to the default branch and from the Actions tab on it: it builds and runs
-# only code that is already on the default branch, never a pull request's code or files, and has no write token.
-# Runs of pull requests (comments, pushes, forks) can read the default branch's caches, so they restore what is
-# stored here; their own permissions stay as they are (read-only).
+# run. This workflow runs only for pushes to the default branch, once a week and from the Actions tab on the default
+# branch: it builds and runs only code that is already on the default branch, never a pull request's code or files,
+# and has no write token. Runs of pull requests (comments, pushes, forks) can read the default branch's caches, so
+# they restore what is stored here; their own permissions stay as they are (read-only).
 #
-# Cache keys. An entry is written once and never overwritten; GitHub removes entries unused for 7 days, and the next
-# push to the default branch stores them again.
+# Who writes the default branch's caches, which every run restores: this workflow, and tests.yml when it tests the
+# default branch's own commit. Not screens.yml (it never writes), not runs started by a comment (GitHub denies it,
+# and they only read anyway), not tests.yml from the Actions tab with another ref (it only reads then), not pull
+# requests (pushes write only their own pull request's caches). What remains: people with write access can start
+# any workflow from the Actions tab, but on another branch its caches belong to that branch; only code that reached
+# the default branch (through its branch protection) writes the default branch's caches.
+#
+# Cache keys. An entry is written once and never overwritten; GitHub removes entries unused for 7 days. The next push
+# to the default branch, or the weekly run, stores them again (only the missing ones).
 # - AVDs: avd-<api>-<tag>-2048-v2 for the emulators of tests.yml, and the "cache" keys of ci/screens_config.py for
 #   /screens (the round /screens watch shares the AVD of tests.yml's Wear OS 7 jobs). ci/avd_plan.py collects them
 #   from those two files and checks that tests.yml still creates the same AVD. To store a fresh AVD (e.g. when the
@@ -20,10 +27,22 @@ name: Warm-up caches
 #   version suffix where the key is defined.
 # - debug-apk-<app sources>-<settings> (.github/actions/debug-apk): the key screens.yml computes for its APKs; the
 #   settings below must be the ones of screens.yml (checked in the apk job).
-# - android-sdk-37.1-bt37.0.0: the SDK packages of the build, as in tests.yml and screens.yml.
+# - android-sdk-<platform>-bt<build tools>: the SDK packages of the build (.github/actions/android-sdk, also used by
+#   tests.yml and screens.yml).
+#
+# Cache budget: GitHub keeps 10 GB of caches per repository and removes the least recently used entries above that.
+# The default branch needs about 8.5 GB: seven AVDs of 0.9-1.3 GB each, Gradle about 1 GB, the SDK 0.1 GB and one
+# APK of 40 MB per commit with app changes. That leaves little for other branches: pushes to pull requests add
+# a 40 MB APK each, and AVDs stored on other branches by older versions of the workflows (1 GB each) should be
+# deleted by hand (gh cache list / gh cache delete). Otherwise GitHub may evict AVDs of the default branch, and
+# emulator jobs boot cold until the next warm-up run.
 on:
   push:
     branches: [main]
+  # Weekly, so that entries GitHub removed after 7 days without use come back (scheduled runs use the default
+  # branch).
+  schedule:
+    - cron: "23 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -41,7 +60,9 @@ env:
 jobs:
   # Which AVDs are missing in the default branch's cache.
   plan:
-    if: github.ref_name == github.event.repository.default_branch
+    # The default branch only (not a tag or branch of the same name). Scheduled runs always use the default branch;
+    # their event carries no repository details.
+    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -59,7 +80,7 @@ jobs:
         run: |
           # Separate assignments: inside echo "$(...)" a failing command would go unnoticed.
           all=$(python3 -I ci/avd_plan.py .)
-          cached=$(gh cache list -R "${{ github.repository }}" --ref "refs/heads/${{ github.ref_name }}" --limit 1000 \
+          cached=$(gh cache list -R "${{ github.repository }}" --ref "$GITHUB_REF" --limit 1000 \
             --json key --jq '[.[].key]')
           missing=$(jq -c --argjson cached "$cached" '[.[] | select(.cache as $k | $cached | any(.[]; . == $k) | not)]' <<< "$all")
           echo "avds=$missing" >> "$GITHUB_OUTPUT"
@@ -119,6 +140,8 @@ jobs:
             sleep 10; tail -n 2 emulator-cold.log
           done
           echo "cold boot: $(( $(date +%s) - start )) s"
+          # The clock the snapshot keeps; the emulator jobs set it again after each restore.
+          bash ci/emulator_clock.sh --show
           sleep 20
           adb emu kill
           while pgrep -f qemu-system > /dev/null; do sleep 2; done
@@ -143,7 +166,8 @@ jobs:
   # The debug APK of this commit with the /screens settings: a pull request branching off here finds its "before"
   # APK in the cache. Built only if no APK of the same app sources is cached yet.
   apk:
-    if: github.ref_name == github.event.repository.default_branch
+    # As in plan.
+    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -168,31 +192,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      # As in tests.yml: only the directories the cache restore and sdkmanager write to.
-      - name: Make the SDK versions of the build writable
-        run: |
-          sdk=/usr/local/lib/android/sdk
-          sudo chown "$USER" "$sdk/platforms" "$sdk/build-tools"
-          for dir in "$sdk/platforms/android-37.1" "$sdk/build-tools/37.0.0"; do
-            if [ -e "$dir" ]; then sudo chown -R "$USER" "$dir"; fi
-          done
-      - uses: actions/cache/restore@v6
-        id: sdk-cache
-        with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-37.1
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-          key: android-sdk-37.1-bt37.0.0
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: "platforms;android-37.1 build-tools;37.0.0"
-      - uses: actions/cache/save@v6
-        if: steps.sdk-cache.outputs.cache-hit != 'true'
-        with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-37.1
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-          key: android-sdk-37.1-bt37.0.0
+      # SDK platform and build tools, stored in the cache if missing.
+      - name: Android SDK
+        uses: ./.github/actions/android-sdk
       - uses: gradle/actions/setup-gradle@v6
       - name: APK
         uses: ./.github/actions/debug-apk

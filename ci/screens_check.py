@@ -8,7 +8,8 @@ data, and so are the collages made from them. Accepted is only
   shots:    <dir>/<before|after>/<display>/<screen>.png, real PNGs of limited file and pixel size, or
             <dir>/<before|after>/<display>/<screen>.failed (a screen that could not be opened; small, never parsed)
   collages: <dir>/<screen>.jpg (real JPEGs of limited size), <dir>/changes.json, {"<screen>": ["<display>", ...]},
-            and optionally <dir>/failed.json of the same form
+            and optionally <dir>/failed.json,
+            {"<screen>": {"<display>": {"side": "before" | "after" | "both", "reason": <text matching REASON>}}}
 for screens and displays of the checked ci/screens.json, as regular files (no links). Anything else fails the run.
 """
 import json
@@ -17,7 +18,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from screens_config import CONFIG, displays, slug  # noqa: E402
+from screens_config import CONFIG, REASON, displays, slug  # noqa: E402
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_FAILED_BYTES = 64 * 1024
@@ -99,11 +100,17 @@ if mode == "collages" and not problems:
         problems.append("changes.json: not {screen: [display, ...]} of known screens and displays")
     elif set(changes) != jpgs:
         problems.append("changes.json and the collages name different screens")
+    # The reason ends up in the PR comment: only the plain characters of REASON (screens_config.py).
     ok = isinstance(failures, dict) and all(
-        key in jpgs and isinstance(sizes, list) and all(s in display_names for s in sizes)
+        key in jpgs and isinstance(sizes, dict) and all(
+            s in display_names and isinstance(f, dict) and set(f) == {"side", "reason"}
+            and f["side"] in ("before", "after", "both")
+            and isinstance(f["reason"], str) and REASON.fullmatch(f["reason"])
+            for s, f in sizes.items())
         for key, sizes in failures.items())
     if not ok:
-        problems.append("failed.json: not {screen: [display, ...]} of screens with a collage and known displays")
+        problems.append("failed.json: not {screen: {display: {side, reason}}} of screens with a collage, known"
+                        " displays and plain reasons")
 if problems:
     sys.exit(f"{mode} rejected:\n  " + "\n  ".join(problems))
 print(f"{mode} checked:", len(files))

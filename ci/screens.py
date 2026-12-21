@@ -6,7 +6,7 @@ Installs the APK fresh, loads the demo collection (sync off) and stores <output>
 Without names all screens are taken. The emulator (ci/screens_config.py, default "round") selects the displays.
 A screen that cannot be opened is tried once more from a fresh start; if that fails too, no screenshot is stored
 (it would show some other page) but <output>/<display>/<screen>.failed with the error, which the collage shows as
-"failed". The time of every screen (reset, start, steps, capture) goes to the log and, on GitHub, to the step
+"failed" (or as "new" if only the base branch's APK could not open it). The time of every screen (reset, start, steps, capture) goes to the log and, on GitHub, to the step
 summary.
 """
 import os
@@ -47,10 +47,23 @@ def dims(size):
     return size if isinstance(size, tuple) else (size, size)
 
 
-def ui_dump():
-    """The current UI tree as XML text."""
-    sh("uiautomator dump /sdcard/screens.xml >/dev/null")
-    return sh("cat /sdcard/screens.xml")
+def ui_dump(tries=3):
+    """The current UI tree as XML text.
+    The previous dump is removed first: if uiautomator fails (it can while something animates), reading the file
+    would return the tree of an earlier screen, which tap_text would take for a swipe that moved nothing. A failed
+    dump (error exit, no file or an incomplete one) is tried again after a short pause."""
+    error = None
+    for _ in range(tries):
+        try:
+            out = sh("rm -f /sdcard/screens.xml; uiautomator dump /sdcard/screens.xml")
+            xml = sh("cat /sdcard/screens.xml")
+            if "</hierarchy>" in xml:
+                return xml
+            error = f"incomplete dump ({out.strip()!r})"
+        except RuntimeError as e:  # uiautomator exited with an error, or wrote no file
+            error = e
+        time.sleep(0.5)
+    raise RuntimeError(f"uiautomator dump failed {tries} times: {error}")
 
 
 def find_bounds(xml, pattern):
@@ -86,10 +99,11 @@ def settled_bounds(pattern, tries=6):
 
 def tap_text(pattern, size):
     """Taps the first node whose text matches; scrolls down a bit at a time until it shows up.
-    Up to 25 steps: long settings pages with large font on a small watch need more than 10. Stops early when a
-    swipe changed nothing on screen (end of the list, or a page that does not scroll): the node is not there."""
+    Up to 25 steps: long settings pages with large font on a small watch need more than 10. Stops early when two
+    swipes in a row changed nothing on screen (end of the list, or a page that does not scroll): the node is not
+    there. One unchanged dump is not enough, since a list that is still loading may ignore a single swipe."""
     width, height = dims(size)
-    before = None
+    previous, unchanged = None, 0
     for _ in range(25):
         found, xml = settled_bounds(pattern)
         if found:
@@ -100,9 +114,10 @@ def tap_text(pattern, size):
             if top < bottom:
                 sh(f"input tap {(x1 + x2) // 2} {(top + bottom) // 2}")
                 return
-        if xml == before:
-            raise RuntimeError(f"no node with text {pattern!r} to tap (the last swipe did not move anything)")
-        before = xml
+        unchanged = unchanged + 1 if xml == previous else 0
+        if unchanged == 2:
+            raise RuntimeError(f"no node with text {pattern!r} to tap (two swipes in a row moved nothing)")
+        previous = xml
         sh(f"input swipe {width // 2} {int(height * 0.7)} {width // 2} {int(height * 0.4)} 1000")
         time.sleep(0.8)
     raise RuntimeError(f"no node with text {pattern!r}")
@@ -264,21 +279,24 @@ def main():
     if DEVICES.get(device, {}).get("status_bar"):
         freeze_status_bar()
     rows = []
+    # The timing table is written even if the run or the reset of the display fails.
     try:
-        for display in displays(device):
-            set_display(display)
-            folder = os.path.join(out, slug(display["name"]))
-            os.makedirs(folder, exist_ok=True)
-            for screen in CONFIG["screens"]:
-                if only and screen["name"] not in only:
-                    continue
-                failed, times = take(screen, display, folder)
-                rows.append((display["name"], screen["name"], failed, times))
-                print(f"{display['name']} / {screen['name']}: {'FAILED' if failed else 'ok'} "
-                      + " ".join(f"{k} {v:.1f}s" for k, v in times.items()), flush=True)
-            print("done", display["name"], flush=True)
+        try:
+            for display in displays(device):
+                set_display(display)
+                folder = os.path.join(out, slug(display["name"]))
+                os.makedirs(folder, exist_ok=True)
+                for screen in CONFIG["screens"]:
+                    if only and screen["name"] not in only:
+                        continue
+                    failed, times = take(screen, display, folder)
+                    rows.append((display["name"], screen["name"], failed, times))
+                    print(f"{display['name']} / {screen['name']}: {'FAILED' if failed else 'ok'} "
+                          + " ".join(f"{k} {v:.1f}s" for k, v in times.items()), flush=True)
+                print("done", display["name"], flush=True)
+        finally:
+            reset_display()
     finally:
-        reset_display()
         report(rows, os.path.basename(os.path.normpath(out)))
 
 

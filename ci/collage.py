@@ -5,8 +5,10 @@ Usage: collage.py <before dir> <after dir> <output dir>   (needs Pillow)
 Writes one <screen>.jpg per screen (rows = watch sizes; columns = before, after, changes) and changes.json:
 {"<screen>": ["<size>", ...]} with the watch sizes on which the screen looks different.
 Round displays are cut to the circle a round watch shows; the others keep their rectangle.
-A <screen>.failed instead of a PNG (screens.py could not open the screen) shows as "failed" in its cell; such a
-size is not compared, and failed.json lists it: {"<screen>": ["<size>", ...]}, only screens with failures.
+A <screen>.failed instead of a PNG (screens.py could not open the screen) is not compared. If only the "before" side
+failed and "after" has a screenshot (e.g. a screen the pull request adds), the size counts as changed and shows as
+"new"; otherwise its cells show "failed". failed.json lists every such size, only for screens with failures:
+{"<screen>": {"<size>": {"side": "before" | "after" | "both", "reason": "<error, shortened>"}}}.
 """
 import json
 import os
@@ -15,7 +17,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from screens_config import CONFIG, displays, slug  # noqa: E402
+from screens_config import CONFIG, displays, short_reason, slug  # noqa: E402
 
 BEFORE, AFTER, OUT = sys.argv[1:4]
 SIZE, LABEL, PAD = 300, 190, 14
@@ -49,6 +51,12 @@ def load(path):
 
 def failed(folder, display, key):
     return os.path.exists(os.path.join(folder, slug(display["name"]), key + ".failed"))
+
+
+def reason(folder, display, key):
+    """The error screens.py recorded for a screen it could not open, shortened (it ends up in the PR comment)."""
+    with open(os.path.join(folder, slug(display["name"]), key + ".failed"), errors="replace") as f:
+        return short_reason(f.read(4096))
 
 
 def cell(display):
@@ -141,13 +149,18 @@ for screen in CONFIG["screens"]:
         fail = [side for side, folder in (("before", BEFORE), ("after", AFTER)) if failed(folder, display, key)]
         before = None if "before" in fail else load(os.path.join(BEFORE, slug(display["name"]), key + ".png"))
         after = None if "after" in fail else load(os.path.join(AFTER, slug(display["name"]), key + ".png"))
-        # A failed side has no picture to compare with: neither "changed" nor "no change".
-        is_changed, mask = (False, None) if fail else changes(before, after, display["round"])
+        # Opens with the pull request but not before it: a change ("new"), not a failure.
+        new = fail == ["before"] and after is not None
+        # Otherwise a failed side has no picture to compare with: neither "changed" nor "no change".
+        is_changed, mask = (new, None) if fail else changes(before, after, display["round"])
         if is_changed:
             changed[key].append(display["name"])
         if fail:
-            failures.setdefault(key, []).append(display["name"])
-        label = display["name"].replace(", ", "\n") + ("\nchanged" if is_changed else "") + ("\nfailed" if fail else "")
+            side = "both" if len(fail) == 2 else fail[0]
+            failures.setdefault(key, {})[display["name"]] = {
+                "side": side, "reason": reason(AFTER if "after" in fail else BEFORE, display, key)}
+        label = display["name"].replace(", ", "\n") + ("\nnew" if new else "\nchanged" if is_changed else "") + (
+            "\nfailed" if fail and not new else "")
         draw.multiline_text((PAD, y + rows // 2 - 20), label,
                             fill=(255, 110, 110) if is_changed or fail else (230, 230, 230), font=font(20))
         sheet.paste(watch(before, display), (LABEL + PAD, y))
@@ -157,9 +170,13 @@ for screen in CONFIG["screens"]:
         sheet.paste(third, (LABEL + PAD + 2 * (SIZE + PAD), y))
         for col, side in enumerate(("before", "after")):
             if side in fail:
-                draw.text((LABEL + PAD + col * (SIZE + PAD) + SIZE // 2 - 40, y + rows // 2 - 14), "failed",
-                          fill=(255, 200, 200), font=font(26, bold=True))
-        if fail:
+                text, dx, dy = ("could not\nopen", 60, 28) if new else ("failed", 40, 14)
+                draw.multiline_text((LABEL + PAD + col * (SIZE + PAD) + SIZE // 2 - dx, y + rows // 2 - dy), text,
+                                    fill=(255, 200, 200), font=font(26, bold=True))
+        if new:
+            draw.multiline_text((LABEL + PAD + 2 * (SIZE + PAD) + SIZE // 2 - 75, y + rows // 2 - 24),
+                                "new: could not\nopen before", fill=(255, 110, 110), font=font(20))
+        elif fail:
             note = "could not open\n" + " and ".join(fail)
             draw.multiline_text((LABEL + PAD + 2 * (SIZE + PAD) + SIZE // 2 - 75, y + rows // 2 - 24), note,
                                 fill=(255, 110, 110), font=font(20))
@@ -169,4 +186,4 @@ for screen in CONFIG["screens"]:
     sheet.save(os.path.join(OUT, key + ".jpg"), quality=85)
 json.dump(changed, open(os.path.join(OUT, "changes.json"), "w"), indent=1)
 json.dump(failures, open(os.path.join(OUT, "failed.json"), "w"), indent=1)
-print("collages:", len(changed), "changed:", sum(1 for v in changed.values() if v), "with failures:", len(failures))
+print("collages:", len(changed), "changed or new:", sum(1 for v in changed.values() if v), "with failures:", len(failures))
