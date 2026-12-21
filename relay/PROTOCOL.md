@@ -129,8 +129,9 @@ envelope.
 
 The relay checks the origin (`403`), the content type (`415`), a `Content-Length` header if present (larger than
 4096 or not a number: `413`) and the rate limit (`429`). The body is then read with a hard cap of 4096 bytes:
-reading stops as soon as more arrive (`413`). `Content-Length` is never trusted alone, and its absence is not an
-error. The relay does not look inside the body; it does not check the envelope's size or version.
+reading stops as soon as more arrive (`413`). The whole body must arrive within 10 s (`408` otherwise). Only then
+is the session looked at. `Content-Length` is never trusted alone, and its absence is not an error. The relay does
+not look inside the body; it does not check the envelope's size or version.
 
 | Answer | Meaning |
 |---|---|
@@ -141,6 +142,7 @@ error. The relay does not look inside the body; it does not check the envelope's
 | `410` | the session was cancelled on the watch |
 | `404` | no such session (never opened, or past its expiry) |
 | `400` | empty body |
+| `408` | the body did not arrive within 10 s; nothing was stored (a retry sends the identical bytes) |
 | `413` | more than 4096 bytes |
 | `415` | another content type |
 | `403` | `Origin` missing or not an allowed page origin |
@@ -181,7 +183,8 @@ knowledge of `sid` (writing).
 
 ### 5.5 Other paths
 
-`GET /v1/health` gives `200 ok`. Any other path gives `404`; a wrong method on a known path `405` with `Allow`.
+`GET /v1/health` gives `200 ok` (`HEAD` gives `200` without a body). Any other path gives `404`; a wrong method on
+a known path `405` with `Allow`.
 An internal error gives `503` with an empty body (and CORS headers on the page routes); nothing is logged.
 
 ### 5.6 WebSocket frames
@@ -238,7 +241,34 @@ bounded in time.
 
 Switching off Workers Logs (`observability.enabled = false`) does not switch off every log the provider keeps.
 
-## 7. Timeouts and retries
+## 7. Edge cases, timeouts and retries
+
+How the watch, the page and the relay behave in the cases that are not the straight path. The texts in quotes
+are what the user sees, in English.
+
+| Case | Behaviour |
+|---|---|
+| The watch has no network when the screen opens | "No connection" with "Try again" and the manual sign-in. No QR code is shown. |
+| The relay does not answer or refuses | While it shows "Connecting…" the watch tries the next relay it knows, if any. If none accepts: "not available right now, sign in on the watch". |
+| The socket drops while the QR code is shown | The QR code stays, "Reconnecting…", `resume` with backoff (below) until the watch's own deadline. The relay sends a stored envelope again. The watch stays with the relay named in the QR code. |
+| `resume` gets `404` or `410` | The session is gone at the relay: "The code has expired" and "New code". Never an implicit new session. |
+| The page posts while the watch is disconnected | `202`; the page says "Open Wristcards on your watch and confirm". Delivered on `resume`. |
+| The watch app is stopped (home, screen off) | The watch closes the socket and cancels scheduled reconnects, and keeps the session in memory. On return it resumes if its deadline has not passed, otherwise "expired". |
+| The watch app's process dies | The session's secrets are gone (memory only). A stored envelope can no longer be opened by anyone and expires. A restored setup screen without a session goes back to the start. |
+| Expiry | Relay: alarm, close `4000`. Watch: its own deadline, "The code has expired" and "New code". Page: a timer from `expiresIn`, "code no longer valid", the form cleared. |
+| Expiry while "Sign in?" is shown | The confirmation has the same deadline: the credentials are dropped, "The code has expired". |
+| Wrong key, tampered or garbage envelope, wrong size | Watch: `Invalid`, then `ack`, "That did not work" and "New code". Nothing from the payload is shown. |
+| Unknown version | Watch: `Unsupported`, then `ack`, "Update Wristcards on the watch". Page with `v` other than 1 or an unknown `r`: "Reload this page. If that does not help, sign in on the watch." |
+| Replay of an old envelope | Key and `sid` are used for one session only, and the additional data contains the `sid`: an envelope from another session fails the tag. Within a session the watch accepts exactly one binary frame; a second one is a protocol error. |
+| The same bytes posted twice (retry, double tap) | The same answer again, also after `ack`. The page disables its button while sending. |
+| Different bytes posted (second tab, second phone, or someone who photographed the QR code) | The first wins, the second gets `409`: "This code was already used. Show a new code." |
+| Two POSTs at the same moment | Exactly one is stored (section 5.2). |
+| The POST body arrives slowly | `408` after 10 s, nothing stored; the page's retry sends the identical bytes. |
+| The page is opened after the code was used | Status `submitted` or `delivered`: an "already used" text and **no form**. |
+| Sign-in fails on the watch | The error class text, "New code" and "Sign in on watch". The session is used up; a new code is needed. |
+| The user declines on the watch (✕) | The credentials are dropped, back to the start screen. |
+| Rate limited | Watch on `create`: the next relay, if any. Page on `429`: "Wait a minute and try again". |
+| Clock skew | Irrelevant: the watch uses a monotonic clock, `ready <n>` and `expiresIn` are relative, and the protocol has no wall-clock timestamps. |
 
 Watch: 6 s per relay until `ready`, 25 s for the whole "Connecting…" phase; reconnects with `mode=resume` and a
 backoff of 1, 2, 4, 8, 15 s (cap) until its own deadline; it stays with the relay named in the QR code. `resume`
@@ -250,9 +280,11 @@ No wall-clock time is exchanged: `ready <n>` and `expiresIn` are relative.
 
 ## 8. Rate limits and quotas
 
-- Per client address (`CF-Connecting-IP`), per 60 s: watch connects 12, message posts 12, status reads 30. The
-  limiter is approximate (it counts per location). A missing or failing limiter lets requests through; the
-  per-session limits still hold.
+- Per client address (`CF-Connecting-IP`; an IPv6 address by its /64), per 60 s: watch connects 12, message
+  posts 12, status reads 30. The limiter is approximate (it counts per location). A failing limiter lets requests
+  through; the per-session limits still hold. Whether a relay without a limiter accepts requests is its own
+  setting (the Cloudflare relay does not: `503`).
+- Per POST: 4096 bytes, the whole body within 10 s.
 - Per session (hard): 1 message, 4096 bytes, 1 socket, 600 s.
 
 ## 9. Room for later additions
