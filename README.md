@@ -67,7 +67,14 @@ The debug build can contain a built-in test account from `local.properties` (`sy
   Wear OS watch (192 dp) and on an upright Android watch without Wear OS (201 x 238 dp), and posts before/after
   collages as a PR comment (each run posts a new one at the end of the pull request and removes the previous one;
   `/screens study cards` or `/screens answer` takes only those groups or screens, one runner per group in parallel
-  plus one each for the square and the upright watch). Adding a screen is one entry in that file.
+  plus one each for the square and the upright watch). Adding a screen is one entry in that file. A screen whose
+  steps cannot be carried out shows as "failed" with the reason instead of a screenshot of some other page; one that
+  only the base branch cannot open (e.g. a new screen) shows as "new".
+- **Warm-up caches:** the [warm-up workflow](.github/workflows/warm-up.yml) runs on every push to `main`, once a
+  week and from the Actions tab on `main`. It stores an emulator with a quick-boot snapshot for every emulator of
+  `/test` and `/screens`, and the `/screens` debug build of that commit, in the cache of `main`, if they are
+  missing. Runs started by a comment cannot write the cache, so they only restore these; without them they boot the
+  emulators cold. These entries take most of GitHub's 10 GB per repository; see the workflow for the budget.
 - **Pull requests from forks** get the same checks. Pushes run the unit tests, lint and build with a read-only
   token, which cannot set
   the `tests` status; a maintainer comments `/test` (and `/screens`) after reading the changes. Jobs that build or
