@@ -2,8 +2,7 @@ package de.mcdax.wristcards
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,11 +57,13 @@ import androidx.wear.compose.material3.Text
 @Composable
 internal fun ErrorNote(title: String, detail: String?, onRetry: () -> Unit, onBack: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
+    // Larger texts on larger displays.
+    val scale = pageTextScale()
     EdgeButtonPage(stringResource(R.string.retry), onRetry) {
-        Text("⚠", color = scheme.error, fontSize = 24.sp)
-        Text(title, color = scheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text("⚠", color = scheme.error, fontSize = 24.sp * scale)
+        Text(title, color = scheme.onSurface, fontSize = 15.sp * scale, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         detail?.let {
-            Text(it, color = scheme.onSurfaceVariant, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(it, color = scheme.onSurfaceVariant, fontSize = 11.sp * scale, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         onBack?.let { PillButton(stringResource(R.string.back_to_decks), ButtonDefaults.filledTonalButtonColors(), it) }
     }
@@ -98,9 +99,9 @@ private val BOTTOM_PILL_MARGIN = 8.dp
  * scrolls (crown too) inside the space above the button only, so it never runs under the button: if it does not fit
  * (small watch, large font), it is cut off above the button and can be scrolled.
  *
- * [below], if given, is a secondary action between the content and the button: the content then sits at the top
- * and [below] exactly midway between the content's last line and the button's top (on a round display the top
- * of the EdgeButton's shape), so it has as much room above as below.
+ * [below], if given, is a secondary action between the content and the button: the content stays centred and
+ * [below] sits exactly midway between the content's last line and the button's top (on a round display the top of
+ * the EdgeButton's shape), so it has as much room above as below; where that does not fit, see [placeBelow].
  */
 @Composable
 internal fun EdgeButtonPage(
@@ -139,22 +140,33 @@ internal fun EdgeButtonPage(
                         content = content,
                     )
                 } else {
-                    // Content at the top, an empty line at the bottom, [below] between them with equal free space
-                    // on both sides. The bottom of this column is still [buttonGap] above the button, so [below]
-                    // gets that much more padding on top; the 6 dp on both sides keep it off its neighbours.
-                    val buttonGap = if (round) EDGE_BUTTON_GAP + 3.dp else EDGE_BUTTON_GAP
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween,
+                    // The content centred as without [below] (so it stays put when [below] goes), [below] midway
+                    // between it and the button; see [placeBelow]. The bottom of this area is still [buttonGap]
+                    // above the button's top.
+                    val density = LocalDensity.current
+                    val buttonGapPx = with(density) { (if (round) EDGE_BUTTON_GAP + 3.dp else EDGE_BUTTON_GAP).roundToPx() }
+                    val minGapPx = with(density) { BELOW_MIN_GAP.roundToPx() } + buttonGapPx
+                    Layout(
+                        content = {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                content = content,
+                            )
+                            Box { below() }
+                        },
                         modifier = scrolling,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            content = content,
-                        )
-                        Box(Modifier.padding(top = 6.dp + buttonGap, bottom = 6.dp)) { below() }
-                        Spacer(Modifier.height(0.dp))
+                    ) { measurables, constraints ->
+                        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                        val block = measurables[0].measure(loose)
+                        val chip = measurables[1].measure(loose)
+                        // minHeight: the space above the button (heightIn above, minus the top padding).
+                        val place = placeBelow(constraints.minHeight, block.height, chip.height, buttonGapPx, minGapPx)
+                        val width = constraints.maxWidth
+                        layout(width, maxOf(place.height, constraints.minHeight)) {
+                            block.place((width - block.width) / 2, place.contentTop)
+                            chip.place((width - chip.width) / 2, place.belowTop)
+                        }
                     }
                 }
             }
@@ -193,6 +205,58 @@ internal fun EdgeButtonPage(
         }
     }
 }
+
+/** Least free space between the content of an [EdgeButtonPage] and its secondary action, and below that action. */
+private val BELOW_MIN_GAP = 6.dp
+
+/** Where [EdgeButtonPage] puts its content and its secondary action ("below"), in px from the top of its area. */
+internal data class BelowPlacement(val contentTop: Int, val belowTop: Int, val height: Int)
+
+/**
+ * Places the content ([content] high) and the secondary action ([below] high) in an [area] high space whose bottom
+ * is [buttonGap] above the top of the button. The content is centred in the area, as it is without the action, and
+ * the action sits exactly midway between the content and the button's top. Where that leaves less than [minGap] on
+ * either side of the action, the content moves up so both gaps are [minGap]; if even that does not fit, the content
+ * starts at the top and the page scrolls ([BelowPlacement.height] is then larger than [area]).
+ */
+internal fun placeBelow(area: Int, content: Int, below: Int, buttonGap: Int, minGap: Int): BelowPlacement {
+    val span = area + buttonGap
+    val centredTop = (area - content) / 2
+    val centredGap = (span - centredTop - content - below) / 2
+    if (centredTop >= 0 && centredGap >= minGap) {
+        return BelowPlacement(centredTop, centredTop + content + centredGap, area)
+    }
+    val raisedTop = span - content - below - 2 * minGap
+    if (raisedTop >= 0) return BelowPlacement(raisedTop, raisedTop + content + minGap, area)
+    return BelowPlacement(0, content + minGap, content + 2 * minGap + below - buttonGap)
+}
+
+/** Width the texts of the finished and error screens are made for; they keep their sizes there and below. */
+private const val PAGE_TEXT_BASE_WIDTH = 192f
+
+/** Width at which those texts reach [PAGE_TEXT_MAX_SCALE]. */
+private const val PAGE_TEXT_FULL_WIDTH = 227f
+
+/** Largest factor for those texts, so they do not grow without end on large watches. */
+private const val PAGE_TEXT_MAX_SCALE = 1.2f
+
+/**
+ * Factor for the texts of the finished and error screens, so they fill larger displays: 1 at [PAGE_TEXT_BASE_WIDTH]
+ * dp and below, rising linearly to [PAGE_TEXT_MAX_SCALE] at [PAGE_TEXT_FULL_WIDTH] dp and capped there. A large
+ * system font ([fontScale] above 1) already makes the texts bigger, while the room only grows with the width; the
+ * factor then shrinks so that system font times factor stays within the width's factor, but never below 1 (such
+ * text scrolls as before).
+ */
+internal fun pageTextScale(screenWidthDp: Int, fontScale: Float): Float {
+    val progress = ((screenWidthDp - PAGE_TEXT_BASE_WIDTH) / (PAGE_TEXT_FULL_WIDTH - PAGE_TEXT_BASE_WIDTH)).coerceIn(0f, 1f)
+    val byWidth = 1f + (PAGE_TEXT_MAX_SCALE - 1f) * progress
+    return (byWidth / fontScale.coerceAtLeast(1f)).coerceIn(1f, byWidth)
+}
+
+/** [pageTextScale] for the current display and system font. */
+@Composable
+internal fun pageTextScale(): Float =
+    pageTextScale(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale)
 
 /** Largest size of an EdgeButton label, as [PillButton]. */
 private val EDGE_LABEL_MAX = 14.sp

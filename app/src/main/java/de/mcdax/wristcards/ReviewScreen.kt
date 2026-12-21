@@ -620,8 +620,11 @@ internal fun showsDoneCount(fontScale: Float) = fontScale < 1.15f
 private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
     val c = LocalAnkiColors.current
     val scheme = MaterialTheme.colorScheme
-    // Undo for the last card, as long as the toast would have been shown. It sits midway between the text and
-    // "Back to decks" while it is shown or fading out; afterwards the text is centred again.
+    // Larger texts on larger displays; the undo button grows half as much.
+    val scale = pageTextScale()
+    val undoScale = 1f + (scale - 1f) / 2
+    // Undo for the last card, as long as the toast would have been shown. It sits midway between the centred text
+    // and "Back to decks" while it is shown or fading out.
     val undoVisible = remember { androidx.compose.animation.core.MutableTransitionState(rated != null) }
     undoVisible.targetState = rated != null
     val undo: (@Composable () -> Unit)? = if (undoVisible.currentState || undoVisible.targetState) {
@@ -642,7 +645,7 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
                                 painterResource(R.drawable.ic_undo),
                                 contentDescription = stringResource(R.string.undo),
                                 tint = scheme.primary,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(16.dp * undoScale),
                             )
                         },
                         colors = ButtonDefaults.filledTonalButtonColors(),
@@ -650,7 +653,9 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
                         Text(
                             note.text,
                             color = note.color,
-                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                            style = MaterialTheme.typography.labelSmall.let {
+                                it.copy(fontSize = it.fontSize * undoScale, letterSpacing = 0.sp)
+                            },
                             maxLines = 1,
                         )
                     }
@@ -660,11 +665,11 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
     } else null
     EdgeButtonPage(stringResource(R.string.back_to_decks), onBack, below = undo) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp)
+            Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp * scale)
             Text(
                 if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
                 color = scheme.onSurface,
-                fontSize = 16.sp,
+                fontSize = 16.sp * scale,
                 // Titles and button labels in medium weight, other text normal (see AnkiTheme).
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
@@ -674,7 +679,7 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
             if (studied > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.done_count, studied, studied, deckName)
             else deckName,
             color = scheme.onSurfaceVariant,
-            fontSize = 13.sp,
+            fontSize = 13.sp * scale,
             textAlign = TextAlign.Center,
         )
     }
