@@ -139,4 +139,25 @@
     <string name="full_upload_confirm">Yine de yükle</string>
     <string name="welcome_text">Kartlarını çalışmak için Anki eşitleme sunucuna giriş yap.</string>
     <string name="card_image">Görsel</string>
+    <string name="tip_pane">İpucu</string>
+    <string name="tip_decks_title">Çalışmak için bir desteye dokunun</string>
+    <string name="tip_decks_body">Uzun basın: sabitle veya gizle</string>
+    <string name="tip_decks_sync">Aşağı çekin: eşitle</string>
+    <string name="tip_skip_all">Tüm ipuçlarını atla</string>
+    <string name="tip_swipe_title">Puanlamak için kaydırın</string>
+    <string name="tip_swipe_body">veya bir düğmeye dokunun</string>
+    <string name="tip_swipe_left_spoken">Sola kaydırın: %1$s</string>
+    <string name="tip_swipe_right_spoken">Sağa kaydırın: %1$s</string>
+    <string name="tip_undo_title">Yanlışlıkla mı puanladınız?</string>
+    <string name="tip_undo_body">Geri almak için ↶ simgesine dokunun</string>
+    <string name="tip_undo_spoken">Puanı geri almak için alttaki geri alma okuna dokunun</string>
+    <string name="tip_back_title">Geri dönmek için sol kenardan kaydırın</string>
+    <string name="tip_back_body">veya geri düğmesine basın</string>
+    <string name="tip_zoom_title">Büyütmek için resme dokunun</string>
+    <string name="tip_zoom_body">ardından yakınlaştırmak için kurmayı çevirin</string>
+    <string name="tip_complication_title">Kadranınızda tekrar edilecek kartlar</string>
+    <string name="tip_complication_body">Kadrana uzun basın › Düzenle › Wristcards</string>
+    <string name="tip_got_it">Anladım</string>
+    <string name="set_show_tips">İpuçlarını yeniden göster</string>
+    <string name="tips_reset_done">İpuçları yeniden gösterilecek</string>
 </resources>

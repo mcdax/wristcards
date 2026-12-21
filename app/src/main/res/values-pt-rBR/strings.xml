@@ -141,4 +141,25 @@
     <string name="full_upload_confirm">Enviar mesmo assim</string>
     <string name="welcome_text">Entre no seu servidor de sincronização do Anki para estudar seus cartões.</string>
     <string name="card_image">Imagem</string>
+    <string name="tip_pane">Dica</string>
+    <string name="tip_decks_title">Toque em um baralho para estudar</string>
+    <string name="tip_decks_body">Pressione e segure: fixar ou ocultar</string>
+    <string name="tip_decks_sync">Puxe para baixo: sincronizar</string>
+    <string name="tip_skip_all">Pular todas as dicas</string>
+    <string name="tip_swipe_title">Deslize para avaliar</string>
+    <string name="tip_swipe_body">ou toque em um botão</string>
+    <string name="tip_swipe_left_spoken">Deslize para a esquerda: %1$s</string>
+    <string name="tip_swipe_right_spoken">Deslize para a direita: %1$s</string>
+    <string name="tip_undo_title">Avaliou por engano?</string>
+    <string name="tip_undo_body">Toque em ↶ para desfazer</string>
+    <string name="tip_undo_spoken">Toque na seta de desfazer embaixo para retirar a avaliação</string>
+    <string name="tip_back_title">Deslize da borda esquerda para voltar</string>
+    <string name="tip_back_body">ou pressione o botão voltar</string>
+    <string name="tip_zoom_title">Toque na imagem para ampliar</string>
+    <string name="tip_zoom_body">depois gire a coroa para dar zoom</string>
+    <string name="tip_complication_title">Cartões pendentes no mostrador</string>
+    <string name="tip_complication_body">Pressione e segure o mostrador › Editar › Wristcards</string>
+    <string name="tip_got_it">Entendi</string>
+    <string name="set_show_tips">Mostrar dicas novamente</string>
+    <string name="tips_reset_done">As dicas aparecerão novamente</string>
 </resources>

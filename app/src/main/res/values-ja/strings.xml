@@ -136,4 +136,25 @@
     <string name="full_upload_confirm">アップロードする</string>
     <string name="welcome_text">カードを学習するには Anki 同期サーバーにログインしてください。</string>
     <string name="card_image">画像</string>
+    <string name="tip_pane">ヒント</string>
+    <string name="tip_decks_title">デッキをタップして学習</string>
+    <string name="tip_decks_body">長押し：固定または非表示</string>
+    <string name="tip_decks_sync">下に引く：同期</string>
+    <string name="tip_skip_all">すべてのヒントをスキップ</string>
+    <string name="tip_swipe_title">スワイプで評価</string>
+    <string name="tip_swipe_body">またはボタンをタップ</string>
+    <string name="tip_swipe_left_spoken">左にスワイプ：%1$s</string>
+    <string name="tip_swipe_right_spoken">右にスワイプ：%1$s</string>
+    <string name="tip_undo_title">間違えて評価しましたか？</string>
+    <string name="tip_undo_body">↶ をタップで元に戻す</string>
+    <string name="tip_undo_spoken">下の元に戻す矢印をタップすると評価を取り消せます</string>
+    <string name="tip_back_title">左端からスワイプで戻る</string>
+    <string name="tip_back_body">または戻るボタンを押す</string>
+    <string name="tip_zoom_title">画像をタップで拡大</string>
+    <string name="tip_zoom_body">リューズを回してズーム</string>
+    <string name="tip_complication_title">文字盤に期限のカードを表示</string>
+    <string name="tip_complication_body">文字盤を長押し › 編集 › Wristcards</string>
+    <string name="tip_got_it">OK</string>
+    <string name="set_show_tips">ヒントをもう一度表示</string>
+    <string name="tips_reset_done">ヒントが再び表示されます</string>
 </resources>
