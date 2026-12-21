@@ -149,11 +149,6 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
     val deckTipCandidate = if (route == "decks" && !signedOut && sync != SyncState.NeedsConfirmation) {
         Tips.deckList(tipsSeen, hasDeckRow, watch, syncedOnce, tipInVisit = deckTipDone || deckTip != null)
     } else null
-    // TEMP diagnostics (API 37): why the deck-list tip does not come.
-    LaunchedEffect(route, signedOut, sync, hasDeckRow, watch, syncedOnce, tipsSeen, deckTip, deckTipDone, deckTipCandidate) {
-        android.util.Log.d("TipDiag", "decks route=$route signedOut=$signedOut sync=$sync hasDeckRow=$hasDeckRow watch=$watch " +
-            "synced=$syncedOnce seen=$tipsSeen tip=$deckTip done=$deckTipDone candidate=$deckTipCandidate")
-    }
     LaunchedEffect(deckTipCandidate) {
         if (deckTipCandidate != null && deckTip == null && !deckTipDone) deckTip = deckTipCandidate
     }

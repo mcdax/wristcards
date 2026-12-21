@@ -372,11 +372,6 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, tipInVisit = tipDoneOnSide || shownTip != null)
         else -> Tips.question(tipsSeen, undoShown, tipInVisit = tipDoneOnSide || shownTip != null)
     }
-    // TEMP diagnostics (API 37)
-    LaunchedEffect(tipCandidate, tipReady, zoomable, revealed, shownTip, tipVisible, tipDoneOnSide) {
-        android.util.Log.d("TipDiag", "review ready=$tipReady revealed=$revealed zoomable=$zoomable image=${tipTargets[TipTargetKeys.IMAGE]?.bounds} " +
-            "candidate=$tipCandidate shown=$shownTip visible=$tipVisible done=$tipDoneOnSide")
-    }
     LaunchedEffect(tipCandidate) {
         if (tipCandidate != null && shownTip == null && !tipDoneOnSide) shownTip = tipCandidate
     }

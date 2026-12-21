@@ -68,6 +68,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -189,7 +190,6 @@ internal class TipTargets {
         parts.entries.filter { it.key.key == key && !it.value.isEmpty }.minByOrNull { it.value.top }?.let { Target(it.value, it.key) }
 
     internal fun report(node: TipTargetNode, bounds: Rect) {
-        if (parts[node] != bounds) android.util.Log.d("TipDiag", "target ${node.key} $bounds") // TEMP diagnostics
         if (parts[node] != bounds) parts[node] = bounds
     }
 
@@ -305,10 +305,6 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
     // target and is not there until then.
     val latestOnShowing by androidx.compose.runtime.rememberUpdatedState(onShowing)
     LaunchedEffect(showing) { latestOnShowing(showing) }
-    // TEMP diagnostics (API 37)
-    LaunchedEffect(frame?.tip, showing, ringTarget?.bounds, sharpTarget?.bounds) {
-        android.util.Log.d("TipDiag", "host tip=${frame?.tip} showing=$showing ring=${ringTarget?.bounds} sharp=${sharpTarget?.bounds}")
-    }
     val density = LocalDensity.current
     val corner = with(density) { (frame?.corner ?: 0.dp).toPx() }
     val round = LocalConfiguration.current.isScreenRound
@@ -316,8 +312,11 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
     val blur = with(density) { remember(density) { BlurEffect(6.dp.toPx(), 6.dp.toPx(), TileMode.Decal) } }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { host = it }) {
         val area = with(density) { Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()) }
+        // Height the tip's text and button need (measured by TipOverlay); the layout gives up the ring if the space
+        // next to the target is smaller.
+        var needed by remember(frame?.tip) { androidx.compose.runtime.mutableFloatStateOf(0f) }
         val layout = if (showing && frame != null) {
-            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density)
+            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density, needed)
         } else null
         val sharp = layout?.hole
         Box(
@@ -347,6 +346,7 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
                     frame,
                     layout!!,
                     onTarget = { long -> if (long) ringTarget?.longPress() else ringTarget?.tap() },
+                    onContentHeight = { needed = it },
                 )
             }
         }
@@ -361,11 +361,19 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
 internal class TipLayout(val ring: Rect?, val hole: Rect?, val hit: Rect?, val anchor: Rect?, val textTop: Float, val textBottom: Float)
 
 /**
- * Lays out a tip. A target the round display leaves no room to ring, or one that leaves too little room for the
- * text next to it, is neither ringed nor kept sharp: the text then goes over the dimmed screen (a tap on the
- * target still works).
+ * Lays out a tip. A target the round display leaves no room to ring, or one that leaves less room next to it than
+ * the tip's text and button need ([needed], at least 64 dp), is neither ringed nor kept sharp: the text then goes
+ * over the dimmed screen (a tap on the target still works). So "Skip all tips" never hides below a short space.
  */
-private fun tipLayout(frame: TipFrame, area: Size, ring: Rect?, sharp: Rect?, round: Boolean, density: androidx.compose.ui.unit.Density): TipLayout =
+private fun tipLayout(
+    frame: TipFrame,
+    area: Size,
+    ring: Rect?,
+    sharp: Rect?,
+    round: Boolean,
+    density: androidx.compose.ui.unit.Density,
+    needed: Float,
+): TipLayout =
     with(density) {
         val width = area.width
         val height = area.height
@@ -377,7 +385,7 @@ private fun tipLayout(frame: TipFrame, area: Size, ring: Rect?, sharp: Rect?, ro
         val gap = 10.dp.toPx()
         val pointed = if (ring != null && ringRect == null) null else (ringRect ?: sharp)
         val (top, bottom) = Tips.textArea(pointed ?: anchor, edge, height - edge, gap, frame.gapAbove.toPx())
-        if (pointed != null && bottom - top < 64.dp.toPx()) {
+        if (pointed != null && bottom - top < maxOf(64.dp.toPx(), needed)) {
             val (allTop, allBottom) = Tips.textArea(anchor, edge, height - edge, gap)
             return TipLayout(null, null, ring, anchor, allTop, allBottom)
         }
@@ -385,7 +393,7 @@ private fun tipLayout(frame: TipFrame, area: Size, ring: Rect?, sharp: Rect?, ro
     }
 
 @Composable
-private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Boolean) -> Unit) {
+private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Boolean) -> Unit, onContentHeight: (Float) -> Unit) {
     val c = LocalAnkiColors.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current
@@ -467,6 +475,11 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Bool
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.fillMaxWidth().heightIn(min = areaHeight),
             ) {
+            // Text and button at their own height, reported for the layout (tipLayout).
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().onSizeChanged { onContentHeight(it.height.toFloat()) },
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -485,6 +498,7 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Bool
                     frame.texts(this, phase)
                 }
                 frame.action?.let { TipButton(it, side) }
+            }
             }
         }
     }
