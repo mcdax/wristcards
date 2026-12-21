@@ -1,6 +1,7 @@
 // The page side: posting the envelope, retries, conflicts, races, sizes, slow bodies and cancel (PROTOCOL.md,
 // sections 5.2 and 6).
 import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import worker from "../src/index.js";
 import { BODY_TIMEOUT_MS } from "../src/protocol.js";
@@ -102,6 +103,27 @@ describe("store and forward", () => {
     expect((await post(s.sid, body)).status).toBe(200);
     await settle();
     expect(socket?.frames.filter((f) => typeof f !== "string")).toHaveLength(1);
+  });
+
+  it("sends the envelope on an identical retry to a current socket that has not had it", async () => {
+    const s = await newSession();
+    const { socket } = await watch(s);
+    await socket?.next();
+    const body = envelope();
+    expect((await post(s.sid, body)).status).toBe(200);
+    expect(sameBytes(/** @type {Uint8Array} */ (await socket?.next()), body)).toBe(true);
+    // Simulated: the current socket's record says the envelope has not been written to it.
+    await runInDurableObject(stub(s.sid), (_instance, state) => {
+      for (const ws of state.getWebSockets()) ws.serializeAttachment({ ...ws.deserializeAttachment(), sent: false });
+    });
+    const retry = await post(s.sid, body);
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ pushed: true });
+    expect(sameBytes(/** @type {Uint8Array} */ (await socket?.next()), body)).toBe(true);
+    // Once written, a further retry does not write it again.
+    expect((await post(s.sid, body)).status).toBe(200);
+    await settle();
+    expect(socket?.frames.filter((f) => typeof f !== "string")).toHaveLength(2);
   });
 });
 

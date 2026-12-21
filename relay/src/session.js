@@ -21,7 +21,7 @@ import {
 /**
  * @typedef {"open" | "submitted" | "delivered" | "cancelled"} State
  * @typedef {{ state: State, expires: number, generation: number, digest?: string }} Meta
- * @typedef {{ generation: number, sent: boolean }} Attachment
+ * @typedef {{ generation: number, expires: number, sent: boolean }} Attachment
  */
 
 const META = "meta";
@@ -76,25 +76,23 @@ export class SetupSession extends DurableObject {
 
   /** @param {string | null} mode */
   async watch(mode) {
-    let meta = await this.current();
-    if (!meta) {
-      if (mode !== "create") return reply(404);
-      meta = { state: "open", expires: Date.now() + SESSION_SECONDS * 1000, generation: 0 };
-      this.ctx.storage.kv.put(META, meta);
-      await this.ctx.storage.setAlarm(meta.expires);
-    }
-    if (meta.state === "delivered" || meta.state === "cancelled") return reply(410);
+    const found = await this.current();
+    if (!found && mode !== "create") return reply(404);
+    if (found && (found.state === "delivered" || found.state === "cancelled")) return reply(410);
 
-    // Attach: a newer socket replaces every older one.
-    const generation = meta.generation + 1;
-    meta = { ...meta, generation };
+    // Attach: a newer socket replaces every older one. A new session is written once, with its first socket.
+    /** @type {Meta} */
+    const meta = found
+      ? { ...found, generation: found.generation + 1 }
+      : { state: "open", expires: Date.now() + SESSION_SECONDS * 1000, generation: 1 };
     this.ctx.storage.kv.put(META, meta);
+    if (!found) await this.ctx.storage.setAlarm(meta.expires);
     for (const old of this.ctx.getWebSockets()) closeQuietly(old, CLOSE_REPLACED, "replaced");
 
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     /** @type {Attachment} */
-    const attachment = { generation, sent: false };
+    const attachment = { generation: meta.generation, expires: meta.expires, sent: false };
     server.send(`ready ${Math.max(1, secondsLeft(meta.expires, Date.now()))}`);
     const envelope = this.ctx.storage.kv.get(ENVELOPE);
     if (meta.state === "submitted" && envelope) {
@@ -124,13 +122,14 @@ export class SetupSession extends DurableObject {
     if (meta.state === "cancelled") return reply(410);
     if (meta.state === "submitted" || meta.state === "delivered") {
       if (meta.digest !== digest) return reply(409);
-      const pushed = meta.state === "delivered" || this.sentOnCurrentSocket(meta.generation);
+      // The identical bytes again. A current socket that has not had them yet gets them now.
+      const pushed = meta.state === "delivered" || this.sentOnCurrentSocket(meta) || this.push(meta, body);
       return reply(pushed ? 200 : 202, { pushed });
     }
     // open
     this.ctx.storage.kv.put(ENVELOPE, body);
     this.ctx.storage.kv.put(META, { ...meta, state: "submitted", digest });
-    const pushed = this.push(meta.generation, body);
+    const pushed = this.push(meta, body);
     return reply(pushed ? 200 : 202, { pushed });
   }
 
@@ -141,15 +140,15 @@ export class SetupSession extends DurableObject {
   }
 
   /**
-   * Writes the envelope to the socket of the current generation, if there is one.
-   * @param {number} generation
+   * Writes the envelope to the current socket, if there is one.
+   * @param {Meta} meta
    * @param {Uint8Array} envelope
    */
-  push(generation, envelope) {
+  push(meta, envelope) {
     for (const ws of this.ctx.getWebSockets()) {
       /** @type {Attachment | null} */
       const a = ws.deserializeAttachment();
-      if (!a || a.generation !== generation || ws.readyState !== WebSocket.OPEN) continue;
+      if (!isCurrent(a, meta) || ws.readyState !== WebSocket.OPEN) continue;
       try {
         ws.send(envelope);
       } catch {
@@ -161,12 +160,12 @@ export class SetupSession extends DurableObject {
     return false;
   }
 
-  /** @param {number} generation */
-  sentOnCurrentSocket(generation) {
+  /** @param {Meta} meta */
+  sentOnCurrentSocket(meta) {
     return this.ctx.getWebSockets().some((ws) => {
       /** @type {Attachment | null} */
       const a = ws.deserializeAttachment();
-      return a !== null && a.generation === generation && a.sent && ws.readyState === WebSocket.OPEN;
+      return isCurrent(a, meta) && a.sent && ws.readyState === WebSocket.OPEN;
     });
   }
 
@@ -179,7 +178,7 @@ export class SetupSession extends DurableObject {
     const a = ws.deserializeAttachment();
     const meta = await this.current();
     // A frame from a replaced socket (or after the session ended) must not change anything.
-    if (!a || !meta || a.generation !== meta.generation) {
+    if (!meta || !isCurrent(a, meta)) {
       closeQuietly(ws, meta ? CLOSE_REPLACED : CLOSE_EXPIRED, meta ? "replaced" : "expired");
       return;
     }
@@ -223,6 +222,17 @@ export class SetupSession extends DurableObject {
       await this.ctx.storage.setAlarm(Date.now() + ALARM_RETRY_MS);
     }
   }
+}
+
+/**
+ * Whether a socket is the session's current one. The generation alone is not enough: a session created again
+ * under the same sid after its expiry counts from 1 again, but has another expiry.
+ * @param {Attachment | null} a
+ * @param {Meta} meta
+ * @returns {a is Attachment}
+ */
+function isCurrent(a, meta) {
+  return a !== null && a.generation === meta.generation && a.expires === meta.expires;
 }
 
 /**

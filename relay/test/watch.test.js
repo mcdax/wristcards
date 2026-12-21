@@ -1,13 +1,16 @@
 // The watch side: authentication, create vs resume, replaced sockets, frames, and that the token never reaches
-// the session object (PROTOCOL.md 1.5, 1.6).
+// the session object (PROTOCOL.md, sections 5.1, 5.6 and 6).
 import { env } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index.js";
 import { encodeB64url } from "../src/protocol.js";
 import {
   call, changeMeta, envelope, newSession, post, randomBytes, record, sameBytes, status, stored, stub, watch,
 } from "./helpers.js";
+
+/** Gives the relay time to process what is in flight. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
@@ -87,8 +90,31 @@ describe("create and resume", () => {
     expect(left).toBeGreaterThanOrEqual(590);
     expect(left).toBeLessThanOrEqual(600);
     const { entries, alarm } = await stored(s.sid);
-    expect(entries.meta).toMatchObject({ state: "open" });
+    expect(entries.meta).toMatchObject({ state: "open", generation: 1 });
     expect(alarm).toBe(entries.meta.expires);
+  });
+
+  it("writes a new session once", async () => {
+    const s = await newSession();
+    const puts = await runInDurableObject(stub(s.sid), async (instance, state) => {
+      const kv = /** @type {any} */ (instance).ctx.storage.kv;
+      expect(kv).toBe(state.storage.kv);
+      const put = kv.put;
+      /** @type {string[]} */
+      const keys = [];
+      kv.put = (/** @type {string} */ key, /** @type {unknown} */ value) => (keys.push(key), put.call(kv, key, value));
+      try {
+        const res = await /** @type {any} */ (instance).watch("create");
+        expect(res.status).toBe(101);
+        res.webSocket.accept();
+        res.webSocket.close(1000);
+      } finally {
+        kv.put = put;
+      }
+      return keys;
+    });
+    expect(puts).toEqual(["meta"]);
+    expect((await stored(s.sid)).entries.meta).toMatchObject({ state: "open", generation: 1 });
   });
 
   it("never creates a session on resume", async () => {
@@ -120,6 +146,44 @@ describe("create and resume", () => {
     expect((await socket?.closed)?.code).toBe(1000);
     expect((await watch(s, "resume")).res.status).toBe(410);
     expect((await watch(s, "create")).res.status).toBe(410);
+  });
+
+  it("creates the session again under the same sid after the expiry; a socket of the old one changes nothing", async () => {
+    const s = await newSession();
+    const first = await watch(s);
+    await first.socket?.next();
+    // What the first socket carries: generation 1 and the first session's expiry.
+    const old = { generation: 1, expires: (await stored(s.sid)).entries.meta.expires, sent: true };
+    await changeMeta(s.sid, (meta) => ({ ...meta, expires: Date.now() - 1 }));
+    await runDurableObjectAlarm(stub(s.sid));
+    expect((await first.socket?.closed)?.code).toBe(4000);
+
+    const again = await watch(s);
+    expect(again.res.status).toBe(101);
+    expect(readyLeft(/** @type {string} */ (await again.socket?.next()))).toBeGreaterThanOrEqual(590);
+    const body = envelope();
+    expect((await post(s.sid, body)).status).toBe(200);
+    expect(sameBytes(/** @type {Uint8Array} */ (await again.socket?.next()), body)).toBe(true);
+    const { entries } = await stored(s.sid);
+    expect(entries.meta).toMatchObject({ state: "submitted", generation: 1 });
+    expect(entries.meta.expires).toBeGreaterThan(old.expires);
+
+    // A late `ack` from the old session's socket (same generation number, other expiry) changes nothing. Handed to
+    // the object directly, since the runtime has closed that socket already.
+    const code = await runInDurableObject(stub(s.sid), async (instance) => {
+      let closed = 0;
+      const ws = {
+        deserializeAttachment: () => old,
+        close: (/** @type {number} */ c) => { closed = c; },
+        readyState: WebSocket.OPEN,
+      };
+      await /** @type {any} */ (instance).webSocketMessage(ws, "ack");
+      return closed;
+    });
+    expect(code).toBe(4001);
+    expect((await stored(s.sid)).entries.meta.state).toBe("submitted");
+    again.socket?.send("ack");
+    expect((await again.socket?.closed)?.code).toBe(1000);
   });
 
   it("answers resume after the expiry with 404", async () => {
@@ -180,6 +244,34 @@ describe("frames", () => {
     expect((await (await status(s.sid)).json()).state).toBe("delivered");
   });
 
+  it("ignores a frame that a replaced socket still sends over a real connection", async () => {
+    // The same as above without a stand-in socket. The runtime may drop a frame that arrives after the relay has
+    // closed the socket; either way nothing changes.
+    const s = await newSession();
+    const first = await watch(s);
+    await first.socket?.next();
+    await post(s.sid, envelope());
+    await first.socket?.next();
+    const second = await watch(s, "resume");
+    for (const frame of ["ack", "cancel"]) {
+      try {
+        first.socket?.send(frame);
+      } catch {
+        // already closed on this side
+      }
+    }
+    expect((await first.socket?.closed)?.code).toBe(4001);
+    await second.socket?.next();
+    await second.socket?.next();
+    await settle();
+    const { entries } = await stored(s.sid);
+    expect(entries.meta.state).toBe("submitted");
+    expect(entries.envelope).toBeDefined();
+    second.socket?.send("ack");
+    expect((await second.socket?.closed)?.code).toBe(1000);
+    expect((await (await status(s.sid)).json()).state).toBe("delivered");
+  });
+
   it("closes with 4002 on an ack before any envelope, and keeps the session", async () => {
     const s = await newSession();
     const { socket } = await watch(s);
@@ -200,10 +292,10 @@ describe("frames", () => {
     // that has not received it is a protocol error. Simulated through the object, since a real resume always
     // sends the stored envelope right after `ready`.
     const code = await runInDurableObject(stub(s.sid), async (instance, state) => {
-      const generation = state.storage.kv.get("meta").generation;
+      const { generation, expires } = state.storage.kv.get("meta");
       let closed = 0;
       const ws = {
-        deserializeAttachment: () => ({ generation, sent: false }),
+        deserializeAttachment: () => ({ generation, expires, sent: false }),
         close: (/** @type {number} */ c) => { closed = c; },
         readyState: WebSocket.OPEN,
       };

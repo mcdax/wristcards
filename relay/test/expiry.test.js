@@ -1,4 +1,4 @@
-// Expiry: the alarm, a late alarm, an early alarm and a failing alarm handler (PROTOCOL.md 1.6).
+// Expiry: the alarm, a late alarm, an early alarm and a failing alarm handler (PROTOCOL.md, section 6).
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import {
@@ -15,7 +15,6 @@ describe("expiry", () => {
     await changeMeta(s.sid, (meta) => ({ ...meta, expires: Date.now() - 1 }));
     expect(await runDurableObjectAlarm(stub(s.sid))).toBe(true);
     expect((await socket?.closed)?.code).toBe(4000);
-    // deleteAll() also removes the alarm at this compatibility date; no separate deleteAlarm() is needed.
     expect(await stored(s.sid)).toEqual({ entries: {}, alarm: null });
     expect((await status(s.sid)).status).toBe(404);
     expect((await post(s.sid, envelope())).status).toBe(404);
@@ -38,8 +37,11 @@ describe("expiry", () => {
     await socket?.next();
     await post(s.sid, envelope());
     await changeMeta(s.sid, (meta) => ({ ...meta, expires: Date.now() - 1 }));
+    expect((await stored(s.sid)).alarm).not.toBeNull();
     expect((await status(s.sid)).status).toBe(404);
     expect((await socket?.closed)?.code).toBe(4000);
+    // The alarm had not run yet, so this shows that deleteAll() also removes the alarm at this compatibility date;
+    // no separate deleteAlarm() is needed. (After an alarm has run, it is gone anyway.)
     expect(await stored(s.sid)).toEqual({ entries: {}, alarm: null });
   });
 
