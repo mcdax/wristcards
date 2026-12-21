@@ -26,6 +26,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tips import hints_xml  # noqa: E402
+
 SERIAL, DECK = sys.argv[1], sys.argv[2]
 PKG = "de.mcdax.wristcards"
 RUN_AS = f"run-as {PKG} sh -c"
@@ -242,7 +245,11 @@ SLOW_INPUT = "app_process" in sh("cat /system/bin/input 2>/dev/null || true")
 EVDEV = Evdev() if os.environ.get("GESTURES", "evdev" if SLOW_INPUT else "input") == "evdev" else None
 subprocess.run(["adb", "-s", SERIAL, "shell", "cat > /data/local/tmp/settings.xml; chmod 644 /data/local/tmp/settings.xml"],
                input=PREFS, text=True, timeout=20, check=True)
-sh(f"am force-stop {PKG}; {RUN_AS} 'mkdir -p shared_prefs files; cp /data/local/tmp/settings.xml shared_prefs/settings.xml';"
+# Every intro tip counts as seen (ci/tips.py): a tip would take the first gesture of a case.
+subprocess.run(["adb", "-s", SERIAL, "shell", "cat > /data/local/tmp/hints.xml; chmod 644 /data/local/tmp/hints.xml"],
+               input=hints_xml(), text=True, timeout=20, check=True)
+sh(f"am force-stop {PKG}; {RUN_AS} 'mkdir -p shared_prefs files; cp /data/local/tmp/settings.xml shared_prefs/settings.xml;"
+   f" cp /data/local/tmp/hints.xml shared_prefs/ui_hints.xml';"
    " input keyevent WAKEUP; svc power stayon true")
 WEAR = "true" in sh("pm has-feature android.hardware.type.watch && echo true || true")
 print("Android", sh("getprop ro.build.version.release").strip(), f"(SDK {SDK})", "Wear OS" if WEAR else "without Wear OS",

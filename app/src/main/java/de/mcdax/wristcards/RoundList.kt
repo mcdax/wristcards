@@ -227,11 +227,13 @@ private val LocalListSpec = staticCompositionLocalOf<ListSpec?> { null }
 internal fun RoundList(
     state: TransformingLazyColumnState,
     modifier: Modifier = Modifier,
+    // False while something on top (a tip) has the crown; the list takes it back when this turns true again.
+    focused: Boolean = true,
     content: TransformingLazyColumnScope.() -> Unit,
 ) {
     val c = LocalAnkiColors.current
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(focused) { if (focused) focus.requestFocus() }
     val round = LocalConfiguration.current.isScreenRound
     // Not round: a plain list without any edge effect (see FlatTransformation.kt); edgeFit is off there too.
     val wear = if (round) rememberTransformationSpec() else FlatTransformationSpec
