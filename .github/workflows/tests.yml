@@ -18,6 +18,8 @@ name: Tests
 # (oldest supported, Android 11 = minSdk 30) and on Android 11 without Wear OS (watches with plain Android).
 # Round display test (Wear OS 7): scrolls every list on three watch sizes and fails if any content lies outside
 # the round display (Play's Wear quality review rejects that).
+# Web: the setup relay (relay/, issue #69): shared test vectors, the relay tests inside workerd, and a deploy dry run
+# that checks the Worker configuration without uploading anything (no Cloudflare token anywhere in this workflow).
 # The combined result is posted as commit status "tests" on the tested commit, which branch protection
 # requires before a pull request can be merged.
 on:
@@ -191,6 +193,38 @@ jobs:
             app/build/reports/tests/testDebugUnitTest
             app/build/reports/lint-results-debug.html
           retention-days: 7
+
+  # Setup relay (relay/): Node only, no Android SDK. Runs the pull request's code with a read-only token, no secrets
+  # and no Cloudflare token; it neither reads nor writes caches, and npm install scripts are not run.
+  web:
+    needs: start
+    if: needs.start.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: relay
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.start.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test vectors
+        run: npm run vectors:check
+      - name: Relay tests
+        run: npm test
+      - name: Worker configuration (dry run, uploads nothing)
+        run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/relay-dry-run"
 
   # The debug APK is built once per run, and not at all if this commit was built before (cache).
   build:
@@ -440,7 +474,7 @@ jobs:
 
   # Sets the commit status. Writes, so it checks out nothing; skipped for a fork's push (read-only token).
   report:
-    needs: [start, unit, build, emulator]
+    needs: [start, unit, web, build, emulator]
     if: always() && needs.start.outputs.sha != '' && needs.start.outputs.status == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -452,10 +486,12 @@ jobs:
         run: |
           if [ "${{ needs.unit.result }}" != success ]; then
             state=failure; text="Unit tests or lint failed, see run"
+          elif [ "${{ needs.web.result }}" != success ]; then
+            state=failure; text="Relay tests failed, see run"
           elif [ "${{ needs.emulator.result }}" != success ]; then
             state=failure; text="Emulator tests failed, see run"
           else
-            state=success; text="Unit, lint, gesture, flow and round display tests passed"
+            state=success; text="Unit, lint, relay, gesture, flow and round display tests passed"
           fi
           gh api "repos/${{ github.repository }}/statuses/${{ needs.start.outputs.sha }}" -f state="$state" -f context=tests \
             -f description="$text" -f target_url="$RUN_URL"
