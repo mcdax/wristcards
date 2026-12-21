@@ -153,6 +153,9 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     DECKS(R.string.group_decks, R.string.page_decks_summary),
 }
 
+/** The names in the routes "settings/page/<name>" (debugBackStack; ci/screens_plan.py reads them from the enum). */
+internal val settingsPageNames: List<String> get() = SettingsPage.entries.map { it.name }
+
 @Composable
 private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
