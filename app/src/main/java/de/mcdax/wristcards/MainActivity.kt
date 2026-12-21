@@ -77,6 +77,16 @@ class MainActivity : ComponentActivity() {
         val previewCard = debugIntent?.getLongExtra("card", 0L)?.takeIf { it != 0L }
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
+        // For screenshots: --ez two_buttons true and --ez button_words false show the rating buttons in those modes,
+        // for this run of the app only (not stored).
+        if (debugIntent != null && (debugIntent.hasExtra("two_buttons") || debugIntent.hasExtra("button_words"))) {
+            SettingsStore.get(this).preview {
+                it.copy(
+                    twoButtons = debugIntent.getBooleanExtra("two_buttons", it.twoButtons),
+                    showButtonLabels = debugIntent.getBooleanExtra("button_words", it.showButtonLabels),
+                )
+            }
+        }
         // Follows the system's rotation, including the one the user set (the Wear OS wrist setting); "Lock
         // orientation" only stops auto-rotate from turning the app further. Reasons in requestedOrientation().
         // Applied here too and not only by the collector below, so that it does not depend on when that first runs.

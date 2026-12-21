@@ -103,6 +103,15 @@ class SettingsStore private constructor(context: Context) {
         state.value = next
     }
 
+    /**
+     * Debug builds, for screenshots: changes the settings of this process only, without storing them, so the next
+     * start (the screenshot run force-stops the app before every screen) has the stored settings again.
+     */
+    @Synchronized
+    fun preview(change: (AppSettings) -> AppSettings) {
+        state.value = change(state.value)
+    }
+
     private fun write(s: AppSettings) {
         fun Set<Long>.str() = mapTo(HashSet()) { it.toString() }
         prefs.edit()
