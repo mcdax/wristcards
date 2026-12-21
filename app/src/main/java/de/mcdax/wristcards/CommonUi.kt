@@ -94,9 +94,9 @@ private val BOTTOM_PILL_MARGIN = 8.dp
  * errors. On a round display the action is Material 3's EdgeButton (small size), whose bottom follows the round
  * edge. Its shape is fixed, so on a display that is not round (square Wear OS watch, upright watch without Wear OS)
  * it would look like a circle segment; there it is a Material 3 Button instead, a pill as wide as its label,
- * centred at the bottom with a small margin, same colours. Both use [EdgeButtonLabel]. The content scrolls (crown
- * too) inside the space above the button only, so it never runs under the button: if it does not fit (small
- * watch, large font), it is cut off above the button and can be scrolled.
+ * centred at the bottom with a small margin, same colours. Both use the same label ([ButtonLabelText]). The content
+ * scrolls (crown too) inside the space above the button only, so it never runs under the button: if it does not fit
+ * (small watch, large font), it is cut off above the button and can be scrolled.
  *
  * [below], if given, is a secondary action between the content and the button: the content then sits at the top
  * and [below] exactly midway between the content's last line and the button's top (on a round display the top
@@ -117,7 +117,9 @@ internal fun EdgeButtonPage(
     // one line at 192 dp, so the undo button still fits above the EdgeButton.
     val side = if (round) 20.dp else 12.dp
     val colors = ButtonDefaults.buttonColors()
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Widest the pill's label can get: the page minus the pill's margins and padding.
+        val pillLabelMaxWidth = maxWidth - BOTTOM_PILL_MARGIN * 2 - BOTTOM_PILL_PADDING * 2
         // Round: the EdgeButton's space is fixed and reserved by padding. Not round: the pill sits below the
         // content in the same column, so the content gets exactly the height the pill leaves.
         Column(Modifier.fillMaxSize().padding(bottom = if (round) EDGE_BUTTON_SMALL_SPACE + EDGE_BUTTON_GAP else 0.dp)) {
@@ -167,8 +169,12 @@ internal fun EdgeButtonPage(
                     contentPadding = PaddingValues(horizontal = BOTTOM_PILL_PADDING, vertical = 4.dp),
                 ) {
                     // The minimum width sits on the label, which centres itself in it: Material's button row
-                    // would put a short label at its start.
-                    EdgeButtonLabel(buttonLabel, Modifier.widthIn(min = BOTTOM_PILL_MIN_WIDTH - BOTTOM_PILL_PADDING * 2))
+                    // would put a short label at its start. Material's Button asks its content for its intrinsic
+                    // width, which a BoxWithConstraints cannot answer (it throws), so the label gets its widest
+                    // width from the page instead of from its constraints.
+                    Box(Modifier.widthIn(min = BOTTOM_PILL_MIN_WIDTH - BOTTOM_PILL_PADDING * 2), contentAlignment = Alignment.Center) {
+                        ButtonLabelText(buttonLabel, with(LocalDensity.current) { pillLabelMaxWidth.roundToPx() })
+                    }
                 }
             }
         }
@@ -205,33 +211,45 @@ private val EDGE_LABEL_MIN_TWO_LINES = 8.sp
  * fit the height of the label area; the label is never cut off.
  */
 @Composable
-private fun EdgeButtonLabel(label: String, modifier: Modifier = Modifier) {
+private fun EdgeButtonLabel(label: String) {
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        ButtonLabelText(label, constraints.maxWidth)
+    }
+}
+
+/**
+ * The text of [EdgeButtonLabel] for a label area at most [maxWidthPx] wide. Without a SubcomposeLayout, so it also
+ * works inside Material's Button, which measures its content's intrinsic width.
+ */
+@Composable
+private fun ButtonLabelText(label: String, maxWidthPx: Int) {
     val style = LocalTextStyle.current.copy(
         color = LocalContentColor.current,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.sp,
+        // The size its intrinsic width is measured at (autoSize sets the size it is drawn at): Material's Button
+        // is as wide as that.
+        fontSize = EDGE_LABEL_MAX,
         // Relative, so the line height shrinks with the font.
         lineHeight = 1.15.em,
         textAlign = TextAlign.Center,
     )
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val oneLine = remember(label, style, constraints.maxWidth, measurer) {
-            measurer.measure(label, style.copy(fontSize = EDGE_LABEL_MIN_ONE_LINE), maxLines = 1, softWrap = false)
-                .size.width <= constraints.maxWidth
-        }
-        BasicText(
-            label,
-            style = style,
-            maxLines = if (oneLine) 1 else 2,
-            softWrap = !oneLine,
-            autoSize = TextAutoSize.StepBased(
-                minFontSize = if (oneLine) EDGE_LABEL_MIN_ONE_LINE else EDGE_LABEL_MIN_TWO_LINES,
-                maxFontSize = EDGE_LABEL_MAX,
-                stepSize = 0.5.sp,
-            ),
-        )
+    val oneLine = remember(label, style, maxWidthPx, measurer) {
+        measurer.measure(label, style.copy(fontSize = EDGE_LABEL_MIN_ONE_LINE), maxLines = 1, softWrap = false)
+            .size.width <= maxWidthPx
     }
+    BasicText(
+        label,
+        style = style,
+        maxLines = if (oneLine) 1 else 2,
+        softWrap = !oneLine,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = if (oneLine) EDGE_LABEL_MIN_ONE_LINE else EDGE_LABEL_MIN_TWO_LINES,
+            maxFontSize = EDGE_LABEL_MAX,
+            stepSize = 0.5.sp,
+        ),
+    )
 }
 
 /**
