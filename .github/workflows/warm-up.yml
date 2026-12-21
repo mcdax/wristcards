@@ -1,0 +1,206 @@
+name: Warm-up caches
+
+# Fills the Actions cache of the default branch with what the emulator jobs of "/test" and "/screens" would
+# otherwise create in every run: one AVD with a quick-boot snapshot per emulator, and the debug APK of this commit
+# with the /screens settings (the "before" side of every pull request that branches off here).
+#
+# Why a workflow of its own: "/test" and "/screens" start from a pull request comment, and such runs cannot write
+# the cache ("cache write denied: token has no writable scopes"), so a missing AVD or APK was created again in every
+# run. This workflow runs only for pushes to the default branch, once a week and from the Actions tab on the default
+# branch: it builds and runs only code that is already on the default branch, never a pull request's code or files,
+# and has no write token. Runs of pull requests (comments, pushes, forks) can read the default branch's caches, so
+# they restore what is stored here; their own permissions stay as they are (read-only).
+#
+# Who writes the default branch's caches, which every run restores: this workflow, and tests.yml when it tests the
+# default branch's own commit. Not screens.yml (it never writes), not runs started by a comment (GitHub denies it,
+# and they only read anyway), not tests.yml from the Actions tab with another ref (it only reads then), not pull
+# requests (pushes write only their own pull request's caches). What remains: people with write access can start
+# any workflow from the Actions tab, but on another branch its caches belong to that branch; only code that reached
+# the default branch (through its branch protection) writes the default branch's caches.
+#
+# Cache keys. An entry is written once and never overwritten; GitHub removes entries unused for 7 days. The next push
+# to the default branch, or the weekly run, stores them again (only the missing ones).
+# - AVDs: avd-<api>-<tag>-2048-v2 for the emulators of tests.yml, and the "cache" keys of ci/screens_config.py for
+#   /screens (the round /screens watch shares the AVD of tests.yml's Wear OS 7 jobs). ci/avd_plan.py collects them
+#   from those two files and checks that tests.yml still creates the same AVD. To store a fresh AVD (e.g. when the
+#   emulator stops loading the snapshot: the jobs then cold boot, which works but takes longer), change the
+#   version suffix where the key is defined.
+# - debug-apk-<app sources>-<settings> (.github/actions/debug-apk): the key screens.yml computes for its APKs; the
+#   settings below must be the ones of screens.yml (checked in the apk job).
+# - android-sdk-<platform>-bt<build tools>: the SDK packages of the build (.github/actions/android-sdk, also used by
+#   tests.yml and screens.yml).
+#
+# Cache budget: GitHub keeps 10 GB of caches per repository and removes the least recently used entries above that.
+# The default branch needs about 8.5 GB: seven AVDs of 0.9-1.3 GB each, Gradle about 1 GB, the SDK 0.1 GB and one
+# APK of 40 MB per commit with app changes. That leaves little for other branches: pushes to pull requests add
+# a 40 MB APK each, and AVDs stored on other branches by older versions of the workflows (1 GB each) should be
+# deleted by hand (gh cache list / gh cache delete). Otherwise GitHub may evict AVDs of the default branch, and
+# emulator jobs boot cold until the next warm-up run.
+on:
+  push:
+    branches: [main]
+  # Weekly, so that entries GitHub removed after 7 days without use come back (scheduled runs use the default
+  # branch).
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-up
+  cancel-in-progress: false
+
+env:
+  # Same as in tests.yml and screens.yml (checked by ci/avd_plan.py): a snapshot loads only with these options.
+  EMULATOR_OPTIONS: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 -camera-back none
+  ANDROID_AVD_HOME: /home/runner/.android/avd
+
+jobs:
+  # Which AVDs are missing in the default branch's cache.
+  plan:
+    # The default branch only (not a tag or branch of the same name). Scheduled runs always use the default branch;
+    # their event carries no repository details.
+    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # lists the existing caches
+    outputs:
+      avds: ${{ steps.plan.outputs.avds }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: AVDs not cached yet
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Separate assignments: inside echo "$(...)" a failing command would go unnoticed.
+          all=$(python3 -I ci/avd_plan.py .)
+          cached=$(gh cache list -R "${{ github.repository }}" --ref "$GITHUB_REF" --limit 1000 \
+            --json key --jq '[.[].key]')
+          missing=$(jq -c --argjson cached "$cached" '[.[] | select(.cache as $k | $cached | any(.[]; . == $k) | not)]' <<< "$all")
+          echo "avds=$missing" >> "$GITHUB_OUTPUT"
+          {
+            echo "| AVD cache key | system image | state |"
+            echo "|---|---|---|"
+            jq -r --argjson missing "$missing" '.[] | "| \(.cache) | \(.image) | \(if (.cache as $k | $missing | any(.[]; .cache == $k)) then "created now" else "cached" end) |"' <<< "$all"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Creates a missing AVD, boots it cold once and stores it with its quick-boot snapshot.
+  avd:
+    needs: plan
+    if: needs.plan.outputs.avds != '' && needs.plan.outputs.avds != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.avds) }}
+    name: avd (${{ matrix.cache }})
+    env:
+      SYSTEM_IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # Same tools as the emulator jobs (see tests.yml for why cmdline-tools 22.0).
+      - name: Install emulator and system image
+        run: |
+          yes | sdkmanager --install "cmdline-tools;22.0" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager" --install emulator "$SYSTEM_IMAGE" > /dev/null
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      - name: Create AVD
+        env:
+          PROFILE: ${{ matrix.profile }}
+          AVD_CONFIG: ${{ matrix.config }}
+        run: bash ci/create_avd.sh "$SYSTEM_IMAGE" "$PROFILE" "$AVD_CONFIG"
+      # Cold boot once; "adb emu kill" makes the emulator save the quick-boot snapshot the jobs resume from.
+      - name: Cold boot and snapshot
+        timeout-minutes: 20
+        run: |
+          adb start-server
+          start=$(date +%s)
+          emulator -avd wear $EMULATOR_OPTIONS > emulator-cold.log 2>&1 &
+          adb wait-for-device
+          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+            sleep 10; tail -n 2 emulator-cold.log
+          done
+          echo "cold boot: $(( $(date +%s) - start )) s"
+          # The clock the snapshot keeps; the emulator jobs set it again after each restore.
+          bash ci/emulator_clock.sh --show
+          sleep 20
+          adb emu kill
+          while pgrep -f qemu-system > /dev/null; do sleep 2; done
+      # The snapshot only trusts the adb key it was created with, so the key is cached alongside. The paths must be
+      # written exactly as in tests.yml and screens.yml (the cache version depends on them).
+      - name: Save AVD cache
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.android/avd
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+          key: ${{ matrix.cache }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: warm-up-${{ matrix.cache }}
+          path: emulator-cold.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The debug APK of this commit with the /screens settings: a pull request branching off here finds its "before"
+  # APK in the cache. Built only if no APK of the same app sources is cached yet.
+  apk:
+    # As in plan.
+    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # Neutral built-in account of the /screens APKs; must match both APK steps of screens.yml.
+      SYNC_ENDPOINT: https://sync.example.org/
+      SYNC_USER: demo
+      SYNC_PASSWORD: demo
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Same APK settings as screens.yml
+        run: |
+          for line in "sync-endpoint: $SYNC_ENDPOINT" "sync-user: $SYNC_USER" "sync-password: $SYNC_PASSWORD"; do
+            if [ "$(grep -cF -- "$line" .github/workflows/screens.yml)" != 2 ]; then
+              echo "screens.yml no longer builds both APKs with \"$line\"; update warm-up.yml to match" >&2
+              exit 1
+            fi
+          done
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # SDK platform and build tools, stored in the cache if missing.
+      - name: Android SDK
+        uses: ./.github/actions/android-sdk
+      - uses: gradle/actions/setup-gradle@v6
+      - name: APK
+        uses: ./.github/actions/debug-apk
+        with:
+          dir: .
+          sync-endpoint: ${{ env.SYNC_ENDPOINT }}
+          sync-user: ${{ env.SYNC_USER }}
+          sync-password: ${{ env.SYNC_PASSWORD }}
+          save: "true"

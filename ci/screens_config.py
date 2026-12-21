@@ -50,6 +50,19 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
+# Why a screen could not be opened (the error screens.py writes to <screen>.failed), as the collage job passes it on
+# to the PR comment and the bundle. It comes from a runner that ran the pull request's APK, so it is untrusted: only
+# these characters (no markup, backticks, line breaks, mentions or references) and at most 160 of them.
+REASON = re.compile(r"[A-Za-z0-9 .,:;'\"()\[\]{}=+*?^$!/_-]{0,160}")
+
+
+def short_reason(text):
+    """The first line of an error text, cut down to what REASON accepts."""
+    lines = text.strip().splitlines()
+    clean = re.sub(r"[^A-Za-z0-9 .,:;'\"()\[\]{}=+*?^$!/_-]", " ", lines[0] if lines else "")
+    return re.sub(r" {2,}", " ", clean).strip()[:160]
+
+
 def displays(device=None):
     """The display configurations (of one emulator, or all): name, device, round, width, height, density, font.
 
