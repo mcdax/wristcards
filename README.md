@@ -56,7 +56,8 @@ The debug build can contain a built-in test account from `local.properties` (`sy
   app from outside via adb ([ci/swipe_test.py](ci/swipe_test.py), 25 cases for what needs the real system; the full
   gesture grid is a unit test, `GesturesTest`) plus a flow test ([ci/flow_test.py](ci/flow_test.py)) against a real
   Anki sync server: download, cloze/list/image rendering, rating and undo in the collection and on the server, and
-  the full-sync conflict prompt. It reports the commit status
+  the full-sync conflict prompt. It also runs the tests of the setup relay ([relay/](relay/README.md)) inside the
+  Workers runtime. It reports the commit status
   `tests`, which must pass before a pull request can be merged: run it with the pull request's branch as `ref`.
 - **Screenshots before/after:** comment `/screens` on a pull request (write access needed). The
   [screens workflow](.github/workflows/screens.yml) builds the base branch and the pull request, takes the screens listed in
