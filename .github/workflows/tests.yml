@@ -9,9 +9,13 @@ name: Tests
 # Pull requests from forks: pushes run the unit tests, lint and build with GitHub's read-only token, which cannot set the "tests" status
 # (the run itself shows the result). A maintainer comments "/test" after reading the changes; that run sets it.
 # The pull request's code is untrusted, so permissions are per job: unit, build and emulator get a read-only token,
-# no secrets and no stored git credentials, and for forks they only read caches (runs started by a comment belong to
-# the default branch, whose caches later runs restore). Only start and report write (commit status, reaction);
-# they never check out or run the pull request's code.
+# no secrets and no stored git credentials. They write caches only for a push to a pull request of this repository
+# (into that pull request's own caches) or when they test the workflow's own commit; otherwise they only read. Runs
+# started by a comment or from the Actions tab belong to the branch they run on (for comments the default branch,
+# whose caches every run restores), so another commit's code must not fill them. Only start and report write
+# (commit status, reaction); they never check out or run the pull request's code. The emulator AVDs are only
+# restored here: the trusted warm-up workflow (warm-up.yml) stores them on the default branch (comment-triggered
+# runs cannot write the cache).
 # Unit tests: the JVM tests (gradle testDebugUnitTest).
 # Lint: Android lint (gradle lintDebug); errors fail the run, above all calls to APIs newer than minSdk (NewApi).
 # End-to-end tests: boots a Wear OS emulator, installs the debug build with the demo collection and drives the app
@@ -71,13 +75,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
-      fork: ${{ steps.commit.outputs.fork }}
+      cache-read-only: ${{ steps.commit.outputs.cache-read-only }}
       status: ${{ steps.commit.outputs.status }}
       matrix: ${{ steps.select.outputs.matrix }}
       emulators: ${{ steps.select.outputs.emulators }}
       partial: ${{ steps.select.outputs.partial }}
     steps:
-      # fork: code from outside this repository (or a commit given by hash): caches are only read.
+      # fork: code from outside this repository (or a commit given by hash).
+      # cache-read-only: the jobs only read caches: for a fork's code, and for any commit other than the workflow's own
+      # in a run that belongs to a branch (comments: the default branch; Actions tab: the branch it was started on),
+      # e.g. a pull request's branch tested from main. A push to a pull request writes only that pull request's caches.
       # status: whether this run may set the commit status (not with the read-only token of a fork's push).
       - name: Commit
         id: commit
@@ -110,8 +117,10 @@ jobs:
               status=true ;;
           esac
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Unexpected commit: $sha" >&2; exit 1; }
-          { echo "sha=$sha"; echo "fork=$fork"; echo "status=$status"; } >> "$GITHUB_OUTPUT"
-          echo "Commit $sha, fork: $fork, sets status: $status"
+          read_only=$fork
+          if [ "$EVENT" != pull_request ] && [ "$sha" != "$GITHUB_SHA" ]; then read_only=true; fi
+          { echo "sha=$sha"; echo "cache-read-only=$read_only"; echo "status=$status"; } >> "$GITHUB_OUTPUT"
+          echo "Commit $sha, fork: $fork, caches read-only: $read_only, sets status: $status"
           if [ "$status" != true ]; then
             echo "Pull request from a fork: the tests run, but this run cannot set the commit status \`tests\`." \
               "A maintainer comments \`/test\` on the pull request after reading the changes." >> "$GITHUB_STEP_SUMMARY"
@@ -223,34 +232,27 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.sha }}
           persist-credentials: false
+      # The SDK action comes from the workflow's own commit (default branch for comments), not from the pull
+      # request: it stores the SDK in the cache before any code of the pull request runs.
+      - uses: actions/checkout@v7
+        with:
+          path: tools
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      # The runner image's SDK belongs to root; without this the cache cannot be restored into it.
-      - run: sudo chown -R "$USER" /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
-      - uses: actions/cache/restore@v6
-        id: sdk-cache
+      # SDK platform and build tools (versions in the action); a fresh download is saved right away, before any code
+      # of the pull request has run, and only where this run may write caches.
+      - name: Android SDK
+        uses: ./tools/.github/actions/android-sdk
         with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-37.1
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-          key: android-sdk-37.1-bt37.0.0
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: "platforms;android-37.1 build-tools;37.0.0"
-      # Saved right away, before any code of the pull request has run, and never for forks.
-      - uses: actions/cache/save@v6
-        if: steps.sdk-cache.outputs.cache-hit != 'true' && needs.start.outputs.fork != 'true'
-        with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-37.1
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-          key: android-sdk-37.1-bt37.0.0
+          save: ${{ needs.start.outputs.cache-read-only != 'true' }}
       - uses: gradle/actions/setup-gradle@v6
         with:
-          # Gradle's cache is saved after the build; a fork's build must not write it (default branch scope).
-          cache-read-only: ${{ needs.start.outputs.fork == 'true' || github.ref_name != github.event.repository.default_branch }}
+          # Gradle's cache is saved after the build: only by runs that may write caches, and only on the default
+          # branch.
+          cache-read-only: ${{ needs.start.outputs.cache-read-only == 'true' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
       - name: Unit tests
         run: ./gradlew --console=plain testDebugUnitTest
       - name: Lint
@@ -289,37 +291,22 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      # The runner image's SDK belongs to root; without this the cache cannot be restored into it.
-      - run: sudo chown -R "$USER" /usr/local/lib/android/sdk/platforms /usr/local/lib/android/sdk/build-tools
-      - uses: actions/cache/restore@v6
-        id: sdk-cache
+      # As in unit.
+      - name: Android SDK
+        uses: ./tools/.github/actions/android-sdk
         with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-37.1
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-          key: android-sdk-37.1-bt37.0.0
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: "platforms;android-37.1 build-tools;37.0.0"
-      # Saved right away, before any code of the pull request has run, and never for forks.
-      - uses: actions/cache/save@v6
-        if: steps.sdk-cache.outputs.cache-hit != 'true' && needs.start.outputs.fork != 'true'
-        with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-37.1
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-          key: android-sdk-37.1-bt37.0.0
+          save: ${{ needs.start.outputs.cache-read-only != 'true' }}
       - uses: gradle/actions/setup-gradle@v6
         with:
-          # Gradle's cache is saved after the build; a fork's build must not write it (default branch scope).
-          cache-read-only: ${{ needs.start.outputs.fork == 'true' || github.ref_name != github.event.repository.default_branch }}
+          # As in unit.
+          cache-read-only: ${{ needs.start.outputs.cache-read-only == 'true' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
       # Built-in debug account for the local sync server; the emulator reaches the runner as 10.0.2.2.
       - name: Debug APK
         id: apk
         uses: ./tools/.github/actions/debug-apk
         with:
           dir: src
-          save: ${{ needs.start.outputs.fork != 'true' }}
+          save: ${{ needs.start.outputs.cache-read-only != 'true' }}
           sync-endpoint: http://10.0.2.2:27701/
           sync-user: ci
           sync-password: ci
@@ -349,6 +336,12 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.sha }}
           persist-credentials: false
+      # The tests (ci/*_test.py) are the pull request's; the emulator setup (ci/emulator_clock.sh) comes from the
+      # workflow's own commit, since a pull request may predate it.
+      - uses: actions/checkout@v7
+        with:
+          path: tools
+          persist-credentials: false
       # Only sdkmanager is needed here (emulator and system image); the APK comes from the build job.
       - uses: android-actions/setup-android@v4
         with:
@@ -371,7 +364,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/22.0/bin/sdkmanager" --install emulator "$SYSTEM_IMAGE" > /dev/null
           ls "$ANDROID_HOME/system-images/android-${{ matrix.api }}/${{ matrix.tag }}/${{ matrix.arch || 'x86_64' }}"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
-      # Cold boot only once: later runs resume from the cached quick-boot snapshot.
+      # The AVD with its quick-boot snapshot, stored by the trusted warm-up workflow (warm-up.yml) on the default
+      # branch; this job only reads the cache. ci/avd_plan.py derives the warm-up's keys and AVDs from this job, so
+      # keep the key, the paths (the cache version depends on them) and the AVD below as they are, or update it too.
       - name: AVD cache
         uses: actions/cache/restore@v6
         id: avd-cache
@@ -382,34 +377,17 @@ jobs:
             ~/.android/adbkey
             ~/.android/adbkey.pub
           key: avd-${{ matrix.api }}-${{ matrix.tag }}-2048-v2
-      - name: Create AVD and snapshot
+      # Not cached yet (a new image, or the warm-up has not run): the boot below starts it cold. Nothing is stored,
+      # so there is no point in taking a snapshot first and booting a second time. Same commands as
+      # ci/create_avd.sh, inline because "/test" runs this workflow against a checkout that may predate that file.
+      - name: Create AVD
         if: steps.avd-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 20
         run: |
           set -x
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/22.0/bin/avdmanager" create avd -n wear -k "$SYSTEM_IMAGE" -d wearos_large_round --force
           cat "$ANDROID_AVD_HOME/wear.ini"
           grep -q "^target=android-${{ matrix.api }}" "$ANDROID_AVD_HOME/wear.ini"
-          adb start-server
-          emulator -avd wear $EMULATOR_OPTIONS > emulator-cold.log 2>&1 &
-          adb wait-for-device
-          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
-            sleep 10; tail -n 2 emulator-cold.log
-          done
-          sleep 20
-          adb emu kill
-          while pgrep -f qemu-system > /dev/null; do sleep 2; done
-      # Before any code of the pull request has run (the demo collection below is its script), never for forks.
-      - name: Save AVD cache
-        if: steps.avd-cache.outputs.cache-hit != 'true' && needs.start.outputs.fork != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ~/.android/avd
-            ~/.android/adbkey
-            ~/.android/adbkey.pub
-          key: avd-${{ matrix.api }}-${{ matrix.tag }}-2048-v2
       - name: Demo collection and sync server
         run: |
           python3 -m venv /tmp/anki && /tmp/anki/bin/pip install --quiet anki pillow
@@ -420,27 +398,15 @@ jobs:
       - name: Boot emulator
         timeout-minutes: 10
         run: |
+          start=$(date +%s)
           emulator -avd wear $EMULATOR_OPTIONS -no-snapshot-save > emulator.log 2>&1 &
           adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 3; done
+          # "snapshot" only if the emulator loaded one: a cached AVD whose snapshot no longer loads boots cold.
+          kind=$(grep -q "Successfully loaded snapshot" emulator.log && echo snapshot || echo cold)
+          echo "boot ($kind, AVD cache hit: ${{ steps.avd-cache.outputs.cache-hit == 'true' }}): $(( $(date +%s) - start )) s"
           # The snapshot resumes with the clock of the moment it was taken; Anki sync rejects skewed clocks.
-          # Set the guest clock from the runner (works without root, also on signed images).
-          adb shell settings put global auto_time 0
-          # Right after boot_completed the alarm service sometimes drops the request (seen on the signed
-          # Wear OS 7 image, where the root fallback below is not allowed): retry before falling back.
-          for try in 1 2 3 4 5 6 7 8 9 10; do
-            adb shell cmd alarm set-time "$(date +%s%3N)" || true
-            sleep 2
-            skew=$(( $(date +%s) - $(adb shell date +%s | tr -d '\r') ))
-            [ "${skew#-}" -le 30 ] && break
-            echo "clock still off by ${skew}s after try $try"
-          done
-          # Older images ignore set-time; they are not signed, so set the clock as root there.
-          if [ "${skew#-}" -gt 30 ]; then
-            adb root && sleep 3 && adb wait-for-device
-            adb shell date "@$(date +%s)"
-          fi
-          echo "runner $(date -u +%FT%TZ) emulator $(adb shell date -u +%FT%TZ)"
+          bash tools/ci/emulator_clock.sh
           # Plain Android images boot to a lock screen (Wear OS images have none); the screen then stays on.
           adb shell wm dismiss-keyguard
           adb shell settings put global window_animation_scale 0
