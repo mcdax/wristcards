@@ -139,11 +139,21 @@ def settled_bounds(pattern, tries=6):
     return last, xml
 
 
+def visible_texts(xml, limit=8):
+    """The first texts of a UI dump, for error messages."""
+    try:
+        return [n.get("text") for n in ET.fromstring(xml).iter("node") if n.get("text")][:limit]
+    except ET.ParseError:
+        return []
+
+
 def tap_text(pattern, size):
     """Taps the first node whose text matches; scrolls down a bit at a time until it shows up.
     Up to 25 steps: long settings pages with large font on a small watch need more than 10. Stops early when two
     swipes in a row changed nothing on screen (end of the list, or a page that does not scroll): the node is not
-    there. One unchanged dump is not enough, since a list that is still loading may ignore a single swipe."""
+    there. One unchanged dump is not enough, since a list that is still loading may ignore a single swipe; the swipe
+    after it is longer (half the display, less than the band a node is tapped in, so none can skip it), since the
+    settings list on the square watch sometimes ignored the short one."""
     width, height = dims(size)
     previous, unchanged = None, 0
     for _ in range(25):
@@ -158,9 +168,14 @@ def tap_text(pattern, size):
                 return
         unchanged = unchanged + 1 if xml == previous else 0
         if unchanged == 2:
-            raise RuntimeError(f"no node with text {pattern!r} to tap (two swipes in a row moved nothing)")
+            raise RuntimeError(f"no node with text {pattern!r} to tap (two swipes in a row moved nothing;"
+                               f" on screen: {', '.join(map(repr, visible_texts(xml)))})")
         previous = xml
-        sh(f"input swipe {width // 2} {int(height * 0.7)} {width // 2} {int(height * 0.4)} 1000")
+        if unchanged:
+            print(f"tap_text {pattern!r}: the swipe moved nothing, trying a longer one", flush=True)
+            sh(f"input swipe {width // 2} {int(height * 0.85)} {width // 2} {int(height * 0.35)} 1500")
+        else:
+            sh(f"input swipe {width // 2} {int(height * 0.7)} {width // 2} {int(height * 0.4)} 1000")
         time.sleep(0.8)
     raise RuntimeError(f"no node with text {pattern!r}")
 
