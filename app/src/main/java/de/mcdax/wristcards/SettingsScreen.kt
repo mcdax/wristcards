@@ -168,8 +168,12 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
     SettingsList {
         item { Header(page?.title ?: R.string.settings) }
         when (page) {
-            null -> SettingsPage.entries.forEach { p ->
-                item { NavRow(p.title, stringResource(p.summary)) { onNavigate("settings/page/${p.name}") } }
+            null -> {
+                SettingsPage.entries.forEach { p ->
+                    item { NavRow(p.title, stringResource(p.summary)) { onNavigate("settings/page/${p.name}") } }
+                }
+                // Intro tips (Tips.kt) and the reveal hint of the first cards come back.
+                item { ShowTipsAgain() }
             }
 
             SettingsPage.CARDS -> {
@@ -371,6 +375,24 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun TransformingLazyColumnItemScope.ShowTipsAgain() {
+    val c = LocalAnkiColors.current
+    val context = LocalContext.current
+    var done by remember { mutableStateOf(false) }
+    Button(
+        onClick = {
+            TipStore.get(context).reset()
+            done = true
+        },
+        colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.text, secondaryContentColor = c.accent),
+        modifier = itemModifier().fillMaxWidth(),
+        transformation = itemTransformation(),
+        secondaryLabel = if (done) ({ Text(stringResource(R.string.tips_reset_done), maxLines = 2) }) else null,
+        label = { Text(stringResource(R.string.set_show_tips)) },
+    )
 }
 
 // --- Building blocks ---

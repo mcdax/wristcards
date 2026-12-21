@@ -145,4 +145,26 @@
     <string name="opt_sec_3" translatable="false">3 s</string>
     <string name="opt_sec_5" translatable="false">5 s</string>
     <string name="card_image">Image</string>
+    <string name="tip_pane">Tip</string>
+    <string name="tip_decks_title">Tap a deck to study</string>
+    <string name="tip_decks_body">Long-press: pin or hide</string>
+    <string name="tip_decks_sync">Pull down: sync</string>
+    <string name="tip_skip_all">Skip all tips</string>
+    <string name="tip_swipe_title">Swipe to grade</string>
+    <string name="tip_swipe_body">or tap a button</string>
+    <string name="tip_swipe_left_spoken">Swipe left: %1$s</string>
+    <string name="tip_swipe_right_spoken">Swipe right: %1$s</string>
+    <string name="tip_settings_path" translatable="false">%1$s › %2$s</string>
+    <string name="tip_undo_title">Graded by mistake?</string>
+    <string name="tip_undo_body">Tap ↶ to undo</string>
+    <string name="tip_undo_spoken">Tap the undo arrow at the bottom to take back the rating</string>
+    <string name="tip_back_title">Swipe from the left edge to go back</string>
+    <string name="tip_back_body">or press the back button</string>
+    <string name="tip_zoom_title">Tap image to enlarge</string>
+    <string name="tip_zoom_body">then turn the crown to zoom</string>
+    <string name="tip_complication_title">Due cards on your watch face</string>
+    <string name="tip_complication_body">Long-press the watch face › Edit › Wristcards</string>
+    <string name="tip_got_it">Got it</string>
+    <string name="set_show_tips">Show tips again</string>
+    <string name="tips_reset_done">Tips will show again</string>
 </resources>
