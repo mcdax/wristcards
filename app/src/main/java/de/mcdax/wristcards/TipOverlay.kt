@@ -485,6 +485,17 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Bool
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .fillMaxSize()
+                        // More text below: the last visible line fades out instead of looking cut off.
+                        .drawWithContent {
+                            drawContent()
+                            if (scroll.canScrollForward) {
+                                val fade = 20.dp.toPx()
+                                drawRect(
+                                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = size.height - fade, endY = size.height),
+                                    topLeft = Offset(0f, size.height - fade), size = Size(size.width, fade),
+                                )
+                            }
+                        }
                         .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
                         .verticalScroll(scroll),
                 ) {
@@ -890,7 +901,8 @@ internal fun complicationTip(due: Int, onDismiss: () -> Unit): TipFrame {
         onDismiss = onDismiss,
         action = TipAction(stringResource(R.string.tip_got_it), pill = true, onClick = onDismiss),
         texts = {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(bottom = 2.dp).size(40.dp).clearAndSetSemantics { }) {
+            // The ring only where there is room for it and the text (not on small watches).
+            if (LocalConfiguration.current.screenHeightDp >= 210) Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(bottom = 2.dp).size(40.dp).clearAndSetSemantics { }) {
                 Canvas(Modifier.fillMaxSize()) {
                     val stroke = 4.dp.toPx()
                     val inset = stroke / 2

@@ -112,8 +112,9 @@ internal fun DeckList(
     Box(Modifier.fillMaxSize()) {
     // The first tip points at the first deck and waits until it is in view: if it isn't (coming back from the
     // settings, the list may still be scrolled to its end), scroll back to the top. A list already at the top stays.
-    LaunchedEffect(tip, tipVisible) {
-        if (tip == Tip.DECKS && !tipVisible) {
+    val deckInView = tipTargets[TipTargetKeys.DECK] != null
+    LaunchedEffect(tip, deckInView) {
+        if (tip == Tip.DECKS && !deckInView) {
             kotlinx.coroutines.delay(300)
             listState.animateScrollToItem(0)
         }
