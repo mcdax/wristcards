@@ -39,6 +39,11 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
 import androidx.wear.compose.material3.LocalTextStyle
+import androidx.wear.compose.material3.LocalContentColor
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
@@ -75,10 +80,7 @@ private val EDGE_BUTTON_SMALL_SPACE = 3.dp + 56.dp + 3.dp
  * display that is not round it keeps its shape at the bottom) and short content centred in the space above it:
  * finished deck, errors. The content scrolls (crown too) inside that space only, so it never runs under the
  * button: if it does not fit (small watch, large font), it is cut off above the button and can be scrolled.
- * The button is Material's small size, its label 14 sp without Material's letter spacing like [PillButton]:
- * "Back to decks" fits on one line where the button's label area allows it (large round watches, about 92 dp at
- * 227 dp); on narrower displays (about 75 dp at 192 dp) and for long translations it wraps to a second line
- * instead of being cut off.
+ * The button is Material's small size, its label [EdgeButtonLabel].
  */
 @Composable
 internal fun EdgeButtonPage(buttonLabel: String, onButton: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -112,12 +114,54 @@ internal fun EdgeButtonPage(buttonLabel: String, onButton: () -> Unit, content: 
             modifier = Modifier.align(Alignment.BottomCenter),
             buttonSize = EdgeButtonSize.Small,
         ) {
-            Text(
-                buttonLabel,
-                textAlign = TextAlign.Center,
-                style = LocalTextStyle.current.copy(fontSize = 14.sp, letterSpacing = 0.sp),
-            )
+            EdgeButtonLabel(buttonLabel)
         }
+    }
+}
+
+/** Largest size of an EdgeButton label, as [PillButton]. */
+private val EDGE_LABEL_MAX = 14.sp
+
+/** Smallest size an EdgeButton label shrinks to while it stays on one line. */
+private val EDGE_LABEL_MIN_ONE_LINE = 11.sp
+
+/** Smallest size of a label on two lines: only so it is never cut off by the button's curved edge (large fonts). */
+private val EDGE_LABEL_MIN_TWO_LINES = 8.sp
+
+/**
+ * Label of an EdgeButton, medium weight without Material's letter spacing like [PillButton]. The label area of
+ * the small EdgeButton is narrow (about 92 dp wide at 227 dp, about 75 dp at 192 dp) and low, so the label
+ * prefers one line and shrinks from 14 down to 11 sp for it ("Back to decks" stays on one line at 192 dp). Only
+ * when even 11 sp is too wide (large font, long translations) it uses two lines, which shrink further until they
+ * fit the height of the label area; the label is never cut off.
+ */
+@Composable
+private fun EdgeButtonLabel(label: String) {
+    val style = LocalTextStyle.current.copy(
+        color = LocalContentColor.current,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 0.sp,
+        // Relative, so the line height shrinks with the font.
+        lineHeight = 1.15.em,
+        textAlign = TextAlign.Center,
+    )
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val oneLine = remember(label, style, constraints.maxWidth, measurer) {
+            measurer.measure(label, style.copy(fontSize = EDGE_LABEL_MIN_ONE_LINE), maxLines = 1, softWrap = false)
+                .size.width <= constraints.maxWidth
+        }
+        BasicText(
+            label,
+            style = style,
+            maxLines = if (oneLine) 1 else 2,
+            softWrap = !oneLine,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = if (oneLine) EDGE_LABEL_MIN_ONE_LINE else EDGE_LABEL_MIN_TWO_LINES,
+                maxFontSize = EDGE_LABEL_MAX,
+                stepSize = 0.5.sp,
+            ),
+        )
     }
 }
 
