@@ -166,4 +166,22 @@
     <string name="tip_got_it">Anladım</string>
     <string name="set_show_tips">İpuçlarını yeniden göster</string>
     <string name="tips_reset_done">İpuçları yeniden gösterilecek</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Telefonda ayarla</string>
+    <string name="sign_in_on_watch">Saatte giriş yap</string>
+    <string name="setup_scan_title">Telefonunla tara</string>
+    <string name="setup_connecting">Bağlanıyor…</string>
+    <string name="setup_waiting">Telefon bekleniyor…</string>
+    <string name="setup_reconnecting">Yeniden bağlanıyor…</string>
+    <string name="setup_qr_description">Telefonda ayarlamak için QR kodu</string>
+    <string name="setup_confirm_title">Giriş yapılsın mı?</string>
+    <string name="setup_decline">Giriş yapma</string>
+    <string name="setup_not_encrypted">Şifrelenmemiş</string>
+    <string name="setup_expired">Kodun süresi doldu</string>
+    <string name="setup_new_code">Yeni kod</string>
+    <string name="setup_offline">Bağlantı yok</string>
+    <string name="setup_unavailable">Şu anda kullanılamıyor. Saatte giriş yapın.</string>
+    <string name="setup_bad_message">Bu işe yaramadı</string>
+    <string name="setup_bad_server">Sunucu adresi geçersiz. Yeni bir kod gösterip adresi kontrol edin.</string>
+    <string name="setup_update_app">Saatteki Wristcards uygulamasını güncelleyin</string>
 </resources>

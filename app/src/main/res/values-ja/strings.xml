@@ -163,4 +163,22 @@
     <string name="tip_got_it">OK</string>
     <string name="set_show_tips">ヒントをもう一度表示</string>
     <string name="tips_reset_done">ヒントが再び表示されます</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">スマホで設定</string>
+    <string name="sign_in_on_watch">ウォッチでログイン</string>
+    <string name="setup_scan_title">スマホでスキャン</string>
+    <string name="setup_connecting">接続中…</string>
+    <string name="setup_waiting">スマホを待っています…</string>
+    <string name="setup_reconnecting">再接続中…</string>
+    <string name="setup_qr_description">スマホで設定するための QR コード</string>
+    <string name="setup_confirm_title">ログインしますか？</string>
+    <string name="setup_decline">ログインしない</string>
+    <string name="setup_not_encrypted">暗号化なし</string>
+    <string name="setup_expired">コードの有効期限が切れました</string>
+    <string name="setup_new_code">新しいコード</string>
+    <string name="setup_offline">接続がありません</string>
+    <string name="setup_unavailable">現在利用できません。ウォッチでログインしてください。</string>
+    <string name="setup_bad_message">うまくいきませんでした</string>
+    <string name="setup_bad_server">サーバーアドレスが無効です。新しいコードを表示してアドレスを確認してください。</string>
+    <string name="setup_update_app">ウォッチの Wristcards を更新してください</string>
 </resources>

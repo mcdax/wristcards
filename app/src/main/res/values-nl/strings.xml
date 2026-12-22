@@ -166,4 +166,22 @@
     <string name="tip_got_it">Begrepen</string>
     <string name="set_show_tips">Tips opnieuw tonen</string>
     <string name="tips_reset_done">Tips worden opnieuw getoond</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Instellen op telefoon</string>
+    <string name="sign_in_on_watch">Inloggen op horloge</string>
+    <string name="setup_scan_title">Scan met je telefoon</string>
+    <string name="setup_connecting">Verbinden…</string>
+    <string name="setup_waiting">Wachten op je telefoon…</string>
+    <string name="setup_reconnecting">Opnieuw verbinden…</string>
+    <string name="setup_qr_description">QR-code om op de telefoon in te stellen</string>
+    <string name="setup_confirm_title">Inloggen?</string>
+    <string name="setup_decline">Niet inloggen</string>
+    <string name="setup_not_encrypted">Niet versleuteld</string>
+    <string name="setup_expired">De code is verlopen</string>
+    <string name="setup_new_code">Nieuwe code</string>
+    <string name="setup_offline">Geen verbinding</string>
+    <string name="setup_unavailable">Nu niet beschikbaar. Log in op het horloge.</string>
+    <string name="setup_bad_message">Dat is niet gelukt</string>
+    <string name="setup_bad_server">Het serveradres is ongeldig. Toon een nieuwe code en controleer het adres.</string>
+    <string name="setup_update_app">Werk Wristcards bij op het horloge</string>
 </resources>

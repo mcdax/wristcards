@@ -163,4 +163,22 @@
     <string name="tip_got_it">확인</string>
     <string name="set_show_tips">팁 다시 보기</string>
     <string name="tips_reset_done">팁이 다시 표시됩니다</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">휴대폰에서 설정</string>
+    <string name="sign_in_on_watch">시계에서 로그인</string>
+    <string name="setup_scan_title">휴대폰으로 스캔하세요</string>
+    <string name="setup_connecting">연결 중…</string>
+    <string name="setup_waiting">휴대폰을 기다리는 중…</string>
+    <string name="setup_reconnecting">다시 연결 중…</string>
+    <string name="setup_qr_description">휴대폰에서 설정하기 위한 QR 코드</string>
+    <string name="setup_confirm_title">로그인할까요?</string>
+    <string name="setup_decline">로그인 안 함</string>
+    <string name="setup_not_encrypted">암호화되지 않음</string>
+    <string name="setup_expired">코드가 만료되었습니다</string>
+    <string name="setup_new_code">새 코드</string>
+    <string name="setup_offline">연결 없음</string>
+    <string name="setup_unavailable">지금은 사용할 수 없습니다. 시계에서 로그인하세요.</string>
+    <string name="setup_bad_message">실패했습니다</string>
+    <string name="setup_bad_server">서버 주소가 올바르지 않습니다. 새 코드를 표시하고 주소를 확인하세요.</string>
+    <string name="setup_update_app">시계에서 Wristcards를 업데이트하세요</string>
 </resources>

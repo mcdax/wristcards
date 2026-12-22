@@ -92,6 +92,9 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
     val decks by repo.deckTree.collectAsState()
     val account by repo.accountState.collectAsState()
     val signedOut = account == Account.SignedOut
+    // Null if no relay is configured: the start screen then offers only the manual sign-in.
+    val phoneSetup = remember { if (PhoneSetup.config == null) null else PhoneSetup.get(context) }
+    val phoneSetupState = phoneSetup?.state?.collectAsState()?.value
     var decksLoaded by remember { mutableStateOf(false) }
     var startupDrawn by remember { mutableStateOf(false) }
     // Watch settings
@@ -109,6 +112,7 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
         // nor put the startup sync in the shared backend queue before it.
         if (restoring) return@LaunchedEffect
         when {
+            SetupDebug.preview != null -> nav.navigate(SETUP_ROUTE)
             previewCard != null -> nav.navigate("preview/$previewCard")
             openRoute != null -> {
                 val stack = debugBackStack(openRoute, settingsPageNames)
@@ -199,7 +203,11 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
         composable("decks") {
             Box(Modifier.fillMaxSize()) {
             // Nothing to study without an account: show only the sign-in prompt.
-            if (signedOut) WelcomeScreen(onSignIn = { nav.navigate("settings/account") }) else
+            if (signedOut) WelcomeScreen(
+                onSignIn = { nav.navigate("settings/account") },
+                onPhoneSetup = phoneSetup?.let { setup -> { setup.open(); nav.navigate(SETUP_ROUTE) { launchSingleTop = true } } },
+                signingIn = phoneSetupState is SetupState.SigningIn,
+            ) else
                 DeckList(
                     listState, sync, decks, onSync = ::runSync, onOpen = { nav.navigate("review/${it.deckId}") },
                     onResolveConflict = { syncer.sync(resolve = it) },
@@ -220,6 +228,7 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
         }
         // Settings pages (SettingsScreen.kt)
         settingsGraph(nav, repo) { decks }
+        composable(SETUP_ROUTE) { PhoneSetupScreen(nav) }
         composable("review/{deckId}") { entry ->
             val deckId = entry.arguments?.getString("deckId")?.toLongOrNull()
             val deck = decks.firstOrNull { it.deckId == deckId } ?: return@composable

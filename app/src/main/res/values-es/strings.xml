@@ -168,4 +168,22 @@
     <string name="tip_got_it">Entendido</string>
     <string name="set_show_tips">Volver a mostrar consejos</string>
     <string name="tips_reset_done">Los consejos se mostrarán de nuevo</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Configurar en el teléfono</string>
+    <string name="sign_in_on_watch">Iniciar sesión en el reloj</string>
+    <string name="setup_scan_title">Escanea con el teléfono</string>
+    <string name="setup_connecting">Conectando…</string>
+    <string name="setup_waiting">Esperando al teléfono…</string>
+    <string name="setup_reconnecting">Reconectando…</string>
+    <string name="setup_qr_description">Código QR para configurar en el teléfono</string>
+    <string name="setup_confirm_title">¿Iniciar sesión?</string>
+    <string name="setup_decline">No iniciar sesión</string>
+    <string name="setup_not_encrypted">Sin cifrar</string>
+    <string name="setup_expired">El código ha caducado</string>
+    <string name="setup_new_code">Nuevo código</string>
+    <string name="setup_offline">Sin conexión</string>
+    <string name="setup_unavailable">No disponible ahora. Inicia sesión en el reloj.</string>
+    <string name="setup_bad_message">No ha funcionado</string>
+    <string name="setup_bad_server">La dirección del servidor no es válida. Muestra un código nuevo y revisa la dirección.</string>
+    <string name="setup_update_app">Actualiza Wristcards en el reloj</string>
 </resources>

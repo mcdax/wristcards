@@ -166,4 +166,22 @@
     <string name="tip_got_it">Verstanden</string>
     <string name="set_show_tips">Tipps wieder anzeigen</string>
     <string name="tips_reset_done">Tipps erscheinen wieder</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Am Handy einrichten</string>
+    <string name="sign_in_on_watch">Auf der Uhr anmelden</string>
+    <string name="setup_scan_title">Mit dem Handy scannen</string>
+    <string name="setup_connecting">Verbinde…</string>
+    <string name="setup_waiting">Warte auf dein Handy…</string>
+    <string name="setup_reconnecting">Verbinde erneut…</string>
+    <string name="setup_qr_description">QR-Code zum Einrichten am Handy</string>
+    <string name="setup_confirm_title">Anmelden?</string>
+    <string name="setup_decline">Nicht anmelden</string>
+    <string name="setup_not_encrypted">Nicht verschlüsselt</string>
+    <string name="setup_expired">Der Code ist abgelaufen</string>
+    <string name="setup_new_code">Neuer Code</string>
+    <string name="setup_offline">Keine Verbindung</string>
+    <string name="setup_unavailable">Gerade nicht verfügbar. Melde dich auf der Uhr an.</string>
+    <string name="setup_bad_message">Das hat nicht geklappt</string>
+    <string name="setup_bad_server">Die Serveradresse ist ungültig. Neuen Code anzeigen und Adresse prüfen.</string>
+    <string name="setup_update_app">Aktualisiere Wristcards auf der Uhr</string>
 </resources>

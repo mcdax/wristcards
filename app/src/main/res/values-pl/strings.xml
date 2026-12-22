@@ -172,4 +172,22 @@
     <string name="tip_got_it">Rozumiem</string>
     <string name="set_show_tips">Pokaż wskazówki ponownie</string>
     <string name="tips_reset_done">Wskazówki pojawią się ponownie</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Skonfiguruj na telefonie</string>
+    <string name="sign_in_on_watch">Zaloguj na zegarku</string>
+    <string name="setup_scan_title">Zeskanuj telefonem</string>
+    <string name="setup_connecting">Łączenie…</string>
+    <string name="setup_waiting">Oczekiwanie na telefon…</string>
+    <string name="setup_reconnecting">Ponowne łączenie…</string>
+    <string name="setup_qr_description">Kod QR do konfiguracji na telefonie</string>
+    <string name="setup_confirm_title">Zalogować?</string>
+    <string name="setup_decline">Nie loguj</string>
+    <string name="setup_not_encrypted">Bez szyfrowania</string>
+    <string name="setup_expired">Kod wygasł</string>
+    <string name="setup_new_code">Nowy kod</string>
+    <string name="setup_offline">Brak połączenia</string>
+    <string name="setup_unavailable">Teraz niedostępne. Zaloguj się na zegarku.</string>
+    <string name="setup_bad_message">Nie udało się</string>
+    <string name="setup_bad_server">Adres serwera jest nieprawidłowy. Wyświetl nowy kod i sprawdź adres.</string>
+    <string name="setup_update_app">Zaktualizuj Wristcards na zegarku</string>
 </resources>

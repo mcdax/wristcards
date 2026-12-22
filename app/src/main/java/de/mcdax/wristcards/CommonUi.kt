@@ -26,7 +26,9 @@ import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +41,7 @@ import androidx.wear.compose.material3.ButtonColors
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.LocalContentColor
 import androidx.compose.foundation.text.BasicText
@@ -374,9 +377,28 @@ internal fun Toast(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Shown instead of the deck list while signed out: app icon, one sentence, a large sign-in button. */
+/** Secondary action without a container: accent text with a comfortable touch height. */
 @Composable
-internal fun WelcomeScreen(onSignIn: () -> Unit) {
+internal fun TextLink(label: String, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Text(label, color = LocalAnkiColors.current.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Shown instead of the deck list while signed out. With [onPhoneSetup]: "Set up on phone" and, below it, the manual
+ * sign-in; while a phone sign-in is still running ([signingIn]) neither. Without: app icon, a large sign-in button
+ * and one sentence.
+ */
+@Composable
+internal fun WelcomeScreen(onSignIn: () -> Unit, onPhoneSetup: (() -> Unit)? = null, signingIn: Boolean = false) {
     val c = LocalAnkiColors.current
     // Scrollable: on small watches or with a large system font the sign-in button would otherwise be cut off.
     val scroll = rememberScrollState()
@@ -393,31 +415,66 @@ internal fun WelcomeScreen(onSignIn: () -> Unit) {
                 .verticalScroll(scroll)
                 // At least screen height so short content stays centered; longer content scrolls.
                 .heightIn(min = screenDp.dp)
-                .padding(horizontal = 30.dp, vertical = 28.dp),
+                .padding(horizontal = if (onPhoneSetup == null) 30.dp else 22.dp, vertical = if (onPhoneSetup == null) 28.dp else 20.dp),
         ) {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher),
-                contentDescription = null,
-                modifier = Modifier.size(if (screenDp < 200) 44.dp else 56.dp),
-            )
-            Text(
-                stringResource(R.string.sign_in),
-                color = c.background,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(c.accent)
-                    .clickable(onClick = onSignIn)
-                    .padding(vertical = 14.dp),
-            )
-            // Below the button: the action stays visible without scrolling, the explanation may need a scroll.
-            Text(stringResource(R.string.welcome_text), color = c.text, fontSize = 13.sp, textAlign = TextAlign.Center)
+            if (onPhoneSetup != null) PhoneSetupWelcome(onSignIn, onPhoneSetup, signingIn) else ManualWelcome(onSignIn, screenDp)
         }
         // Only when something is really out of sight (the minimum height leaves a few pixels of play).
         val minScroll = with(LocalDensity.current) { 24.dp.toPx() }
         if (scroll.maxValue > minScroll) ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))
+    }
+}
+
+@Composable
+private fun ManualWelcome(onSignIn: () -> Unit, screenDp: Int) {
+    val c = LocalAnkiColors.current
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher),
+        contentDescription = null,
+        modifier = Modifier.size(if (screenDp < 200) 44.dp else 56.dp),
+    )
+    Text(
+        stringResource(R.string.sign_in),
+        color = c.background,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(c.accent)
+            .clickable(onClick = onSignIn)
+            .padding(vertical = 14.dp),
+    )
+    // Below the button: the action stays visible without scrolling, the explanation may need a scroll.
+    Text(stringResource(R.string.welcome_text), color = c.text, fontSize = 13.sp, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun PhoneSetupWelcome(onSignIn: () -> Unit, onPhoneSetup: () -> Unit, signingIn: Boolean) {
+    val c = LocalAnkiColors.current
+    val scale = pageTextScale()
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.app_name), color = c.text, fontSize = 16.sp * scale, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.welcome_text), color = c.textDim, fontSize = 11.sp * scale, textAlign = TextAlign.Center)
+        if (signingIn) {
+            Text(stringResource(R.string.signing_in), color = c.accent, fontSize = 14.sp * scale, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
+        } else {
+            Button(
+                onClick = onPhoneSetup,
+                modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_phone), contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                Text(
+                    stringResource(R.string.setup_on_phone),
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, letterSpacing = 0.sp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            TextLink(stringResource(R.string.sign_in_on_watch), onSignIn)
+        }
     }
 }

@@ -172,4 +172,22 @@
     <string name="tip_got_it">Зрозуміло</string>
     <string name="set_show_tips">Показати підказки знову</string>
     <string name="tips_reset_done">Підказки з\'являться знову</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Налаштувати на телефоні</string>
+    <string name="sign_in_on_watch">Увійти на годиннику</string>
+    <string name="setup_scan_title">Скануйте телефоном</string>
+    <string name="setup_connecting">Підключення…</string>
+    <string name="setup_waiting">Очікування телефону…</string>
+    <string name="setup_reconnecting">Повторне підключення…</string>
+    <string name="setup_qr_description">QR-код для налаштування на телефоні</string>
+    <string name="setup_confirm_title">Увійти?</string>
+    <string name="setup_decline">Не входити</string>
+    <string name="setup_not_encrypted">Без шифрування</string>
+    <string name="setup_expired">Термін дії коду минув</string>
+    <string name="setup_new_code">Новий код</string>
+    <string name="setup_offline">Немає підключення</string>
+    <string name="setup_unavailable">Зараз недоступно. Увійдіть на годиннику.</string>
+    <string name="setup_bad_message">Не вийшло</string>
+    <string name="setup_bad_server">Неправильна адреса сервера. Покажіть новий код і перевірте адресу.</string>
+    <string name="setup_update_app">Оновіть Wristcards на годиннику</string>
 </resources>

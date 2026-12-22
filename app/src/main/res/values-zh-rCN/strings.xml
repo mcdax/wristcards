@@ -163,4 +163,22 @@
     <string name="tip_got_it">知道了</string>
     <string name="set_show_tips">重新显示提示</string>
     <string name="tips_reset_done">提示将再次显示</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">在手机上设置</string>
+    <string name="sign_in_on_watch">在手表上登录</string>
+    <string name="setup_scan_title">用手机扫描</string>
+    <string name="setup_connecting">连接中…</string>
+    <string name="setup_waiting">正在等待手机…</string>
+    <string name="setup_reconnecting">重新连接中…</string>
+    <string name="setup_qr_description">用于在手机上设置的二维码</string>
+    <string name="setup_confirm_title">要登录吗？</string>
+    <string name="setup_decline">不登录</string>
+    <string name="setup_not_encrypted">未加密</string>
+    <string name="setup_expired">二维码已过期</string>
+    <string name="setup_new_code">新的二维码</string>
+    <string name="setup_offline">无网络连接</string>
+    <string name="setup_unavailable">暂时不可用。请在手表上登录。</string>
+    <string name="setup_bad_message">操作未成功</string>
+    <string name="setup_bad_server">服务器地址无效。请显示新的二维码并检查地址。</string>
+    <string name="setup_update_app">请在手表上更新 Wristcards</string>
 </resources>

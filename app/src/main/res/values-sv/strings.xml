@@ -166,4 +166,22 @@
     <string name="tip_got_it">Uppfattat</string>
     <string name="set_show_tips">Visa tips igen</string>
     <string name="tips_reset_done">Tipsen visas igen</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Ställ in på telefonen</string>
+    <string name="sign_in_on_watch">Logga in på klockan</string>
+    <string name="setup_scan_title">Skanna med telefonen</string>
+    <string name="setup_connecting">Ansluter…</string>
+    <string name="setup_waiting">Väntar på telefonen…</string>
+    <string name="setup_reconnecting">Ansluter igen…</string>
+    <string name="setup_qr_description">QR-kod för att ställa in på telefonen</string>
+    <string name="setup_confirm_title">Logga in?</string>
+    <string name="setup_decline">Logga inte in</string>
+    <string name="setup_not_encrypted">Inte krypterat</string>
+    <string name="setup_expired">Koden har gått ut</string>
+    <string name="setup_new_code">Ny kod</string>
+    <string name="setup_offline">Ingen anslutning</string>
+    <string name="setup_unavailable">Inte tillgängligt just nu. Logga in på klockan.</string>
+    <string name="setup_bad_message">Det fungerade inte</string>
+    <string name="setup_bad_server">Serveradressen är ogiltig. Visa en ny kod och kontrollera adressen.</string>
+    <string name="setup_update_app">Uppdatera Wristcards på klockan</string>
 </resources>
