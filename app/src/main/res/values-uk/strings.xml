@@ -10,6 +10,7 @@
     <string name="show_more">Показати додаток</string>
     <string name="rating_failed">Не вдалося оцінити</string>
     <string name="upload_required">Потрібне повне вивантаження — зупинено. Перевірте на комп\'ютері.</string>
+    <string name="sync_error_endpoint_switch">Сервер спробував перенести синхронізацію на іншу адресу. Синхронізацію зупинено.</string>
     <string name="unknown_sync">Невідомий результат синхронізації: %1$s</string>
 
     <string name="settings">Налаштування</string>

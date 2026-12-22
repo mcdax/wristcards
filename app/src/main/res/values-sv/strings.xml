@@ -10,6 +10,7 @@
     <string name="show_more">Visa extra</string>
     <string name="rating_failed">Betygsättning misslyckades</string>
     <string name="upload_required">Fullständig uppladdning krävs – avbrutet. Kontrollera på datorn.</string>
+    <string name="sync_error_endpoint_switch">Servern försökte flytta synkningen till en annan adress. Synkningen avbröts.</string>
     <string name="unknown_sync">Okänt synkresultat: %1$s</string>
 
     <string name="settings">Inställningar</string>

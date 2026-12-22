@@ -10,6 +10,7 @@
     <string name="show_more">Extra tonen</string>
     <string name="rating_failed">Beoordelen mislukt</string>
     <string name="upload_required">Volledige upload nodig — gestopt. Controleer op de computer.</string>
+    <string name="sync_error_endpoint_switch">De server probeerde de sync naar een ander adres te verplaatsen. Sync gestopt.</string>
     <string name="unknown_sync">Onbekend sync-resultaat: %1$s</string>
 
     <string name="settings">Instellingen</string>

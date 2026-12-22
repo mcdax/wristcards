@@ -65,7 +65,10 @@ class SyncCredentials(context: Context) {
             .apply()
     }
 
-    /** AnkiWeb assigns a fixed sync host during sync (e.g. sync21); it applies to this account from then on. */
+    /**
+     * AnkiWeb assigns a fixed sync host during sync (e.g. sync21); it applies to this account from then on. Only
+     * called for a switch that [endpointSwitchAllowed] accepts.
+     */
     fun updateEndpoint(endpoint: String) {
         if (prefs.contains("hkey")) prefs.edit().putString("endpoint", endpoint).apply()
     }

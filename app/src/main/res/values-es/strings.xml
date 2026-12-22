@@ -10,6 +10,7 @@
     <string name="show_more">Mostrar extra</string>
     <string name="rating_failed">Error al valorar</string>
     <string name="upload_required">Se requiere subida completa — detenido. Revisa en el ordenador.</string>
+    <string name="sync_error_endpoint_switch">El servidor intentó trasladar la sincronización a otra dirección. Sincronización detenida.</string>
     <string name="unknown_sync">Resultado de sincronización desconocido: %1$s</string>
 
     <string name="settings">Ajustes</string>

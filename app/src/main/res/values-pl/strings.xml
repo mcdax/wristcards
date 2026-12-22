@@ -10,6 +10,7 @@
     <string name="show_more">Pokaż dodatek</string>
     <string name="rating_failed">Nie udało się ocenić</string>
     <string name="upload_required">Wymagane pełne wysłanie — przerwano. Sprawdź na komputerze.</string>
+    <string name="sync_error_endpoint_switch">Serwer próbował przenieść synchronizację pod inny adres. Synchronizację przerwano.</string>
     <string name="unknown_sync">Nieznany wynik synchronizacji: %1$s</string>
 
     <string name="settings">Ustawienia</string>

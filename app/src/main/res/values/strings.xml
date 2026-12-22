@@ -11,6 +11,7 @@
     <string name="show_more">Show extra</string>
     <string name="rating_failed">Rating failed</string>
     <string name="upload_required">Full upload required — stopped. Please check on desktop.</string>
+    <string name="sync_error_endpoint_switch">The server tried to move the sync to another address. Sync stopped.</string>
     <string name="unknown_sync">Unknown sync result: %1$s</string>
 
     <!-- Einstellungen -->

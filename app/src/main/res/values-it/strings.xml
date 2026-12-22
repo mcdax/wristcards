@@ -10,6 +10,7 @@
     <string name="show_more">Mostra extra</string>
     <string name="rating_failed">Valutazione non riuscita</string>
     <string name="upload_required">Caricamento completo necessario — interrotto. Controlla sul computer.</string>
+    <string name="sync_error_endpoint_switch">Il server ha cercato di spostare la sincronizzazione a un altro indirizzo. Sincronizzazione interrotta.</string>
     <string name="unknown_sync">Risultato di sincronizzazione sconosciuto: %1$s</string>
 
     <string name="settings">Impostazioni</string>

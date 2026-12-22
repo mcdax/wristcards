@@ -10,6 +10,7 @@
     <string name="show_more">追加情報を表示</string>
     <string name="rating_failed">評価に失敗</string>
     <string name="upload_required">全体のアップロードが必要です — 中止しました。パソコンで確認してください。</string>
+    <string name="sync_error_endpoint_switch">サーバーが同期を別のアドレスに移そうとしました。同期を中止しました。</string>
     <string name="unknown_sync">不明な同期結果: %1$s</string>
 
     <string name="settings">設定</string>

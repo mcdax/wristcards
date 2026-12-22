@@ -10,6 +10,7 @@
     <string name="show_more">显示附加内容</string>
     <string name="rating_failed">评分失败</string>
     <string name="upload_required">需要完整上传——已停止。请在电脑上检查。</string>
+    <string name="sync_error_endpoint_switch">服务器试图将同步转移到另一个地址。同步已停止。</string>
     <string name="unknown_sync">未知的同步结果：%1$s</string>
 
     <string name="settings">设置</string>
