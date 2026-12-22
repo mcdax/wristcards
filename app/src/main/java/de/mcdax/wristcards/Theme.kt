@@ -3,8 +3,11 @@ package de.mcdax.wristcards
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Shapes
+import androidx.wear.compose.material3.Typography
 
 /**
  * Own calm colors instead of the dynamic system colors (which come out pink/green on the watch).
@@ -59,18 +62,68 @@ val themeVariants = listOf(
 
 val LocalAnkiColors = staticCompositionLocalOf { themeVariants[0] }
 
+/** Share of the hue in a tonal container (rating buttons, error container) on the black background. */
+internal const val TONAL_ALPHA = 0.22f
+
+/** Same, for a disabled tonal container (rating buttons while a rating is being saved). */
+internal const val TONAL_DISABLED_ALPHA = 0.08f
+
+/**
+ * Opaque tonal container of [hue] on [background], as Material 3's "container" roles: the hue mixed into the
+ * background, so card text behind a rating button does not show through.
+ */
+internal fun tonalContainer(hue: Color, background: Color, alpha: Float = TONAL_ALPHA): Color =
+    hue.copy(alpha = alpha).compositeOver(background)
+
+/**
+ * Wear Material 3 colour roles from our own colours, so Material components (buttons, switches, cards, scroll
+ * indicator) and our own drawing use the same palette. The background stays pure black (OLED).
+ * primary = the theme's accent; error = Anki's "Again" red. Wear Material 3 has no role for Hard, Good and Easy
+ * (secondary and tertiary would be further accents of the theme), they keep Anki's colours, see [AnkiColors].
+ */
+internal fun ankiColorScheme(c: AnkiColors): ColorScheme = ColorScheme(
+    primary = c.accent,
+    primaryDim = c.accent.copy(alpha = 0.8f).compositeOver(c.background),
+    primaryContainer = tonalContainer(c.accent, c.background),
+    onPrimary = Color.Black,
+    onPrimaryContainer = c.accent,
+    secondary = c.accent,
+    secondaryDim = c.accent.copy(alpha = 0.8f).compositeOver(c.background),
+    secondaryContainer = c.surface,
+    onSecondary = Color.Black,
+    onSecondaryContainer = c.text,
+    tertiary = c.answerFg,
+    tertiaryDim = c.answerFg.copy(alpha = 0.8f).compositeOver(c.background),
+    tertiaryContainer = c.answerBg,
+    onTertiary = Color.Black,
+    onTertiaryContainer = c.answerFg,
+    surfaceContainerLow = c.subSurface,
+    surfaceContainer = c.surface,
+    surfaceContainerHigh = Color(0xFF2A2B2F),
+    onSurface = c.text,
+    onSurfaceVariant = c.textDim,
+    outline = c.textDim,
+    outlineVariant = Color(0xFF3A3B3F),
+    background = c.background,
+    onBackground = c.text,
+    error = c.again,
+    errorDim = c.again.copy(alpha = 0.8f).compositeOver(c.background),
+    errorContainer = tonalContainer(c.again, c.background),
+    onError = Color.Black,
+    onErrorContainer = c.again,
+)
+
 @Composable
 fun AnkiTheme(colors: AnkiColors, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = ColorScheme(
-            primary = colors.accent,
-            onPrimary = Color.Black,
-            background = colors.background,
-            onBackground = colors.text,
-            surfaceContainer = colors.surface,
-            onSurface = colors.text,
-            onSurfaceVariant = colors.textDim,
-        ),
+        colorScheme = ankiColorScheme(colors),
+        // Wear Material 3's own type scale and shapes: the deck list and the rating buttons take their label
+        // styles (labelMedium 15/18 sp, labelSmall) and corner radii from here.
+        // Font weight: every button label is medium (Material's label styles: rating, edge, undo, conflict, "Back"
+        // and settings buttons) and so are the titles of the finished and error screens; all other text is normal,
+        // also where it borrows a label style (deck rows and their counts).
+        typography = Typography(),
+        shapes = Shapes(),
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalAnkiColors provides colors) {
             content()

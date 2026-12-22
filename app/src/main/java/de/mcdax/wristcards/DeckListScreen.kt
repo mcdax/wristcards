@@ -2,15 +2,14 @@ package de.mcdax.wristcards
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +22,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import androidx.compose.ui.text.AnnotatedString
@@ -49,6 +47,10 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.minimumInteractiveComponentSize
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 
@@ -210,9 +212,12 @@ internal fun DeckList(
                 color = c.textDim,
                 fontSize = 13.sp,
                 modifier = Modifier
-                    .padding(top = 6.dp)
                     .clip(RoundedCornerShape(50))
                     .clickable(onClick = onSettings)
+                    // The touch area is at least Material's 48 dp tall, the text centred in it. A smaller entry
+                    // is reported to accessibility (and UI tests) inflated to 48 dp, but a tap in the inflated part
+                    // above it lands in the gap to the last deck and opens that deck if the deck row is nearer.
+                    .minimumInteractiveComponentSize()
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
@@ -232,26 +237,28 @@ internal fun DeckList(
     }
 }
 
-/** PillButton for the round list: its background narrows at the edge like the other items. */
+/**
+ * Material 3 button of the conflict prompt, at the size of the former pills (see [PillButton]): Material's 52 dp
+ * minimum and 15 sp label made "Upload watch version" wrap and run into the round edge on small, square and
+ * upright watches.
+ */
 @Composable
 private fun TransformingLazyColumnItemScope.ListPill(label: String, background: Color, foreground: Color, onClick: () -> Unit) {
-    val t = itemTransformation()
-    val shape = RoundedCornerShape(50)
-    Text(
+    PillButton(
         label,
-        color = foreground,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.Medium,
-        // Long labels wrap centered inside the pill instead of running into the round edge.
-        textAlign = TextAlign.Center,
-        modifier = itemModifier()
-            .transformedBackground(t, background, shape)
-            .clip(shape)
-            .clickable(onClick = onClick)
-            .transformedContent(t)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+        ButtonDefaults.buttonColors(containerColor = background, contentColor = foreground),
+        onClick,
+        modifier = itemModifier(),
+        transformation = itemTransformation(),
     )
 }
+
+/**
+ * Smallest height of a deck row. Material's Button asks for 52 dp; a deck row is as tall as its content
+ * (38 dp for a one-line name, 40 dp with the collapse arrow, 56 dp for two lines), as before the switch to Material,
+ * so a small watch still shows as many decks. Any value above 0 replaces Material's minimum.
+ */
+private val DECK_ROW_MIN_HEIGHT = 36.dp
 
 @Composable
 private fun TransformingLazyColumnItemScope.DeckRow(
@@ -266,19 +273,27 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     val empty = deck.newCount + deck.learnCount + deck.reviewCount == 0
     val sub = entry.level > 1
     val indent = 10.dp * (entry.level - 1)
-    val t = itemTransformation(indent)
-    val shape = RoundedCornerShape(15.dp)
-    Row(
+    val scheme = MaterialTheme.colorScheme
+    val label = MaterialTheme.typography.labelMedium
+    // Material 3 filled tonal button: container surfaceContainer (subdecks: surfaceContainerLow, a touch darker),
+    // Material's button shape, ripple and edge transformation. Paddings inside are the old ones, see
+    // DECK_ROW_MIN_HEIGHT.
+    FilledTonalButton(
+        onClick = { onOpen(deck) },
+        onLongClick = onLongPress, // long press opens DeckMenu
         modifier = itemModifier(indent)
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
             .padding(start = indent)
+            // The first tip points at the first deck (TipOverlay).
             .then(if (tipTarget) Modifier.tipTarget(TipTargetKeys.DECK, onTap = { onOpen(deck) }, onLongPress = onLongPress) else Modifier)
-            .transformedBackground(t, if (sub) c.subSurface else c.surface, shape)
-            .clip(shape)
-            .combinedClickable(onLongClick = onLongPress) { onOpen(deck) } // long press opens DeckMenu
-            .transformedContent(t),
-        verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = DECK_ROW_MIN_HEIGHT),
+        transformation = itemTransformation(indent),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (sub) scheme.surfaceContainerLow else scheme.surfaceContainer,
+            contentColor = scheme.onSurface,
+        ),
+        contentPadding = PaddingValues(0.dp),
     ) {
         if (sub) {
             Box(
@@ -292,14 +307,17 @@ private fun TransformingLazyColumnItemScope.DeckRow(
         }
         Text(
             (if (entry.pinned && entry.key.startsWith("pin-")) "★ " else "") + deck.name,
-            color = if (empty) c.textDim else c.text,
-            fontSize = if (sub) 14.sp else 15.sp,
-            lineHeight = 18.sp,
-            fontWeight = FontWeight.Normal,
+            color = if (empty) scheme.onSurfaceVariant else scheme.onSurface,
+            fontSize = if (sub) 14.sp else label.fontSize,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            // Material's labelMedium (15/18 sp) without its 0.4 sp letter spacing, which would make names wrap or
+            // hyphenate earlier on small watches, and in normal weight: medium is for button labels (see AnkiTheme),
+            // a deck row reads as a list entry.
             // Hyphenate long words by syllable instead of "Allgemeinwisse/n".
-            style = androidx.compose.ui.text.TextStyle(
+            style = label.copy(
+                fontWeight = FontWeight.Normal,
+                letterSpacing = 0.sp,
                 hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
                 lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
             ),
@@ -312,7 +330,8 @@ private fun TransformingLazyColumnItemScope.DeckRow(
                 count(deck.learnCount, c.learnCount); append("  ")
                 count(deck.reviewCount, c.reviewCount)
             },
-            fontSize = 13.sp,
+            // labelSmall is 13 sp, as the counts were before; normal weight like the name.
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
             // Enough space on the right so the round edge doesn't cut off the last number.
             modifier = Modifier.padding(start = 6.dp, end = if (entry.hasChildren) 0.dp else 18.dp),
         )
