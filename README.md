@@ -20,14 +20,18 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 <table>
 <tr><td align="center" width="33%"><img src="docs/screenshots/01-decks.png" width="170" alt="Deck list"><br><sub>Deck list</sub></td><td align="center" width="33%"><img src="docs/screenshots/02-question.png" width="170" alt="Question"><br><sub>Question</sub></td><td align="center" width="33%"><img src="docs/screenshots/03-answer.png" width="170" alt="Answer"><br><sub>Answer</sub></td></tr>
 <tr><td align="center" width="33%"><img src="docs/screenshots/04-undo.png" width="170" alt="Undo"><br><sub>Undo</sub></td><td align="center" width="33%"><img src="docs/screenshots/05-cloze.png" width="170" alt="Cloze"><br><sub>Cloze</sub></td><td align="center" width="33%"><img src="docs/screenshots/06-image-occlusion.png" width="170" alt="Image Occlusion"><br><sub>Image Occlusion</sub></td></tr>
-<tr><td align="center" width="33%"><img src="docs/screenshots/07-image.png" width="170" alt="Image card"><br><sub>Image card</sub></td><td align="center" width="33%"><img src="docs/screenshots/08-complication.png" width="170" alt="Complication"><br><sub>Complication</sub></td><td></td></tr>
+<tr><td align="center" width="33%"><img src="docs/screenshots/07-image.png" width="170" alt="Image card"><br><sub>Image card</sub></td><td align="center" width="33%"><img src="docs/screenshots/08-complication.png" width="170" alt="Complication"><br><sub>Complication</sub></td><td align="center" width="33%"><img src="docs/screenshots/09-phone-sign-in.png" width="170" alt="Sign in with your phone"><br><sub>Sign in with your phone</sub></td></tr>
 </table>
+
+**Highly configurable:** choose how many answer buttons you see, which ones, in which order and how tall. Or none, and grade by swipe or double tap.
+
+<img src="docs/screenshots/highly-configurable.png" width="720" alt="Eight watches with different answer buttons: four, taller, slimmer, three, two, another order, one and none">
 
 ## Features
 
 - Native card rendering (no WebView): cloze, images, audio, Image Occlusion (native and Enhanced), Ultimate Geography
 - Grade buttons with words and next interval along the edge of the display; choose which, their order and height, or none
-- Optional grading by swipe or double tap, undo
+- Grading by swipe (left = Again, right = Good, both can be changed or turned off), optionally by double tap, undo
 - Sync in the background while you study; asks before a full sync could lose data
 - Watch face complication with due cards
 - 16 languages
