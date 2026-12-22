@@ -1,0 +1,196 @@
+name: Deploy relay
+
+# Deploys the setup relay (relay/, issue #69) to Cloudflare. Only by hand (Actions tab → "Deploy relay" → Run
+# workflow, branch main) and only from main: the commit that was the tip of main when the run was started is tested,
+# deployed and checked. The Cloudflare token lives only in the GitHub environment "production", whose required
+# reviewer (the maintainer) approves every deploy, and whose deployment branches are main only. The token reaches
+# exactly one step (wrangler deploy); installing, testing and the checks after the deploy never see it.
+# Pull request workflows never use this environment or the token (see tests.yml, job "web").
+# One-time setup and the manual fallback: relay/README.md, "Deploy".
+on:
+  workflow_dispatch:
+    inputs:
+      relay_url:
+        description: "Relay URL to check after the deploy (https://<host>, no path). Empty: the repository variable RELAY_URL"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Deploys never run side by side; a deploy that has started is never cancelled by a newer one.
+concurrency:
+  group: deploy-relay
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  # Without the environment and without any secret: tests the commit before anyone is asked to approve.
+  test:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: relay
+    outputs:
+      relay_url: ${{ steps.url.outputs.relay_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # Fails before the approval is requested, so that no deploy goes out without the checks afterwards.
+      - name: Relay URL
+        id: url
+        env:
+          URL_INPUT: ${{ inputs.relay_url }}
+          URL_VAR: ${{ vars.RELAY_URL }}
+        run: |
+          url=${URL_INPUT:-$URL_VAR}
+          url=${url%/}
+          if [ -z "$url" ]; then
+            echo "::error::No relay URL: enter one when starting the run, or set the repository variable RELAY_URL"
+            exit 1
+          fi
+          if ! [[ "$url" =~ ^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+            echo "::error::Relay URL must be https://<host> without a path: $url"
+            exit 1
+          fi
+          echo "relay_url=$url" >> "$GITHUB_OUTPUT"
+          echo "Relay URL: $url"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test vectors
+        run: npm run vectors:check
+      - name: Relay tests
+        run: npx vitest run
+      - name: Worker configuration (dry run, uploads nothing)
+        run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/relay-dry-run"
+
+  # Waits for the maintainer's approval (environment "production"), then deploys the same commit and checks the
+  # deployed relay. A failed check fails the run; the deploy itself is not undone (relay/README.md, "Roll back").
+  deploy:
+    needs: test
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ needs.test.outputs.relay_url }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: relay
+    env:
+      RELAY_URL: ${{ needs.test.outputs.relay_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # No token in this or any other step but "Deploy".
+      - name: Install (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Worker configuration (dry run, shows the bindings)
+        run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/relay-dry-run"
+      - name: Deploy
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+        run: npx wrangler deploy --message "${GITHUB_SHA} (run ${GITHUB_RUN_ID})"
+      - name: Summary
+        if: success() || failure()
+        env:
+          OUT: ${{ runner.temp }}/wrangler-output.ndjson
+          OUTCOME: ${{ steps.deploy.outcome }}
+        run: |
+          version=$(jq -r 'select(.type == "deploy") | .version_id // empty' "$OUT" 2> /dev/null | tail -n1 || true)
+          {
+            echo "### Relay deploy"
+            echo
+            echo "- Commit: \`$GITHUB_SHA\` ($(git log -1 --format=%s "$GITHUB_SHA"))"
+            echo "- Deploy: $OUTCOME"
+            echo "- Relay: $RELAY_URL"
+            echo "- Cloudflare version: \`${version:-unknown}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      # The checks from relay/README.md, "Check after the deploy". They fail the run if the relay does not answer
+      # as expected.
+      # The page origin the checks send: the first entry of PAGE_ORIGINS in the deployed wrangler.jsonc (its
+      # comments are whole lines).
+      - name: Page origin
+        run: |
+          page=$(node -e '
+            const text = require("fs").readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "");
+            process.stdout.write(JSON.parse(text).vars.PAGE_ORIGINS.split(" ")[0]);')
+          [[ "$page" =~ ^https?://[^/[:space:]]+$ ]] || { echo "::error::Unexpected page origin: $page"; exit 1; }
+          echo "PAGE_ORIGIN=$page" >> "$GITHUB_ENV"
+          echo "Page origin: $page"
+      - name: Check routes
+        run: |
+          page=$PAGE_ORIGIN
+          sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
+          fail=0
+          # check <name> <expected code> <url> [curl args]: sets $headers and $body.
+          check() {
+            local name=$1 want=$2 url=$3; shift 3
+            local code
+            : > body.txt; : > headers.txt
+            code=$(curl -sS --max-time 15 -o body.txt -D headers.txt -w '%{http_code}' "$@" "$url") || code=000
+            headers=$(tr -d '\r' < headers.txt); body=$(cat body.txt)
+            if [ "$code" = "$want" ]; then echo "ok: $name ($code)"; else echo "::error::$name: $code, expected $want"; fail=1; fi
+          }
+          has_header() { grep -qi "^$1: $2\$" <<< "$headers"; }
+          # A first deploy can take a moment until the workers.dev host answers.
+          for try in $(seq 24); do
+            code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$RELAY_URL/v1/health") || code=000
+            [ "$code" = 200 ] && break
+            echo "health: $code, waiting ($try)"; sleep 5
+          done
+          check health 200 "$RELAY_URL/v1/health"
+          [ "$body" = ok ] || { echo "::error::health: body is not \"ok\""; fail=1; }
+          has_header cache-control no-store || { echo "::error::health: no Cache-Control: no-store"; fail=1; }
+          check "status read from another origin" 403 "$RELAY_URL/v1/sessions/$sid" -H "Origin: https://evil.example"
+          if grep -qi '^access-control-' <<< "$headers"; then echo "::error::other origin got CORS headers"; fail=1; fi
+          check "status read from the page origin" 404 "$RELAY_URL/v1/sessions/$sid" -H "Origin: $page"
+          has_header access-control-allow-origin "$page" || { echo "::error::page origin got no CORS header"; fail=1; }
+          check "watch route without upgrade" 426 "$RELAY_URL/v1/sessions/$sid/watch?mode=resume"
+          rm -f body.txt headers.txt
+          echo "- Routes: $([ "$fail" = 0 ] && echo ok || echo failed)" >> "$GITHUB_STEP_SUMMARY"
+          exit "$fail"
+      - name: Check WebSocket
+        run: |
+          node tools/probe-watch.mjs "$RELAY_URL"
+          echo "- WebSocket: ok" >> "$GITHUB_STEP_SUMMARY"
+      # 40 status reads from this runner: the limit is 30 per minute, approximate and per location, so at least one
+      # must answer 429. 503 means the binding is missing (REQUIRE_LIMITS).
+      - name: Check rate limit
+        run: |
+          page=$PAGE_ORIGIN
+          sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
+          codes=$(for _ in $(seq 40); do
+            curl -s --max-time 15 -o /dev/null -w '%{http_code}\n' "$RELAY_URL/v1/sessions/$sid" -H "Origin: $page" || true
+          done | sort | uniq -c)
+          echo "$codes"
+          if grep -qvE '^ *[0-9]+ (404|429)$' <<< "$codes"; then
+            echo "::error::Status reads answered other than 404 or 429 (503: rate-limit binding missing)"; exit 1
+          fi
+          if ! grep -qE ' 429$' <<< "$codes"; then
+            echo "::error::No 429 in 40 status reads: the rate-limit binding does not limit"; exit 1
+          fi
+          echo "- Rate limit: ok ($(awk '{printf "%s%s × %s", (NR > 1 ? ", " : ""), $1, $2}' <<< "$codes"))" >> "$GITHUB_STEP_SUMMARY"
