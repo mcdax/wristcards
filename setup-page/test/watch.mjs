@@ -1,7 +1,7 @@
 // Test-only: a local relay (wrangler dev with the real Worker) and a watch that talks to it. The watch's side of
 // the crypto is the independent implementation that also makes the vectors.
 import { spawn } from "node:child_process";
-import { webcrypto } from "node:crypto";
+import { randomInt, webcrypto } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -53,6 +53,9 @@ export function startRelay(origin = PAGE_ORIGIN) {
   return startWrangler(["dev", "--config", "../relay/wrangler.jsonc", "--var", `PAGE_ORIGINS:${origin}`], "/v1/health");
 }
 
+/** A client address of its own, because the relay counts requests per address. */
+export const randomIp = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`;
+
 /**
  * Opens a session like the watch.
  * @param {string} relay
@@ -63,7 +66,7 @@ export async function openWatch(relay, { ack = true, page = PAGE_ORIGIN, rid = "
   const key = webcrypto.getRandomValues(new Uint8Array(32));
   const sid = await sidForToken(token);
   const socket = new WebSocket(`${relay.replace(/^http/, "ws")}/v1/sessions/${sid}/watch?mode=create`, {
-    headers: { Authorization: `Bearer ${encodeB64url(token)}` },
+    headers: { Authorization: `Bearer ${encodeB64url(token)}`, "CF-Connecting-IP": randomIp() },
   });
   socket.binaryType = "arraybuffer";
   let ready;

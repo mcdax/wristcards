@@ -3,8 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "test",
   testMatch: "*.spec.mjs",
+  globalSetup: "./test/servers.mjs",
   fullyParallel: true,
-  workers: 3, // each starts its own page server and relay
+  workers: 3,
   forbidOnly: true,
   retries: 0,
   timeout: 45_000,
