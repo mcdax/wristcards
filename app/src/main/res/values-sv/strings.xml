@@ -84,6 +84,11 @@
     <string name="hide_password">Dölj lösenord</string>
     <string name="sign_in">Logga in</string>
     <string name="signing_in">Loggar in…</string>
+    <string name="sign_in_error_address">Serveradressen är ogiltig. Kontrollera den och försök igen.</string>
+    <string name="sign_in_error_credentials">Fel användarnamn eller lösenord.</string>
+    <string name="sign_in_error_connection">Det gick inte att nå servern. Kontrollera adressen, anslutningen och certifikatet.</string>
+    <string name="sign_in_error_server">Servern rapporterade ett fel. Kontrollera adressen, uppdatera appen eller försök igen senare.</string>
+    <string name="sign_in_error_other">Inloggningen misslyckades. Försök igen.</string>
     <string name="sign_out">Logga ut</string>
     <string name="account_signed_in_as">%1$s på %2$s</string>
     <string name="account_built_in">Inbyggt konto</string>

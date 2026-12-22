@@ -85,6 +85,11 @@
     <string name="hide_password">Ocultar contraseña</string>
     <string name="sign_in">Iniciar sesión</string>
     <string name="signing_in">Iniciando sesión…</string>
+    <string name="sign_in_error_address">La dirección del servidor no es válida. Revísala e inténtalo de nuevo.</string>
+    <string name="sign_in_error_credentials">Usuario o contraseña incorrectos.</string>
+    <string name="sign_in_error_connection">No se pudo conectar con el servidor. Revisa la dirección, la conexión y el certificado.</string>
+    <string name="sign_in_error_server">El servidor devolvió un error. Revisa la dirección, actualiza la app o inténtalo más tarde.</string>
+    <string name="sign_in_error_other">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
     <string name="sign_out">Cerrar sesión</string>
     <string name="account_signed_in_as">%1$s en %2$s</string>
     <string name="account_built_in">Cuenta integrada</string>

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end flow test: sync with a real Anki sync server, card rendering, rating, undo and a sync conflict,
-the password field of the sign-in form and the display orientation.
+the password field of the sign-in form, a failed sign-in and the display orientation.
 
 Usage: flow_test.py <adb serial> <server endpoint> <user:password> <demo collection.anki2>
 Needs the anki Python package (server-side checks act as a second Anki client) and a running sync server
@@ -593,6 +593,139 @@ def password_eye():
     expect("after a second tap below the visible pill on the eye", masked, "Show password")
 
 
+def close_keyboard(appear=4):
+    """Closes the on-screen keyboard if a tap brought it up, waiting up to `appear` seconds for it to come up;
+    the focused field keeps the focus (see password_eye). Some images bring up none: then it only waits."""
+    end = time.time() + appear
+    while not (shown := keyboard_shown()) and time.time() < end:
+        time.sleep(0.5)
+    if shown:
+        sh("input keyevent BACK")
+        end = time.time() + 10
+        while keyboard_shown() and time.time() < end:
+            time.sleep(0.5)
+        if keyboard_shown():
+            raise Failure("the on-screen keyboard is still shown after the back key")
+
+
+def form_field(label):
+    """The sign-in form's input field under the label, scrolled near the middle, as (text, center)."""
+    lab, tree = scroll_to(rf"^{re.escape(label)}$", tree=True, band=(0.25, 0.6))
+    best = None
+    for node in tree.iter("node"):
+        if node.get("class") != "android.widget.EditText":
+            continue
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "[0,0][0,0]")))
+        if y1 >= lab[2][1] and (best is None or y1 < best[2]):
+            best = (node.get("text", ""), ((x1 + x2) // 2, (y1 + y2) // 2), y1)
+    if best is None:
+        raise Failure(f"no input field under {label!r}")
+    return best[0], best[1]
+
+
+def type_into(label, text, masked=False):
+    """Replaces the content of the field under the label (only letters, digits and :/.@ in text).
+    A keyboard that comes up after close_keyboard stopped waiting can swallow the typed keys (see password_eye):
+    then it is closed and the text typed again, up to three times."""
+    want = "\u2022" * len(text) if masked else text
+    shown = None
+    for _ in range(3):
+        close_keyboard(appear=0)
+        _, center = form_field(label)
+        sh(f"input tap {center[0]} {center[1]}")
+        close_keyboard()
+        sh("input keyevent KEYCODE_MOVE_END")
+        sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 80))
+        if text:
+            sh(f"input text '{text}'")
+        end = time.time() + 8
+        while True:
+            close_keyboard(appear=0)
+            if (shown := form_field(label)[0]) == want:
+                return
+            if time.time() > end:
+                break
+            time.sleep(1)
+    raise Failure(f"the field {label!r} shows {shown!r}, want {want!r}")
+
+
+def app_prefs(name="*"):
+    return adb("exec-out", f"run-as {PKG} sh -c 'cat shared_prefs/{name}.xml 2>/dev/null; true'")
+
+
+def app_log():
+    """Logcat of the app's own process only. Other processes may log what the test types: adbd on Android 17
+    logs every `input text` command it runs."""
+    pids = sh(f"pidof {PKG}").split()
+    if len(pids) != 1:
+        raise Failure(f"want one process of the app, pidof says {pids!r}")
+    return sh(f"logcat -d --pid={pids[0]}")
+
+
+def failed_sign_in():
+    # Real sign-ins that fail, with marker strings in the user name, the password and the server address (also as
+    # user info). Nothing typed may come back in the error sentence, in the app's log or in the stored preferences:
+    # messages of the network layer can contain the address, and server answers anything. Only the CI server's
+    # throwaway account is involved; logcat and screenshots of this step are artifacts.
+    user, password, path = "mkuser7q2", "mkpass9x4", "mkpath3w8"
+    markers = (user, password, path)
+    server_label = "Server URL (empty = AnkiWeb)"
+    stored_before = app_prefs("sync_auth")
+
+    def open_form():
+        # Fresh each time, so the list starts at the top: scroll_to only scrolls down to find a field.
+        open_settings(r"^Sync")
+        tap(scroll_to(r"^Server & account$"))
+
+    open_form()
+    # The form is prefilled with the built-in account's server: the CI sync server as the watch reaches it.
+    ci_server = form_field(server_label)[0]
+    if not ci_server.startswith("http://"):
+        raise Failure(f"the server field shows {ci_server!r}, want the built-in CI server")
+    wrong_credentials = r"^Wrong user name or password\.$"
+    attempts = (
+        # (what, server address, sentence, class, whether the password stays in the field)
+        ("wrong password at the CI server", ci_server, wrong_credentials, "WRONG_CREDENTIALS", False),
+        ("unreachable server", f"http://127.0.0.1:1/{path}/",
+         r"^Could not reach the server\. Check the address, connection and certificate\.$", "NO_CONNECTION", False),
+        # The manual form accepts user info (HTTP Basic auth, e.g. for a proxy); the CI server ignores it.
+        ("user info in the address", f"http://{user}:{password}@{ci_server.split('://', 1)[1]}",
+         wrong_credentials, "WRONG_CREDENTIALS", False),
+        # Refused before anything is sent, so the password stays.
+        ("dot segment in the path", f"{ci_server.rstrip('/')}/{path}/../",
+         r"^The server address is not valid\. Check it and try again\.$", "BAD_ADDRESS", True),
+    )
+    for i, (what, server, sentence, error_class, keeps_password) in enumerate(attempts):
+        if i:
+            open_form()
+        sh("logcat -c")
+        type_into(server_label, server)
+        type_into("User", user)
+        type_into("Password", password, masked=True)
+        tap(scroll_to(r"^Sign in$"))
+        wait_for(sentence, timeout=90)
+        for node in ui_tree().iter("node"):
+            # The server and user fields still show what was typed; everything else must not.
+            if node.get("class") == "android.widget.EditText":
+                continue
+            shown = node.get("text", "") + " " + node.get("content-desc", "")
+            if any(m in shown for m in markers):
+                raise Failure(f"{what}: the screen shows a marker in {shown.strip()!r}")
+        want_password = "\u2022" * len(password) if keeps_password else ""
+        if (field := form_field("Password")[0]) != want_password:
+            raise Failure(f"{what}: the password field shows {field!r} after the failed sign-in, want {want_password!r}")
+        log = app_log()
+        if f"sign-in failed: {error_class} (" not in log:
+            raise Failure(f"{what}: no log line 'sign-in failed: {error_class}'; Wristcards log: "
+                          f"{sh('logcat -d -s Wristcards:*')[-800:]!r}")
+        if found := [m for m in markers if m in log]:
+            lines = [line for line in log.splitlines() if any(m in line for m in found)]
+            raise Failure(f"{what}: the app's log contains the markers {found}: {lines[:5]!r}")
+        prefs = app_prefs()
+        if found := [m for m in markers if m in prefs]:
+            raise Failure(f"{what}: the stored preferences contain the markers {found}")
+        if app_prefs("sync_auth") != stored_before:
+            raise Failure(f"{what}: the stored account changed after a failed sign-in")
 def absent(pattern, seconds=3, desc=False):
     """Fails if a node matching `pattern` shows up within `seconds`."""
     end = time.time() + seconds
@@ -1113,6 +1246,7 @@ step("undo of the last card works on the finished screen", done_undo)
 step("back to decks is reachable after the last card", done_back_reachable)
 step("background sync brings changes from elsewhere", background_sync)
 step("eye button shows and hides the password", password_eye)
+step("a failed sign-in shows and logs only its error class", failed_sign_in)
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
 step("\"Show tips again\" brings the tips back", tips_shown_again)

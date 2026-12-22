@@ -86,6 +86,11 @@
     <string name="hide_password">Скрыть пароль</string>
     <string name="sign_in">Войти</string>
     <string name="signing_in">Вход…</string>
+    <string name="sign_in_error_address">Неверный адрес сервера. Проверьте его и повторите попытку.</string>
+    <string name="sign_in_error_credentials">Неверное имя пользователя или пароль.</string>
+    <string name="sign_in_error_connection">Сервер недоступен. Проверьте адрес, подключение к сети и сертификат.</string>
+    <string name="sign_in_error_server">Сервер сообщил об ошибке. Проверьте адрес, обновите приложение или повторите попытку позже.</string>
+    <string name="sign_in_error_other">Не удалось войти. Повторите попытку.</string>
     <string name="sign_out">Выйти</string>
     <string name="account_signed_in_as">%1$s на %2$s</string>
     <string name="account_built_in">Встроенный аккаунт</string>
