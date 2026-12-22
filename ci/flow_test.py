@@ -15,6 +15,7 @@ import io
 import json
 import os
 import re
+import secrets
 import shutil
 import sqlite3
 import struct
@@ -1279,9 +1280,9 @@ def no_account():
         raise Failure("an account is stored")
 
 
-def not_logged(*secrets):
+def not_logged(*texts):
     log = app_log()
-    if any(s in log for s in secrets):
+    if any(t in log for t in texts):
         raise Failure("the app's log contains the code or the account")
 
 
@@ -1291,30 +1292,37 @@ def scan_screen():
     return [code.text for code in zxingcpp.read_barcodes(Image.open(io.BytesIO(png)).convert("RGB"))]
 
 
+def throwaway_account():
+    """User name and password of no account, new each time, so that finding them in a log or file means something."""
+    return f"user{secrets.token_hex(6)}", f"pass{secrets.token_hex(6)}"
+
+
 def phone_setup_declined():
+    user, password = throwaway_account()
     start_setup(f"b={on_watch(RELAY)}")
     wait_for(r"^Sign in on watch$")
     tap(wait_for(r"^Set up on phone$"))
     url, sid, key = setup_code()
     if scan_screen() != [url]:
         raise Failure("the code on the screen cannot be scanned, or has another content than expected")
-    phone_result(phone(url, "mkphone5t", "mkpass9x4"), "delivered")
-    await_confirmation("mkphone5t")
-    not_logged(sid, key, "mkphone5t", "mkpass9x4")
+    phone_result(phone(url, user, password), "delivered")
+    await_confirmation(user)
+    not_logged(sid, key, user, password)
     answer(r"^Don.t sign in$")
     wait_for(r"^Set up on phone$")
     # The code is used up: sending again changes nothing.
-    phone_result(phone(url, "mkphone5t", "mkpass9x4"), "used")
+    phone_result(phone(url, user, password), "used")
     absent(r"^Sign in\?$")
     no_account()
 
 
 def phone_setup_wrong_key():
+    user, password = throwaway_account()
     start_setup(f"b={on_watch(RELAY)}")
     tap(wait_for(r"^Set up on phone$"))
     url, sid, key = setup_code()
     flipped = url[:-len(key)] + ("B" if key[0] == "A" else "A") + key[1:]
-    phone_result(phone(flipped, "mkphone5t", "mkpass9x4"), "delivered")
+    phone_result(phone(flipped, user, password), "delivered")
     wait_for(r"^That did not work$")
     tap(wait_for(r"^New code$"))
     _, new_sid, new_key = setup_code(other_than=url)
@@ -1343,20 +1351,21 @@ def phone_setup_signs_in(relays=None):
 
 def phone_setup_in_background():
     # The message arrives while the app is not in front: the relay keeps it until the watch is back.
+    user, password = throwaway_account()
     start_setup(f"b={on_watch(RELAY)}")
     tap(wait_for(r"^Set up on phone$"))
     url, sid, _ = setup_code()
     marker = mark()
     sh("input keyevent HOME")
     activity_log(marker, ["stop"], "after the home key")
-    sending = phone(url, "mkphone5t", "mkpass9x4")
+    sending = phone(url, user, password)
     end = time.time() + 20
     while (state := relay_state(sid)) != "submitted":
         if time.time() > end:
             raise Failure(f"the relay has the session as {state!r} with the app in the background, want 'submitted'")
         time.sleep(2.5)  # the relay answers 30 status requests a minute, and the phone's side asks too
     sh(f"am start -W -n {PKG}/.MainActivity >/dev/null")
-    await_confirmation("mkphone5t")
+    await_confirmation(user)
     phone_result(sending, "delivered")
     no_account()
 
@@ -1374,7 +1383,7 @@ def phone_setup_process_restart():
 
 
 def phone_setup_wrong_password():
-    user, password = "mkuser7q2", "mkpass9x4"
+    user, password = throwaway_account()
     start_setup(f"b={on_watch(RELAY)}")
     tap(wait_for(r"^Set up on phone$"))
     url, sid, key = setup_code()
