@@ -150,12 +150,13 @@ export async function seal(key, sid, values, nonce = crypto.getRandomValues(new 
  * One request to the relay.
  * @param {string} relay
  * @param {string} path
- * @param {RequestInit} init
- * @returns {Promise<{ status: number, body: any } | null>} null without an answer (network error or timeout)
+ * @param {RequestInit} init its signal is followed in addition to the timeout
+ * @returns {Promise<{ status: number, body: any } | null>} null without an answer (network error, timeout or aborted)
  */
 async function request(relay, path, init) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  init.signal?.addEventListener("abort", () => abort.abort());
   try {
     const answer = await fetch(relay + path, {
       ...init,
@@ -198,21 +199,23 @@ const SUBMIT_RESULTS = Object.freeze({ 200: "sent", 202: "sent-away", 404: "gone
 
 /**
  * Posts the envelope. Without an answer, or when the body arrived too slowly (408), it posts the identical bytes
- * once more.
+ * once more, unless `signal` was aborted.
  * @param {string} relay
  * @param {string} sid
  * @param {Uint8Array<ArrayBuffer>} envelope
  * @param {Record<string, string>} [headers]
+ * @param {AbortSignal} [signal]
  * @returns {Promise<"sent" | "sent-away" | "gone" | "used" | "cancelled" | "busy" | "offline" | "unavailable">}
  */
-export async function submit(relay, sid, envelope, headers) {
+export async function submit(relay, sid, envelope, headers, signal) {
   const post = () => request(relay, `/v1/sessions/${sid}/message`, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/octet-stream" },
     body: envelope,
+    signal,
   });
   let answer = await post();
-  if (answer === null || answer.status === 408) answer = await post();
+  if ((answer === null || answer.status === 408) && !signal?.aborted) answer = await post();
   if (answer === null || answer.status === 408) return "offline";
   return SUBMIT_RESULTS[answer.status] ?? "unavailable";
 }

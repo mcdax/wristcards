@@ -12,7 +12,8 @@ git merge-base --is-ancestor "$commit" origin/main || fail "$commit is not on ma
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp -R public/. "$tmp"
-echo "$commit" > "$tmp/version.txt"
-npx --no-install wrangler pages deploy "$tmp" --project-name "$project" --branch main \
+# From the commit, not from the directory: a file that git ignores must not go online.
+git archive "$commit" public | tar -x -C "$tmp"
+echo "$commit" > "$tmp/public/version.txt"
+npx --no-install wrangler pages deploy "$tmp/public" --project-name "$project" --branch main \
   --commit-hash "$commit" --commit-message "Setup page $commit"

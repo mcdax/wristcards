@@ -83,7 +83,7 @@ test("nothing inline, nothing built from strings, nothing stored or logged", () 
 test("the fragment leaves the address bar before anything else runs", () => {
   const app = scripts[0].replace(/^\s*(\/\/.*)?\n/gm, "");
   const statements = app.split("\n").filter((line) => !line.startsWith("import "));
-  assert.equal(statements[0], "const code = takeFragment();");
+  assert.equal(statements[0], "Promise.resolve(takeFragment()).then(open);");
   assert.match(app, /function takeFragment\(\) \{\s+const \{ hash \} = location;\s+history\.replaceState\(null, "", location\.pathname\);\s+return hash;/);
 });
 

@@ -47,8 +47,9 @@ signing in on the watch works without it.
   [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for the current
   list of such services; that request contains nothing about you. As with every connection, these servers see the IP
   address of your watch or phone. The developer's server keeps no access log for this.
-- **How long:** only the watch that showed the code can fetch the message, once and for at most ten minutes. After that
-  the service deletes it from its active storage.
+- **How long:** only the watch that showed the code can fetch the message. The service deletes it from its active storage
+  when the watch has confirmed that it arrived or cancels the setup, and otherwise when the code expires, after at most
+  ten minutes.
 - **What may remain:** Cloudflare may keep backups for up to 30 days, and operational logs, which can include IP
   addresses, under its own policy. Such a backup can contain the encrypted message, but not its key.
 - **On your phone:** the setup page stores nothing and uses no cookies. Your browser may offer to save the password;

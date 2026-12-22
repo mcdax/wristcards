@@ -5,7 +5,9 @@ import { RELAYS } from "./config.js";
 import { checkFields, importKey, parseFragment, relayFor, seal, status, submit } from "./protocol.js";
 import { pickLocale, STRINGS } from "./strings.js";
 
-const code = takeFragment();
+// First thing: clean the address bar. The code goes straight to open(), which runs once this file has been evaluated;
+// no variable keeps it, because it contains the key.
+Promise.resolve(takeFragment()).then(open);
 
 const locale = pickLocale(navigator.languages ?? [navigator.language]);
 const text = STRINGS[locale];
@@ -37,7 +39,7 @@ const MESSAGES = {
 /**
  * The code in use while the form is shown; null before and after.
  * @type {{ relay: string, sid: string, key: CryptoKey, deadline: number, timer: number,
- *          envelope: Uint8Array<ArrayBuffer> | null, sending: boolean, failed: boolean } | null}
+ *          envelope: Uint8Array<ArrayBuffer> | null, sending: boolean, failed: boolean, abort: AbortController } | null}
  */
 let session = null;
 /** Counts the codes opened in this tab, so that a late answer for an older one changes nothing. */
@@ -63,10 +65,11 @@ function show(state) {
   if (state !== "loading") byId(message ? "message-title" : "setup-title").focus();
 }
 
-/** Drops the key, the sealed message and everything typed. */
+/** Drops the key, the sealed message and everything typed, and stops a request that is still sending it. */
 function clear() {
   if (session) {
     clearTimeout(session.timer);
+    session.abort.abort();
     session = null;
   }
   for (const input of Object.values(inputs)) input.value = "";
@@ -87,6 +90,8 @@ function finish(state) {
 function setSending(sending) {
   if (session) session.sending = sending;
   send.disabled = sending;
+  // Not disabled: that would drop the focus and confuse password managers.
+  for (const input of Object.values(inputs)) input.readOnly = sending;
   send.textContent = sending ? text.sending : text.send;
 }
 
@@ -112,7 +117,12 @@ function showProblems(problems) {
 }
 
 function expireIfDue() {
-  if (session && !session.sending && Date.now() >= session.deadline) finish("gone");
+  if (!session || session.sending) return;
+  const left = session.deadline - Date.now();
+  if (left <= 0) return finish("gone");
+  // A timer can also fire a moment early.
+  clearTimeout(session.timer);
+  session.timer = setTimeout(expireIfDue, left);
 }
 
 /** @param {string} hash */
@@ -134,7 +144,7 @@ async function start(hash) {
   const wait = answer.expiresIn * 1000;
   session = {
     relay, sid: fragment.sid, key, deadline: Date.now() + wait, timer: setTimeout(expireIfDue, wait),
-    envelope: null, sending: false, failed: false,
+    envelope: null, sending: false, failed: false, abort: new AbortController(),
   };
   show("form");
 }
@@ -154,7 +164,7 @@ async function onSubmit() {
   // Unchanged fields after a failed attempt: post the same bytes again, the first attempt may have arrived.
   const envelope = current.envelope ??= await seal(current.key, current.sid, values);
   if (session !== current) return;
-  const result = await submit(current.relay, current.sid, envelope);
+  const result = await submit(current.relay, current.sid, envelope, undefined, current.abort.signal);
   if (session !== current) return;
   const again = result === "busy" || (result === "offline" && !(current.failed && navigator.onLine));
   if (!again) return finish(result === "offline" ? "unavailable" : result);
@@ -197,5 +207,3 @@ addEventListener("pageshow", (event) => {
 addEventListener("hashchange", () => {
   if (location.hash) open(takeFragment());
 });
-
-open(code);
