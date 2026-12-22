@@ -218,8 +218,11 @@ internal class GradeBarGeometry(
     /** All buttons as one shape. */
     fun outline(): Path = Path().apply { for (i in 0 until count) addPath(path(i)) }
 
-    /** Outline of the room around the bar that takes taps for button [index] as well ([hit]); empty if there is none. */
-    fun tapExtraPath(index: Int): Path = Path().apply {
+    /**
+     * Outline of the room around the bar that takes taps for button [index] as well ([hit]); empty if there is none.
+     * On a round display it ends [inset] inside the bar's outer edge, so that a line along it stays on the display.
+     */
+    fun tapExtraPath(index: Int, inset: Float): Path = Path().apply {
         if (tapExtra <= 0) return@apply
         if (!round) {
             addRect(Rect(index * width / count, height - depth, (index + 1) * width / count, height - thickness))
@@ -230,10 +233,11 @@ internal class GradeBarGeometry(
         val first = index == 0
         val last = index == count - 1
         val near = radius - depth
+        val rim = outer - inset
         arc(near, if (first) beyond(start, near) else start, if (last) beyond(end, near) else end)
-        if (last) arc(outer, beyond(end, outer), end)
+        if (last) arc(rim, beyond(end, rim), end)
         arc(inner, end, start)
-        if (first) arc(outer, start, beyond(start, outer))
+        if (first) arc(rim, start, beyond(start, rim))
         close()
     }
 
@@ -396,8 +400,8 @@ internal fun GradeBar(
         modifier = Modifier.fillMaxSize().drawWithCache {
             val bar = gradeBarGeometry(spec, size.width, size.height)
             val paths = buttons.indices.map(bar::path)
-            val extraPaths = if (showTapExtra) buttons.indices.map(bar::tapExtraPath) else emptyList()
             val outline = Stroke(1.dp.toPx())
+            val extraPaths = if (showTapExtra) buttons.indices.map { bar.tapExtraPath(it, inset = outline.width) } else emptyList()
             // Text is measured at full size, fitted by its line boxes and laid out again at the size that fits.
             val sizes = labels.map { lines ->
                 lines.map { Size(measurer.measure(it.text, it.style, maxLines = 1, softWrap = false).size.width.toFloat(), it.style.fontSize.toPx()) }

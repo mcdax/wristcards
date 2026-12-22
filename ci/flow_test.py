@@ -819,7 +819,7 @@ def rating_nodes_apart():
 def image_above_thin_bar():
     # With a larger tap area the bar takes taps from further up than it is drawn. An image there still opens and
     # nothing is graded.
-    x, y = 268, 376  # 36 dp from the edge, in the middle of "Good"; the bar is drawn 24 dp high
+    x, y = 268, 364  # over "Good", in the room above the bar, which is drawn 24 dp high
     try:
         before, _ = device_revlog()
         # The answer is too short to reach the bar: more lines above the image, in the app's collection only.
@@ -846,7 +846,8 @@ def image_above_thin_bar():
         wait_for(r"^Image$", desc=True)
         bounds = [tuple(map(int, re.findall(r"\d+", n.get("bounds")))) for n in ui_tree().iter("node")
                   if n.get("content-desc") == "Image"][0]
-        if not (bounds[0] < x < bounds[2] and bounds[1] < y < bounds[3]):
+        # The UI tree shows a low image as 48 dp high; this one is drawn 40 dp high in the middle of that.
+        if not (bounds[0] < x < bounds[2] and bounds[1] + 8 < y < bounds[3] - 8):
             raise Failure(f"the image {bounds} does not reach the tap at {x},{y}; the step proves nothing")
         sh(f"input tap {x} {y}")
         wait_for(r"^✕$", timeout=5)  # the enlarged image
@@ -857,19 +858,16 @@ def image_above_thin_bar():
         set_settings()
 
 
-def no_buttons_double_tap():
-    # No buttons at all: the answer comes without them, and a double tap grades exactly once.
+def no_buttons():
+    # No buttons at all: the answer comes without them. ci/swipe_test.py has the double tap that grades it.
     try:
-        before, _ = device_revlog()
         set_settings('<string name="gradeButtons"></string><string name="doubleTap">GOOD</string>'
                      '<string name="swipeLeft">NONE</string><string name="swipeRight">NONE</string>')
         start("Spanish")
-        wait_for(r".")
+        wait_for(r"^the apple")
         sh("input tap 227 180")
+        wait_for(r"^la manzana")
         absent(r"^(Again|Hard|Good|Easy)", seconds=3)
-        sh("input tap 227 180; sleep 0.1; input tap 227 180")
-        wait_for(r"^Undo$", timeout=5, desc=True)
-        expect_one_more(before, 3)
     finally:
         set_settings()
 
@@ -1300,7 +1298,7 @@ step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_o
 step("only the chosen rating buttons, in the chosen order", chosen_buttons)
 step("rating buttons do not overlap for screen readers", rating_nodes_apart)
 step("an image right above the thin rating bar opens and grades nothing", image_above_thin_bar)
-step("without buttons a double tap grades exactly once", no_buttons_double_tap)
+step("without buttons the answer comes without them", no_buttons)
 step("rating buttons and their height are changed in the settings", rating_bar_settings)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)

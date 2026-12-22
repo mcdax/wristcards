@@ -17,6 +17,7 @@ Gestures are sent in one of two ways:
   events straight to the emulator's touchscreen device, timed by a script on the device and sent in one
   `adb shell` call. This is the same path a finger takes (kernel, input reader, dispatcher).
 """
+import math
 import os
 import re
 import shutil
@@ -42,6 +43,9 @@ PREFS_DOUBLE_TAP = PREFS.replace("</map>", "<string name=\"doubleTap\">HARD</str
 TAP_EXTRA = "<int name=\"gradeTapExtra\" value=\"12\" /></map>"
 PREFS_TAP_EXTRA = PREFS.replace("</map>", TAP_EXTRA)
 PREFS_TAP_EXTRA_DOUBLE_TAP = PREFS_DOUBLE_TAP.replace("</map>", TAP_EXTRA)
+# No rating buttons and no swipes, only the double tap.
+PREFS_NO_BUTTONS = PREFS_DOUBLE_TAP.replace("AGAIN", "NONE").replace("GOOD", "NONE").replace(
+    "</map>", "<string name=\"gradeButtons\"></string></map>")
 EXPECTED = {"back": "back", "good": "rate GOOD", "again": "rate AGAIN", "none": "none", "good+back": "rate GOOD+back",
             "reveal": "reveal", "hide": "hide", "hard": "rate HARD", "hard+reveal": "rate HARD+reveal",
             "button good": "button GOOD", "button easy": "button EASY"}
@@ -255,7 +259,7 @@ SDK = int(sh("getprop ro.build.version.sdk").strip())
 SLOW_INPUT = "app_process" in sh("cat /system/bin/input 2>/dev/null || true")
 EVDEV = Evdev() if os.environ.get("GESTURES", "evdev" if SLOW_INPUT else "input") == "evdev" else None
 for prefs_file, prefs in (("settings.xml", PREFS), ("settings-doubletap.xml", PREFS_DOUBLE_TAP),
-                          ("settings-tapextra.xml", PREFS_TAP_EXTRA),
+                          ("settings-nobuttons.xml", PREFS_NO_BUTTONS), ("settings-tapextra.xml", PREFS_TAP_EXTRA),
                           ("settings-tapextra-doubletap.xml", PREFS_TAP_EXTRA_DOUBLE_TAP)):
     subprocess.run(["adb", "-s", SERIAL, "shell",
                     f"cat > /data/local/tmp/{prefs_file}; chmod 644 /data/local/tmp/{prefs_file}"],
@@ -384,8 +388,19 @@ run("tap just above the bar", True, [ABOVE_BAR], "none")
 run("tap in the larger tap area", True, [ABOVE_BAR], "button good", prefs_file="settings-tapextra.xml")
 run("double tap in the larger tap area", True, [ABOVE_BAR, pause(0.1), ABOVE_BAR], "button good",
     prefs_file="settings-tapextra-doubletap.xml")
-# The larger tap area also reaches beyond the ends of the arc: 6 dp above the end of "Easy".
-ABOVE_END = tap(405, 308)
+
+
+def above_arc_end():
+    """A point 6 dp above the end of "Easy". The arc fits the space the app has: a status bar makes it smaller."""
+    width, height = (int(dp) * 2 for dp in re.search(r"-w(\d+)dp-h(\d+)dp-", sh("am get-config")).groups())
+    radius = min(width, height) / 2
+    r = radius * 0.86
+    angle = math.radians(62) + math.asin(12 / r)  # the arc ends 62 degrees from the bottom (GRADE_ARC_HALF)
+    return round(width / 2 + r * math.sin(angle)), round(454 - height / 2 + r * math.cos(angle))
+
+
+# The larger tap area also reaches beyond the ends of the arc.
+ABOVE_END = tap(*above_arc_end())
 run("tap above the end of the arc", True, [ABOVE_END], "none")
 run("tap above the end of the arc, larger tap area", True, [ABOVE_END], "button easy", prefs_file="settings-tapextra.xml")
 # Double tap to rate. The trailing right swipe from the middle tells which side is shown: it rates an answer and
@@ -393,6 +408,7 @@ run("tap above the end of the arc, larger tap area", True, [ABOVE_END], "button 
 TWICE = [tap(227, 180), pause(0.1), tap(227, 180)]
 run("double tap switched off", True, TWICE + [pause(1.2), swipe(230, 200, 445, 200, 150)], "good")
 run("double tap", True, TWICE, "hard", prefs_file="settings-doubletap.xml")
+run("double tap without buttons", True, TWICE, "hard", prefs_file="settings-nobuttons.xml")
 run("single tap", True, [tap(227, 180), pause(1.2), tap(227, 180)], "none", prefs_file="settings-doubletap.xml")
 run("tap that reveals is not the first", False, TWICE + [pause(1.2), swipe(230, 200, 445, 200, 150)], "good",
     prefs_file="settings-doubletap.xml")
