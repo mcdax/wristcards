@@ -52,6 +52,24 @@ end-to-end encrypted sign-in from the setup page on the phone to the watch. Prot
 | `relay/vectors-v1.txt`, `relay/tools/make-vectors.mjs` | Test vectors shared by relay, page and app, and their generator. |
 | `relay/tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
 
+The signed list of relays (`docs/relays-v1.txt` once published), its keys and scripts:
+[relay/MANIFEST.md](relay/MANIFEST.md).
+
+## Setup page (`setup-page/`)
+
+Not part of the app: the static page the watch's QR code opens on the phone. It encrypts the sign-in and sends it
+through the relay. No framework, no build step, nothing loaded from elsewhere. Tests and deployment:
+[setup-page/README.md](setup-page/README.md).
+
+| File | Purpose |
+|---|---|
+| `setup-page/public/app.js` | Takes the code out of the address bar, switches the states, handles the form. |
+| `setup-page/public/protocol.js` | The page's side of the protocol: parses the code, encrypts, sends, reads the status. No DOM. |
+| `setup-page/public/config.js`, `_headers` | Relay table, and the security headers that allow exactly those relays. |
+| `setup-page/public/strings.js` | Texts in the app's languages; field names and button names are the app's. |
+| `setup-page/deploy.sh`, `ci/setup_page_verify.sh` | Upload with the commit in `version.txt`; comparison of the live page with that commit. |
+| `ci/setup_send.mjs` | Sends a sign-in like the page, for the emulator test. |
+
 ## Rules
 
 The binding rules (core access, sync, rating, undo, masks, file access, swipe logic) are in

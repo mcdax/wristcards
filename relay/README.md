@@ -18,6 +18,7 @@ The protocol is specified in [PROTOCOL.md](PROTOCOL.md); this file covers the co
 | `vectors-v1.txt` | Test vectors shared with the setup page and the app ([PROTOCOL.md](PROTOCOL.md#10-test-vectors)). |
 | `tools/make-vectors.mjs` | Generates and checks `vectors-v1.txt` (test-only crypto in both directions). |
 | `tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
+| `tools/sign-relays.sh`, `tools/verify-relays.sh` | Sign and check the list of relays ([MANIFEST.md](MANIFEST.md)). |
 
 Plain JavaScript modules, no runtime dependencies. The development dependencies (`wrangler`, `vitest`,
 `@cloudflare/vitest-plugin`) are pinned to exact versions in `package.json` and `package-lock.json`.
@@ -92,6 +93,7 @@ Cloudflare Pages belong to PR 2.
    - Account · Account Settings · Read
    - User · User Details · Read
    - User · Memberships · Read
+   - Account · Cloudflare Pages · Edit, for the setup page ([setup-page/README.md](../setup-page/README.md#deploy))
 
    Account Resources: include only the Wristcards account; no zone resources. Not the "Edit Cloudflare
    Workers" template: it also grants KV, R2, Workers Tail and routes on zones, none of which the relay needs. If

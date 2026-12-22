@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Static phone page for \"Set up on phone\" of Wristcards for Anki",
+  "homepage": "https://wristcards-setup.pages.dev",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "engines": { "node": ">=22.19" },

@@ -1,0 +1,26 @@
+name: Verify setup page
+
+# Compares the live setup page with the repository, byte for byte (ci/setup_page_verify.sh): once a week and from the
+# Actions tab. Read-only, no secrets. A failure means that the page serves something else than the commit it names,
+# or a commit that is not on main. The weekly run starts once the repository variable SETUP_PAGE_LIVE is "true".
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || vars.SETUP_PAGE_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The whole history: the live page may be older than the tip of main.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: ci/setup_page_verify.sh

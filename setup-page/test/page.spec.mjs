@@ -1,27 +1,21 @@
 // The page as deployed (the files of public/ with the headers of _headers) in real browsers, with the real relay
 // Worker and a test watch behind it. The page's requests to its relay address are answered by the local relay.
 import { expect, test as base } from "@playwright/test";
-import { randomInt } from "node:crypto";
 import { RELAYS } from "../public/config.js";
 import { STRINGS } from "../public/strings.js";
-import { openWatch, startRelay, startWrangler } from "./watch.mjs";
+import { openWatch, randomIp } from "./watch.mjs";
 
 const RELAY = RELAYS.b;
 const EN = STRINGS.en;
 const ACCOUNT = { server: "https://marker-server.example/", user: "marker-user", password: "marker-password ✓ " };
 
 const test = base.extend({
-  servers: [async ({}, use) => {
-    const page = await startWrangler(["pages", "dev", "public"], "/");
-    const relay = await startRelay(page.base);
-    await use({ origin: page.base, relay: relay.base });
-    await Promise.all([page.stop(), relay.stop()]);
-  }, { scope: "worker", timeout: 90_000 }],
+  servers: [async ({}, use) => use({ origin: process.env.TEST_PAGE, relay: process.env.TEST_RELAY }), { scope: "worker" }],
 
   /** What stands between page and relay. `answer` may replace a request's answer; everything else reaches the relay. */
   net: [async ({ context, servers }, use) => {
     // The relay counts requests per client address: every test gets its own.
-    const ip = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`;
+    const ip = randomIp();
     const net = { requests: [], problems: [], answer: async (_route) => false };
     context.on("request", (request) => net.requests.push(request));
     context.on("console", (message) => net.problems.push(message.text()));
@@ -204,8 +198,9 @@ test("relay down, failing or refusing", async ({ page, context, watch, net, serv
   net.answer = async (route) => { await route.fulfill({ status: 429, headers: cors }); return true; };
   await send(page).click();
   await expect(page.locator("#form-problem")).toHaveText(`${EN.busyTitle} ${EN.busyText}`);
-  // An answer without CORS headers (an error page of the platform) is a network error for the page.
-  net.answer = async (route) => { await route.fulfill({ status: 503 }); return true; };
+  // An error page of the platform has no CORS headers: for the page that is a network error. (Playwright adds the
+  // headers to made-up answers, so the request fails here instead.)
+  net.answer = async (route) => { await route.abort("failed"); return true; };
   await send(page).click();
   await expect(page.locator("#form-problem")).toHaveText(EN.offline);
   await send(page).click();
