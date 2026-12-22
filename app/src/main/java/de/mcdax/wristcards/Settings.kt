@@ -52,7 +52,7 @@ data class AppSettings(
     val gradeButtons: List<Grade> = Grade.entries,
     // Height of the rating bar in dp, within GRADE_BAR_HEIGHTS
     val gradeBarHeight: Int = 35,
-    // How many dp above the bar as drawn taps still count for its buttons, within GRADE_TAP_EXTRAS
+    // How many dp around the bar as drawn taps still count for its buttons, within GRADE_TAP_EXTRAS
     val gradeTapExtra: Int = 0,
     // Words (Again/Hard/Good/Easy) on the buttons; off = only times or symbols
     val showButtonLabels: Boolean = true,
@@ -253,7 +253,7 @@ internal fun crownSteps(turned: Float, perStep: Float): Pair<Int, Float> {
 }
 
 /**
- * Settings of the debug extras for screenshots: [height] of the rating bar, [tapExtra] above it, [buttons] as stored (any other word, e.g.
+ * Settings of the debug extras for screenshots: [height] of the rating bar, [tapExtra] around it, [buttons] as stored (any other word, e.g.
  * "none", leaves no button), [swipes] false switches grading by swipe off. Null = as set.
  */
 internal fun AppSettings.withDebugExtras(height: Int?, buttons: String?, swipes: Boolean?, tapExtra: Int? = null): AppSettings = copy(

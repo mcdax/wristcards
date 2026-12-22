@@ -170,6 +170,8 @@
     <string name="tip_back_body">або натисніть кнопку «Назад»</string>
     <string name="tip_zoom_title">Торкніться зображення, щоб збільшити</string>
     <string name="tip_zoom_body">потім обертайте коронку для масштабу</string>
+    <string name="tip_buttons_title">Налаштуйте ці кнопки</string>
+    <string name="tip_buttons_body">Які, порядок, висота або без них</string>
     <string name="tip_complication_title">Картки до повторення на циферблаті</string>
     <string name="tip_complication_body">Довго утримуйте циферблат › Редагувати › Wristcards</string>
     <string name="tip_got_it">Зрозуміло</string>

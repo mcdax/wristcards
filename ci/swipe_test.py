@@ -44,7 +44,7 @@ PREFS_TAP_EXTRA = PREFS.replace("</map>", TAP_EXTRA)
 PREFS_TAP_EXTRA_DOUBLE_TAP = PREFS_DOUBLE_TAP.replace("</map>", TAP_EXTRA)
 EXPECTED = {"back": "back", "good": "rate GOOD", "again": "rate AGAIN", "none": "none", "good+back": "rate GOOD+back",
             "reveal": "reveal", "hide": "hide", "hard": "rate HARD", "hard+reveal": "rate HARD+reveal",
-            "button good": "button GOOD"}
+            "button good": "button GOOD", "button easy": "button EASY"}
 
 
 class AdbError(Exception):
@@ -384,6 +384,10 @@ run("tap just above the bar", True, [ABOVE_BAR], "none")
 run("tap in the larger tap area", True, [ABOVE_BAR], "button good", prefs_file="settings-tapextra.xml")
 run("double tap in the larger tap area", True, [ABOVE_BAR, pause(0.1), ABOVE_BAR], "button good",
     prefs_file="settings-tapextra-doubletap.xml")
+# The larger tap area also reaches beyond the ends of the arc: 6 dp above the end of "Easy".
+ABOVE_END = tap(405, 308)
+run("tap above the end of the arc", True, [ABOVE_END], "none")
+run("tap above the end of the arc, larger tap area", True, [ABOVE_END], "button easy", prefs_file="settings-tapextra.xml")
 # Double tap to rate. The trailing right swipe from the middle tells which side is shown: it rates an answer and
 # reveals a question.
 TWICE = [tap(227, 180), pause(0.1), tap(227, 180)]

@@ -161,6 +161,8 @@
     <string name="tip_back_body">或按返回键</string>
     <string name="tip_zoom_title">点按图片放大</string>
     <string name="tip_zoom_body">然后转动表冠缩放</string>
+    <string name="tip_buttons_title">可自定义这些按钮</string>
+    <string name="tip_buttons_body">种类、顺序、高度，或全部关闭</string>
     <string name="tip_complication_title">在表盘上显示待复习卡片</string>
     <string name="tip_complication_body">长按表盘 › 编辑 › Wristcards</string>
     <string name="tip_got_it">知道了</string>

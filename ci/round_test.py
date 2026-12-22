@@ -69,6 +69,8 @@ SCREENS = [
     {"name": "tip zoom", "deck": "Physics", "tips": ["zoom"], "hints_seen": True,
      "steps": [["tap", 0.5, 0.4], ["tap_text", "^Good"], ["sleep", 1.0], ["tap", 0.5, 0.4]],
      "shows": r"^Tap image to enlarge"},
+    {"name": "tip buttons", "deck": "Spanish", "tips": ["buttons"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]],
+     "shows": r"^Customize these buttons"},
     {"name": "tip complication", "tips": ["complication"], "hints_seen": True, "steps": [],
      "shows": r"^Due cards on your watch face"},
 ]

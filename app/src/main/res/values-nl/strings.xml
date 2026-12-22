@@ -164,6 +164,8 @@
     <string name="tip_back_body">of druk op de terugknop</string>
     <string name="tip_zoom_title">Tik op de afbeelding om te vergroten</string>
     <string name="tip_zoom_body">draai dan de kroon om te zoomen</string>
+    <string name="tip_buttons_title">Pas deze knoppen aan</string>
+    <string name="tip_buttons_body">Welke, volgorde, hoogte of geen</string>
     <string name="tip_complication_title">Kaarten voor vandaag op je wijzerplaat</string>
     <string name="tip_complication_body">Wijzerplaat lang indrukken › Bewerken › Wristcards</string>
     <string name="tip_got_it">Begrepen</string>

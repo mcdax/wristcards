@@ -161,6 +161,8 @@
     <string name="tip_back_body">或按返回鍵</string>
     <string name="tip_zoom_title">輕觸圖片放大</string>
     <string name="tip_zoom_body">然後轉動錶冠縮放</string>
+    <string name="tip_buttons_title">可自訂這些按鈕</string>
+    <string name="tip_buttons_body">種類、順序、高度，或全部關閉</string>
     <string name="tip_complication_title">在錶面上顯示待複習卡片</string>
     <string name="tip_complication_body">長按錶面 › 編輯 › Wristcards</string>
     <string name="tip_got_it">知道了</string>

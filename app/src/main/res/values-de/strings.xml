@@ -164,6 +164,8 @@
     <string name="tip_back_body">oder die Zurück-Taste drücken</string>
     <string name="tip_zoom_title">Bild antippen zum Vergrößern</string>
     <string name="tip_zoom_body">dann die Krone drehen zum Zoomen</string>
+    <string name="tip_buttons_title">Diese Knöpfe kannst du anpassen</string>
+    <string name="tip_buttons_body">Auswahl, Reihenfolge, Höhe oder ganz aus</string>
     <string name="tip_complication_title">Fällige Karten auf dem Zifferblatt</string>
     <string name="tip_complication_body">Zifferblatt lange drücken › Bearbeiten › Wristcards</string>
     <string name="tip_got_it">Verstanden</string>

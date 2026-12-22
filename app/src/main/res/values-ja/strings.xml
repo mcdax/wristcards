@@ -161,6 +161,8 @@
     <string name="tip_back_body">または戻るボタンを押す</string>
     <string name="tip_zoom_title">画像をタップで拡大</string>
     <string name="tip_zoom_body">リューズを回してズーム</string>
+    <string name="tip_buttons_title">ボタンはカスタマイズできます</string>
+    <string name="tip_buttons_body">種類、順序、高さ、すべてオフ</string>
     <string name="tip_complication_title">文字盤に期限のカードを表示</string>
     <string name="tip_complication_body">文字盤を長押し › 編集 › Wristcards</string>
     <string name="tip_got_it">OK</string>

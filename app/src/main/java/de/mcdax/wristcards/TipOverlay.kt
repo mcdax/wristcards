@@ -271,8 +271,9 @@ internal class TipGeometry(val ring: Rect?, val text: Rect?, val anchor: Rect?, 
 /**
  * A tip to show: what it points at, its text and drawing. [highlight] is ringed, [sharp] kept sharp and undimmed
  * (both target keys, see [tipTarget]); the tip waits until they are laid out. [anchor] reserves an area of the
- * screen (fractions of its height, top to bottom) for the [decoration] when there is no target. [onBack] null:
- * the screen routes back itself (study view, see ReviewScreen).
+ * screen (fractions of its height, top to bottom) for the [decoration] when there is no target. [cutout]: a shape
+ * of the screen that stays sharp instead of a target. [onBack] null: the screen routes back itself (study view, see
+ * ReviewScreen).
  */
 internal class TipFrame(
     val tip: Tip,
@@ -282,6 +283,7 @@ internal class TipFrame(
     val strongDim: Boolean = false,
     val gapAbove: Dp = 10.dp,
     val anchor: ClosedFloatingPointRange<Float>? = null,
+    val cutout: (androidx.compose.ui.unit.Density.(Size) -> Path)? = null,
     val onDismiss: () -> Unit,
     val onBack: (() -> Unit)? = onDismiss,
     val action: TipAction? = null,
@@ -323,7 +325,7 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
         val layout = if (showing && frame != null) {
             tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density, needed)
         } else null
-        val sharp = layout?.hole
+        val sharp = layout?.let { l -> l.hole?.let { roundRectPath(it, corner) } ?: frame?.cutout?.invoke(density, area) }
         Box(
             Modifier
                 .fillMaxSize()
@@ -340,7 +342,7 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
                         layer.renderEffect = blur
                     }
                     drawLayer(layer)
-                    if (sharp != null) clipPath(roundRectPath(sharp, corner)) { this@drawWithContent.drawContent() }
+                    if (sharp != null) clipPath(sharp) { this@drawWithContent.drawContent() }
                 },
         ) {
             CompositionLocalProvider(LocalTipTargets provides targets) { content() }
@@ -350,6 +352,7 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
                 TipOverlay(
                     frame,
                     layout!!,
+                    sharp,
                     onTarget = { long -> if (long) ringTarget?.longPress() else ringTarget?.tap() },
                     onNeeded = { needed = it },
                 )
@@ -405,13 +408,12 @@ private fun tipLayout(
     }
 
 @Composable
-private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Boolean) -> Unit, onNeeded: (Float) -> Unit) {
+private fun TipOverlay(frame: TipFrame, layout: TipLayout, sharp: Path?, onTarget: (long: Boolean) -> Unit, onNeeded: (Float) -> Unit) {
     val c = LocalAnkiColors.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current
     val round = config.isScreenRound
     val ringRect = layout.ring
-    val hole = layout.hole
     val cornerPx = with(density) { frame.corner.toPx() }
     // Android 11 has no blur behind the tip: a darker scrim keeps the text readable there.
     val dim = when {
@@ -473,7 +475,7 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, onTarget: (long: Bool
             }
             .drawBehind {
                 val scrim = Color.Black.copy(alpha = dim)
-                if (hole != null) clipPath(roundRectPath(hole, cornerPx), ClipOp.Difference) { drawRect(scrim) } else drawRect(scrim)
+                if (sharp != null) clipPath(sharp, ClipOp.Difference) { drawRect(scrim) } else drawRect(scrim)
                 if (ringRect != null) drawRing(ringRect, cornerPx, c.accent)
                 frame.decoration(this, TipGeometry(ringRect, textRect, anchor, round, phase()))
             },
@@ -922,6 +924,25 @@ internal fun complicationTip(due: Int, onDismiss: () -> Unit): TipFrame {
             }
             TipTitle(stringResource(R.string.tip_complication_title))
             TipLine(stringResource(R.string.tip_complication_body))
+        },
+    )
+}
+
+/** Tip 7, answer side: the rating buttons of [spec] stay sharp, with where to set them up above them. */
+@Composable
+internal fun buttonsTip(spec: GradeBarSpec, onDismiss: () -> Unit): TipFrame {
+    val where = stringResource(R.string.tip_settings_path, stringResource(R.string.settings), stringResource(R.string.page_rating))
+    return TipFrame(
+        tip = Tip.BUTTONS,
+        anchor = (1f - gradeBarClearance(spec).value / LocalConfiguration.current.screenHeightDp)..1f,
+        cutout = { size -> gradeBarGeometry(spec, size.width, size.height).outline() },
+        onDismiss = onDismiss,
+        onBack = null,
+        texts = {
+            TipTitle(stringResource(R.string.tip_buttons_title))
+            // Where before what: with a large font on a small display the last line may have to be scrolled to.
+            TipLine(where)
+            TipLine(stringResource(R.string.tip_buttons_body), small = true)
         },
     )
 }

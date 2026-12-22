@@ -161,6 +161,8 @@
     <string name="tip_back_body">또는 뒤로 버튼을 누르세요</string>
     <string name="tip_zoom_title">이미지를 탭하여 확대</string>
     <string name="tip_zoom_body">그다음 크라운을 돌려 확대/축소</string>
+    <string name="tip_buttons_title">버튼을 원하는 대로 바꾸세요</string>
+    <string name="tip_buttons_body">종류, 순서, 높이, 모두 끄기</string>
     <string name="tip_complication_title">시계 화면에 복습할 카드 표시</string>
     <string name="tip_complication_body">시계 화면 길게 누르기 › 편집 › Wristcards</string>
     <string name="tip_got_it">확인</string>

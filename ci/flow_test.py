@@ -606,6 +606,7 @@ def absent(pattern, seconds=3, desc=False):
 DECK_TIP = r"^Tap a deck to study"
 SWIPE_TIP = r"^Swipe to grade"
 BACK_TIP = r"^Swipe from the left edge"
+BUTTONS_TIP = r"^Customize these buttons"
 COMPLICATION_TIP = r"^Due cards on your watch face"
 EXIT_TOAST = r"^Go back once more to exit"
 
@@ -672,6 +673,18 @@ def tip_tap_stays_on_tip():
         count, _ = device_revlog()
         if count != before:
             raise Failure(f"the tap on the tip graded: the review log went from {before} to {count} entries")
+        # Same on the tip about these buttons, which keeps them in view.
+        set_tips(unseen=("buttons",))
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        tip_up(BUTTONS_TIP)
+        tap(good)
+        wait_for(r"^Again")
+        absent(BUTTONS_TIP, seconds=1)
+        count, _ = device_revlog()
+        if count != before:
+            raise Failure(f"the tap on the tip about the buttons graded: {before} to {count} entries")
         # Same on the question side: a tap on the back tip neither reveals the answer nor goes back.
         set_tips(unseen=("back",))
         start("Spanish")

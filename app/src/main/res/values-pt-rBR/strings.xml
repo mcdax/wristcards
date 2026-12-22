@@ -166,6 +166,8 @@
     <string name="tip_back_body">ou pressione o botão voltar</string>
     <string name="tip_zoom_title">Toque na imagem para ampliar</string>
     <string name="tip_zoom_body">depois gire a coroa para dar zoom</string>
+    <string name="tip_buttons_title">Personalize estes botões</string>
+    <string name="tip_buttons_body">Quais, ordem, altura ou nenhum</string>
     <string name="tip_complication_title">Cartões pendentes no mostrador</string>
     <string name="tip_complication_body">Pressione e segure o mostrador › Editar › Wristcards</string>
     <string name="tip_got_it">Entendi</string>

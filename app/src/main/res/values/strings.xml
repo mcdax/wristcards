@@ -176,6 +176,8 @@
     <string name="tip_back_body">or press the back button</string>
     <string name="tip_zoom_title">Tap image to enlarge</string>
     <string name="tip_zoom_body">then turn the crown to zoom</string>
+    <string name="tip_buttons_title">Customize these buttons</string>
+    <string name="tip_buttons_body">Which ones, order, height, or none</string>
     <string name="tip_complication_title">Due cards on your watch face</string>
     <string name="tip_complication_body">Long-press the watch face › Edit › Wristcards</string>
     <string name="tip_got_it">Got it</string>

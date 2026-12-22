@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -96,6 +97,21 @@ class GradeBarTest {
             val beyond = if (bar.round) bar.at(5f, end + 0.5f) else Offset(5f, bar.height - end - 0.5f)
             assertTrue(bar.name, bar.hit(inside) != null)
             assertNull(bar.name, bar.hit(beyond))
+        }
+    }
+
+    @Test fun `on round displays the tap area also grows beyond both ends of the arc`() {
+        for (extra in extras) for (bar in bars(extra).filter { it.round }) for (fromEdge in listOf(1f, bar.thickness - 0.5f, bar.thickness + extra - 0.5f)) {
+            val r = bar.width / 2 - fromEdge
+            // As many dp at every depth: the limit runs parallel to the end of the bar.
+            fun angle(beyond: Float) = 62f + Math.toDegrees(asin(beyond / r.toDouble())).toFloat()
+            for ((side, button) in listOf(-1 to 0, 1 to bar.count - 1)) {
+                val name = "${bar.name} extra=$extra side=$side fromEdge=$fromEdge"
+                val inside = bar.at(side * angle(extra - 0.3f), fromEdge)
+                assertEquals(name, button, bar.hit(inside))
+                assertNull(name, bar.hit(bar.at(side * angle(extra + 0.3f), fromEdge)))
+                if (extra > 0) assertTrue(name, !bar.drawnAt(inside.x, inside.y))
+            }
         }
     }
 

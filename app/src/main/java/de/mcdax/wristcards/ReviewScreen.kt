@@ -400,7 +400,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val tipReady = previewCard == null && session.loaded && current != null && !session.busy && zoomed == null && session.error == null
     val tipCandidate = when {
         !tipReady -> null
-        revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, tipInVisit = tipDoneOnSide || shownTip != null)
+        revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, settings.gradeButtons.isNotEmpty(), tipInVisit = tipDoneOnSide || shownTip != null)
         else -> Tips.question(tipsSeen, undoShown, tipInVisit = tipDoneOnSide || shownTip != null)
     }
     LaunchedEffect(tipCandidate) {
@@ -412,6 +412,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         Tip.UNDO -> undoTip(::dismissTip)
         Tip.BACK -> backTip(::dismissTip)
         Tip.ZOOM -> zoomTip(::dismissTip)
+        Tip.BUTTONS -> buttonsTip(gradeBarSpec(settings), ::dismissTip)
         else -> null
     }
     val tipOnScreen = activeTip != null && tipVisible

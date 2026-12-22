@@ -166,6 +166,8 @@
     <string name="tip_back_body">ou appuyez sur le bouton retour</string>
     <string name="tip_zoom_title">Touchez l\'image pour l\'agrandir</string>
     <string name="tip_zoom_body">puis tournez la couronne pour zoomer</string>
+    <string name="tip_buttons_title">Personnalisez ces boutons</string>
+    <string name="tip_buttons_body">Choix, ordre, hauteur, ou aucun</string>
     <string name="tip_complication_title">Cartes à réviser sur votre cadran</string>
     <string name="tip_complication_body">Appui long sur le cadran › Modifier › Wristcards</string>
     <string name="tip_got_it">Compris</string>

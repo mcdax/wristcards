@@ -166,6 +166,8 @@
     <string name="tip_back_body">o pulsa el botón de retroceso</string>
     <string name="tip_zoom_title">Toca la imagen para ampliarla</string>
     <string name="tip_zoom_body">luego gira la corona para hacer zoom</string>
+    <string name="tip_buttons_title">Personaliza estos botones</string>
+    <string name="tip_buttons_body">Cuáles, orden, altura o ninguno</string>
     <string name="tip_complication_title">Tarjetas pendientes en tu esfera</string>
     <string name="tip_complication_body">Mantén pulsada la esfera › Editar › Wristcards</string>
     <string name="tip_got_it">Entendido</string>

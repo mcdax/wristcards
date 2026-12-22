@@ -49,9 +49,11 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sign
 import kotlin.math.sin
 
 /** Half of the arc the rating bar takes on a round display, in degrees to each side of the lowest point. */
@@ -71,7 +73,7 @@ private const val LABEL_PADDING = 1.5f
 
 /**
  * What the bar looks like, apart from the display's size: [count] buttons, [height] dp from the edge inwards, and
- * [tapExtra] dp further inwards that take taps too.
+ * [tapExtra] dp around them that take taps too: further inwards, and on a round display beyond the arc's two ends.
  */
 internal data class GradeBarSpec(val count: Int, val height: Int, val round: Boolean, val tapExtra: Int = 0)
 
@@ -93,7 +95,7 @@ internal class GradeBarGeometry(
     val round: Boolean,
     val count: Int,
     val thickness: Float,
-    tapExtra: Float,
+    private val tapExtra: Float,
     minNodeDepth: Float,
 ) {
     private val radius = minOf(width, height) / 2
@@ -115,7 +117,13 @@ internal class GradeBarGeometry(
         return Offset(cx + r * sin(a), cy + r * cos(a))
     }
 
-    /** The button a tap at ([x], [y]) belongs to, or null. Reaches as much further inwards than the bar as is set. */
+    /** The angle [side] of a line that runs [tapExtra] beyond an end of the arc and parallel to it, at radius [r]. */
+    private fun beyond(side: Float, r: Float) = side + sign(side) * asin((tapExtra / r).coerceAtMost(1f)) * 180 / PI.toFloat()
+
+    /**
+     * The button a tap at ([x], [y]) belongs to, or null. Reaches as much further than the bar as is set: inwards, and
+     * on a round display also up from the arc's ends, to the outermost buttons.
+     */
     fun hit(x: Float, y: Float): Int? {
         if (count == 0) return null
         if (!round) {
@@ -124,15 +132,18 @@ internal class GradeBarGeometry(
         }
         val dx = x - cx
         val dy = y - cy
-        if (hypot(dx, dy) < radius - depth) return null
-        val angle = atan2(dx, dy) * 180 / PI.toFloat()
-        if (angle < -GRADE_ARC_HALF || angle > GRADE_ARC_HALF) return null
+        val r = hypot(dx, dy)
+        if (r < radius - depth) return null
+        val angle = angle(dx, dy)
+        if (abs(angle) > beyond(GRADE_ARC_HALF, r)) return null
         return ((angle + GRADE_ARC_HALF) / (2 * GRADE_ARC_HALF) * count).toInt().coerceIn(0, count - 1)
     }
 
-    /** Whether a tap at ([x], [y]) that [hit] gives to a button is on the bar as drawn, not in the room above it. */
+    private fun angle(dx: Float, dy: Float) = atan2(dx, dy) * 180 / PI.toFloat()
+
+    /** Whether a tap at ([x], [y]) that [hit] gives to a button is on the bar as drawn, not in the room around it. */
     fun drawnAt(x: Float, y: Float): Boolean =
-        if (round) hypot(x - cx, y - cy) >= inner else y >= height - thickness
+        if (round) hypot(x - cx, y - cy) >= inner && abs(angle(x - cx, y - cy)) <= GRADE_ARC_HALF else y >= height - thickness
 
     /** Middle of button [index] as drawn; its label is centred here. */
     fun centre(index: Int): Offset =
@@ -194,26 +205,42 @@ internal class GradeBarGeometry(
     }
 
     /** Outline of button [index]. */
-    fun path(index: Int): Path = piece(index, 0f, thickness)
+    fun path(index: Int): Path = Path().apply {
+        if (round) {
+            arc(outer, startAngle(index), endAngle(index))
+            arc(inner, endAngle(index), startAngle(index))
+            close()
+        } else {
+            addRect(Rect(index * width / count, height - thickness, (index + 1) * width / count, height))
+        }
+    }
 
-    /** Outline of the room further inwards that takes taps for button [index] as well; empty if there is none. */
-    fun tapExtraPath(index: Int): Path = if (depth > thickness) piece(index, thickness, depth) else Path()
+    /** All buttons as one shape. */
+    fun outline(): Path = Path().apply { for (i in 0 until count) addPath(path(i)) }
 
-    /** Button [index]'s piece of the display between [from] and [to] inwards from the edge. */
-    private fun piece(index: Int, from: Float, to: Float): Path = Path().apply {
+    /** Outline of the room around the bar that takes taps for button [index] as well ([hit]); empty if there is none. */
+    fun tapExtraPath(index: Int): Path = Path().apply {
+        if (tapExtra <= 0) return@apply
         if (!round) {
-            addRect(Rect(index * width / count, height - to, (index + 1) * width / count, height - from))
+            addRect(Rect(index * width / count, height - depth, (index + 1) * width / count, height - thickness))
             return@apply
         }
-        val far = minOf(outer, radius - from)
-        val near = radius - to
-        // Compose counts angles clockwise from the right, this class counter-clockwise from the bottom.
-        val start = 90 - startAngle(index)
-        val sweep = startAngle(index) - endAngle(index)
-        arcTo(Rect(Offset(cx, cy), far), start, sweep, forceMoveTo = true)
-        arcTo(Rect(Offset(cx, cy), near), start + sweep, -sweep, forceMoveTo = false)
+        val start = startAngle(index)
+        val end = endAngle(index)
+        val first = index == 0
+        val last = index == count - 1
+        val near = radius - depth
+        arc(near, if (first) beyond(start, near) else start, if (last) beyond(end, near) else end)
+        if (last) arc(outer, beyond(end, outer), end)
+        arc(inner, end, start)
+        if (first) arc(outer, start, beyond(start, outer))
         close()
     }
+
+    /** Adds the arc at radius [r] from angle [from] to [to], joined to what the path has so far by a straight line. */
+    private fun Path.arc(r: Float, from: Float, to: Float) =
+        // Compose counts angles clockwise from the right, this class counter-clockwise from the bottom.
+        arcTo(Rect(Offset(cx, cy), r), 90 - from, from - to, forceMoveTo = isEmpty)
 }
 
 private const val LABEL_MIN_SCALE = 0.2f
@@ -259,7 +286,7 @@ internal fun rememberPressedGrade(): MutableState<Int?> = remember { mutableStat
  * Taps on the rating bar, for the container of everything the bar lies on. Touches are left alone until a tap is
  * complete: scrolling and swiping that start on the bar still reach the card. On the bar as drawn the container looks
  * at them before the content does, so a tap never reaches an image or a link behind the bar. In the invisible room
- * above it, it looks after the content: an image, a sound or a link there takes its own taps, and only a tap nobody
+ * around it, it looks after the content: an image, a sound or a link there takes its own taps, and only a tap nobody
  * took counts for the button. [onTap] gets the button's position.
  */
 internal fun Modifier.gradeBarTaps(spec: GradeBarSpec, enabled: Boolean, pressed: MutableState<Int?>, onTap: (Int) -> Unit): Modifier = composed {
@@ -302,7 +329,7 @@ internal fun Modifier.gradeBarTaps(spec: GradeBarSpec, enabled: Boolean, pressed
  * The rating bar over the whole display: [buttons] from left to right, the word bold and the next interval below it.
  * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
  * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
- * otherwise invisible room above the bar that takes taps (for its setting).
+ * otherwise invisible room around the bar that takes taps (for its setting).
  */
 @Composable
 internal fun GradeBar(

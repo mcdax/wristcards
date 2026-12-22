@@ -164,6 +164,8 @@
     <string name="tip_back_body">veya geri düğmesine basın</string>
     <string name="tip_zoom_title">Büyütmek için resme dokunun</string>
     <string name="tip_zoom_body">ardından yakınlaştırmak için kurmayı çevirin</string>
+    <string name="tip_buttons_title">Bu düğmeleri özelleştirin</string>
+    <string name="tip_buttons_body">Hangileri, sıra, yükseklik veya hiçbiri</string>
     <string name="tip_complication_title">Kadranınızda tekrar edilecek kartlar</string>
     <string name="tip_complication_body">Kadrana uzun basın › Düzenle › Wristcards</string>
     <string name="tip_got_it">Anladım</string>

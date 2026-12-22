@@ -166,6 +166,8 @@
     <string name="tip_back_body">o premi il tasto Indietro</string>
     <string name="tip_zoom_title">Tocca l\'immagine per ingrandirla</string>
     <string name="tip_zoom_body">poi ruota la corona per lo zoom</string>
+    <string name="tip_buttons_title">Personalizza questi pulsanti</string>
+    <string name="tip_buttons_body">Quali, ordine, altezza o nessuno</string>
     <string name="tip_complication_title">Carte da ripassare sul quadrante</string>
     <string name="tip_complication_body">Tieni premuto il quadrante › Modifica › Wristcards</string>
     <string name="tip_got_it">Ho capito</string>

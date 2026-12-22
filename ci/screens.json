@@ -1065,6 +1065,26 @@
       ]
     },
     {
+      "name": "tip buttons",
+      "group": "tips",
+      "deck": "Spanish",
+      "tips": [
+        "buttons"
+      ],
+      "hints_seen": true,
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ],
+        [
+          "sleep",
+          1.5
+        ]
+      ]
+    },
+    {
       "name": "tip complication",
       "group": "tips",
       "tips": [

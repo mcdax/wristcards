@@ -170,6 +170,8 @@
     <string name="tip_back_body">lub naciśnij przycisk Wstecz</string>
     <string name="tip_zoom_title">Dotknij obrazu, aby go powiększyć</string>
     <string name="tip_zoom_body">potem obróć koronkę, aby przybliżyć</string>
+    <string name="tip_buttons_title">Dostosuj te przyciski</string>
+    <string name="tip_buttons_body">Wybór, kolejność, wysokość lub brak</string>
     <string name="tip_complication_title">Karty do powtórki na tarczy zegarka</string>
     <string name="tip_complication_body">Przytrzymaj tarczę › Edytuj › Wristcards</string>
     <string name="tip_got_it">Rozumiem</string>
