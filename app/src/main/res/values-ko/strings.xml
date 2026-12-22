@@ -10,6 +10,7 @@
     <string name="show_more">추가 내용 보기</string>
     <string name="rating_failed">평가 실패</string>
     <string name="upload_required">전체 업로드가 필요하여 중단했습니다. 컴퓨터에서 확인하세요.</string>
+    <string name="sync_error_endpoint_switch">서버가 동기화를 다른 주소로 옮기려고 했습니다. 동기화를 중단했습니다.</string>
     <string name="unknown_sync">알 수 없는 동기화 결과: %1$s</string>
 
     <string name="settings">설정</string>
@@ -92,6 +93,11 @@
     <string name="hide_password">비밀번호 숨기기</string>
     <string name="sign_in">로그인</string>
     <string name="signing_in">로그인 중…</string>
+    <string name="sign_in_error_address">서버 주소가 올바르지 않습니다. 확인한 후 다시 시도하세요.</string>
+    <string name="sign_in_error_credentials">사용자 이름 또는 비밀번호가 잘못되었습니다.</string>
+    <string name="sign_in_error_connection">서버에 연결할 수 없습니다. 주소, 연결 상태, 인증서를 확인하세요.</string>
+    <string name="sign_in_error_server">서버에서 오류가 발생했습니다. 주소를 확인하거나 앱을 업데이트하거나 나중에 다시 시도하세요.</string>
+    <string name="sign_in_error_other">로그인하지 못했습니다. 다시 시도하세요.</string>
     <string name="sign_out">로그아웃</string>
     <string name="account_signed_in_as">%2$s의 %1$s</string>
     <string name="account_built_in">내장 계정</string>

@@ -10,6 +10,7 @@
     <string name="show_more">Mostra extra</string>
     <string name="rating_failed">Valutazione non riuscita</string>
     <string name="upload_required">Caricamento completo necessario — interrotto. Controlla sul computer.</string>
+    <string name="sync_error_endpoint_switch">Il server ha cercato di spostare la sincronizzazione a un altro indirizzo. Sincronizzazione interrotta.</string>
     <string name="unknown_sync">Risultato di sincronizzazione sconosciuto: %1$s</string>
 
     <string name="settings">Impostazioni</string>
@@ -94,6 +95,11 @@
     <string name="hide_password">Nascondi password</string>
     <string name="sign_in">Accedi</string>
     <string name="signing_in">Accesso…</string>
+    <string name="sign_in_error_address">L\'indirizzo del server non è valido. Controllalo e riprova.</string>
+    <string name="sign_in_error_credentials">Nome utente o password errati.</string>
+    <string name="sign_in_error_connection">Impossibile raggiungere il server. Controlla indirizzo, connessione e certificato.</string>
+    <string name="sign_in_error_server">Il server ha segnalato un errore. Controlla l\'indirizzo, aggiorna l\'app o riprova più tardi.</string>
+    <string name="sign_in_error_other">Accesso non riuscito. Riprova.</string>
     <string name="sign_out">Esci</string>
     <string name="account_signed_in_as">%1$s su %2$s</string>
     <string name="account_built_in">Account integrato</string>

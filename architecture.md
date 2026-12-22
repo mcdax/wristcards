@@ -15,6 +15,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `CardCss.kt` | Text colors, sizes and decorations from inline styles and the note type's CSS, readable on the dark display. Pure functions, covered by the JVM tests. |
 | | `Media.kt` | `CardImages` (decoding, masks, native IO, LRU cache), `CardAudio` (playback, headphone rules). |
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
+| | `SyncUrl.kt`, `SignInError.kt` | Sign-in: policy for the server address (`checkSyncUrl`, stricter for an address from the phone than for one typed on the watch, `plainHttpAllowed`), `endpointSwitchAllowed` (whether a new address the server names during sync is kept: only the same server or AnkiWeb's own hosts) and error classes instead of raw messages on screen and in the log. Pure functions, covered by the JVM tests. |
 | State | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
 | UI | `MainActivity.kt` | Activity, touch interception for the right swipe (`dispatchTouchEvent`), constants of the swipe logic. |
 | | `Orientation.kt` | Orientation the activity requests, from "Lock orientation" and the system's auto-rotate. Pure function, covered by the JVM tests. |
@@ -29,6 +30,20 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |
 | | `FlatTransformation.kt`, `ScrollBar.kt` | Lists without edge effects and a straight scroll bar on displays that are not round. |
 | | `DueComplication.kt` | Watch-face complication (stored numbers, fresh while the app is running, at the next visible intraday count change, after 2 h or once the Anki day rolls over). |
+
+## Setup relay (`relay/`)
+
+Not part of the app: a Cloudflare Worker (plain JavaScript) for "Set up on phone" (issue #69). It passes one
+end-to-end encrypted sign-in from the setup page on the phone to the watch. Protocol:
+[relay/PROTOCOL.md](relay/PROTOCOL.md); code, tests and deployment: [relay/README.md](relay/README.md).
+
+| File | Purpose |
+|---|---|
+| `relay/src/index.js` | Front Worker: routing, validation, CORS, rate limits, token check, reading the POST body. |
+| `relay/src/session.js` | Durable Object `SetupSession`: one session, the watch's WebSocket, expiry. |
+| `relay/src/protocol.js` | Constants and small helpers (canonical base64url, session id from the token, capped body reader). |
+| `relay/vectors-v1.txt`, `relay/tools/make-vectors.mjs` | Test vectors shared by relay, page and app, and their generator. |
+| `relay/tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
 
 ## Rules
 

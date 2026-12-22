@@ -367,14 +367,18 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                     busy = true
                     error = null
                     scope.launch {
-                        when (val r = repo.signIn(server, user.trim(), password)) {
+                        val r = repo.signIn(server, user.trim(), password, SyncUrlMode.MANUAL)
+                        when (r) {
                             SyncResult.Ok -> onDone()
                             is SyncResult.Failed -> error = r.message
                             // Nothing is synced at sign-in; the prompt comes at the next sync.
                             SyncResult.NeedsFullDownload -> onDone()
                         }
-                        password = ""
-                        showPassword = false
+                        // Kept only when nothing was sent (refused address): then only the address needs fixing.
+                        if (!(r is SyncResult.Failed && r.keepPassword)) {
+                            password = ""
+                            showPassword = false
+                        }
                         account = repo.account
                         busy = false
                     }

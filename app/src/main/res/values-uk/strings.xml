@@ -10,6 +10,7 @@
     <string name="show_more">Показати додаток</string>
     <string name="rating_failed">Не вдалося оцінити</string>
     <string name="upload_required">Потрібне повне вивантаження — зупинено. Перевірте на комп\'ютері.</string>
+    <string name="sync_error_endpoint_switch">Сервер спробував перенести синхронізацію на іншу адресу. Синхронізацію зупинено.</string>
     <string name="unknown_sync">Невідомий результат синхронізації: %1$s</string>
 
     <string name="settings">Налаштування</string>
@@ -95,6 +96,11 @@
     <string name="hide_password">Приховати пароль</string>
     <string name="sign_in">Увійти</string>
     <string name="signing_in">Вхід…</string>
+    <string name="sign_in_error_address">Неправильна адреса сервера. Перевірте її та спробуйте ще раз.</string>
+    <string name="sign_in_error_credentials">Неправильне ім\'я користувача або пароль.</string>
+    <string name="sign_in_error_connection">Сервер недоступний. Перевірте адресу, підключення до мережі та сертифікат.</string>
+    <string name="sign_in_error_server">Сервер повідомив про помилку. Перевірте адресу, оновіть застосунок або спробуйте пізніше.</string>
+    <string name="sign_in_error_other">Не вдалося увійти. Спробуйте ще раз.</string>
     <string name="sign_out">Вийти</string>
     <string name="account_signed_in_as">%1$s на %2$s</string>
     <string name="account_built_in">Вбудований обліковий запис</string>
