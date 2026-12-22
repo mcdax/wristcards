@@ -50,6 +50,7 @@ async function fill(page, account = ACCOUNT) {
 }
 
 const values = (page) => page.locator("input").evaluateAll((inputs) => inputs.map((input) => input.value));
+const readOnly = (page) => page.locator("input").evaluateAll((inputs) => inputs.map((input) => input.readOnly));
 
 test("sends the account to the watch, and only there", async ({ page, watch, net, servers }) => {
   const response = await page.goto(watch.url);
@@ -181,6 +182,7 @@ test("no connection: the form stays, the next try sends the same bytes", async (
   await send(page).click();
   await expect(page.locator("#form-problem")).toHaveText(EN.offline);
   await expect(send(page)).toBeEnabled();
+  expect(await readOnly(page)).toEqual([false, false, false]);
   expect(await values(page)).toEqual([ACCOUNT.server, ACCOUNT.user, ACCOUNT.password]);
   net.answer = async () => false;
   await send(page).click();
@@ -248,6 +250,26 @@ test("leaving the page forgets the account and the code", async ({ page, watch }
   expect(await values(page)).toEqual(["", "", ""]);
   await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
   await expect(heading(page)).toHaveText(EN.noCodeTitle);
+});
+
+test("leaving the page while it sends stops the request and its retry", async ({ page, watch, net }) => {
+  await page.goto(watch.url);
+  await fill(page);
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  net.answer = async (route) => { await held; await route.abort("failed").catch(() => {}); return true; };
+  await send(page).click();
+  const posts = () => net.requests.filter((request) => request.method() === "POST");
+  await expect.poll(() => posts().length).toBe(1);
+  expect(await readOnly(page)).toEqual([true, true, true]);
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+  expect(await values(page)).toEqual(["", "", ""]);
+  expect(await readOnly(page)).toEqual([false, false, false]);
+  // The page itself has given up the request, before the network does.
+  await expect.poll(() => posts()[0].failure()).not.toBeNull();
+  release();
+  await page.waitForTimeout(500);
+  expect(posts()).toHaveLength(1);
 });
 
 test("fits small screens in every language", async ({ page, watch }) => {

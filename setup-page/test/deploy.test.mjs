@@ -93,6 +93,17 @@ test("a page from outside main, of another commit or without one is found", asyn
   await differs(/names no commit/);
 });
 
+test("the upload comes from the commit: with _headers, without files that git ignores", async () => {
+  const ignored = join(repo, "setup-page/public/ignored.js");
+  writeFileSync(join(repo, ".git/info/exclude"), "ignored.js\n");
+  writeFileSync(ignored, "");
+  const result = await run("setup-page/deploy.sh");
+  rmSync(ignored);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(existsSync(join(live, "ignored.js")), false);
+  assert.equal(readFileSync(join(live, "_headers"), "utf8"), readFileSync(join(ROOT, "setup-page/public/_headers"), "utf8"));
+});
+
 test("only a clean commit of main is deployed", async () => {
   writeFileSync(join(repo, "setup-page/public/extra.js"), "");
   assert.match((await run("setup-page/deploy.sh")).stderr, /uncommitted/);
