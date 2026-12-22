@@ -28,6 +28,8 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 - Native card rendering (no WebView): cloze, images, audio, Image Occlusion (native and Enhanced), Ultimate Geography
 - Grade buttons with words and next interval along the edge of the display; choose which, their order and height, or none
 - Optional grading by swipe or double tap, undo
+- Sign in from your phone: scan the QR code on the watch and enter your account in the browser. It is end-to-end
+  encrypted between phone and watch; signing in on the watch works too
 - Sync in the background while you study; asks before a full sync could lose data
 - Watch face complication with due cards
 - 16 languages
