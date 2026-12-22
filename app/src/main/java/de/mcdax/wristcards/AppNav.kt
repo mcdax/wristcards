@@ -39,12 +39,14 @@ import kotlinx.coroutines.launch
 /**
  * The destinations to open one after the other for the debug extra "debugRoute" (MainActivity, used by the screenshots
  * in ci/screens.json): a settings page comes with the settings overview below it, as when a user taps there, so back
- * leads to the same place. [pages] are the names of the settings pages. Empty for anything else, including a page
+ * leads to the same place. [pages] are the names of the settings pages, [parents] the pages reached from another
+ * page than the overview, with that page. Empty for anything else, including a page
  * that does not exist.
  */
-internal fun debugBackStack(route: String, pages: Collection<String>): List<String> = when {
+internal fun debugBackStack(route: String, pages: Collection<String>, parents: Map<String, String> = emptyMap()): List<String> = when {
     route == "settings" -> listOf("settings")
-    route.startsWith("settings/page/") && route.removePrefix("settings/page/") in pages -> listOf("settings", route)
+    route.startsWith("settings/page/") && route.removePrefix("settings/page/") in pages ->
+        listOfNotNull("settings", parents[route.removePrefix("settings/page/")]?.let { "settings/page/$it" }, route)
     else -> emptyList()
 }
 
@@ -111,7 +113,7 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
         when {
             previewCard != null -> nav.navigate("preview/$previewCard")
             openRoute != null -> {
-                val stack = debugBackStack(openRoute, settingsPageNames)
+                val stack = debugBackStack(openRoute, settingsPageNames, settingsPageParents)
                 // ci/screens.py reads this line: for a route this build does not know, it takes the screen through
                 // taps instead of the deck list it would otherwise capture.
                 if (BuildConfig.DEBUG) {

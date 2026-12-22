@@ -43,11 +43,17 @@ SCREENS = [
     {"name": "settings cards", "steps": TO_SETTINGS + [["tap_text", "^Cards$"]]},
     {"name": "settings text size", "steps": TO_SETTINGS + [["tap_text", "^Cards$"], ["tap_text", "^Card text size$"]]},
     {"name": "settings rating", "steps": TO_SETTINGS + [["tap_text", "^Rating$"]]},
+    {"name": "settings rating buttons",
+     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Answer buttons$"]]},
+    {"name": "settings button height",
+     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Button height$"]]},
     {"name": "settings sound", "steps": TO_SETTINGS + [["tap_text", "^Sound$"]]},
     {"name": "settings sync", "steps": TO_SETTINGS + [["tap_text", "^Sync$"]]},
     {"name": "settings account", "steps": TO_SETTINGS + [["tap_text", "^Sync$"], ["tap_text", "^Server & account$"]]},
     {"name": "settings deck list", "steps": TO_SETTINGS + [["tap_text", "^Deck list$"]]},
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
+    {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
+    {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
     # Intro tips (ci/tips.py): text, arrows and rings must stay inside the display too.
     # "shows": the tip's first line, so a screen without its tip fails instead of passing as an empty check.
     {"name": "tip deck list", "tips": ["decks"], "hints_seen": True, "steps": [], "shows": r"^Tap a deck to study"},

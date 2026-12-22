@@ -679,9 +679,9 @@ internal fun decksTip(onDismiss: () -> Unit, onSkipAll: () -> Unit) = TipFrame(
     },
 )
 
-/** Tip 2, answer side: arrows for the enabled swipe directions, labelled with what they do. */
+/** Tip 2, answer side: arrows for the enabled swipe directions, labelled with what they do; [hasButtons]: the bar is there too. */
 @Composable
-internal fun swipeTip(left: SwipeAction, right: SwipeAction, onDismiss: () -> Unit): TipFrame {
+internal fun swipeTip(left: SwipeAction, right: SwipeAction, hasButtons: Boolean, onDismiss: () -> Unit): TipFrame {
     val c = LocalAnkiColors.current
     val labels = mapOf(
         SwipeAction.AGAIN to (stringResource(R.string.opt_again) to c.again),
@@ -702,7 +702,7 @@ internal fun swipeTip(left: SwipeAction, right: SwipeAction, onDismiss: () -> Un
         texts = { phase ->
             TipTitle(stringResource(R.string.tip_swipe_title))
             SwipeArrows(labels[left], labels[right], phase, spoken)
-            TipLine(stringResource(R.string.tip_swipe_body))
+            if (hasButtons) TipLine(stringResource(R.string.tip_swipe_body))
             TipLine(where, small = true)
         },
     )

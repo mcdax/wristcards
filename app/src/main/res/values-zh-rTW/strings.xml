@@ -24,6 +24,7 @@
     <string name="set_vibrate_done">牌組完成時震動</string>
     <string name="set_swipe_left">向左滑動</string>
     <string name="set_swipe_right">向右滑動</string>
+    <string name="set_double_tap">點兩下</string>
     <string name="set_swipe_hint">在答案面滑動即可評分。從左邊緣滑動可返回。</string>
     <string name="opt_again">重來</string>
     <string name="opt_hard">困難</string>
@@ -39,6 +40,13 @@
     <string name="rated_good">良好</string>
     <string name="rated_easy">簡單</string>
     <string name="set_buttons">答案按鈕</string>
+    <string name="set_bar_height">按鈕高度</string>
+    <string name="bar_lower">降低</string>
+    <string name="bar_higher">升高</string>
+    <string name="buttons_order_hint">依想要的順序開啟，由左至右排列。</string>
+    <string name="buttons_position">位置 %1$d</string>
+    <string name="buttons_all_off">全部關閉</string>
+    <string name="cannot_rate">這樣無法評分：沒有按鈕，滑動和點兩下也不會評分。</string>
     <string name="set_intervals">顯示間隔</string>
     <string name="set_keep_screen_on">保持螢幕常亮</string>
     <string name="set_lock_orientation">鎖定螢幕方向</string>
@@ -72,8 +80,6 @@
     <string name="opt_never">從不</string>
     <string name="opt_bt_only">僅藍牙</string>
     <string name="opt_always">一律（無藍牙時用喇叭）</string>
-    <string name="opt_four_buttons">4 檔</string>
-    <string name="opt_two_buttons">重來 / 良好</string>
     <string name="opt_all">全部</string>
     <string name="opt_none">無</string>
     <string name="field_server">伺服器網址（留空 = AnkiWeb）</string>

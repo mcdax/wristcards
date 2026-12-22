@@ -1,128 +1,179 @@
 package de.mcdax.wristcards
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-/** Four rating buttons whose width follows the display size, each one as low as the display allows. */
+/** The rating bar's geometry in dp: ring segments on round displays, a row at the bottom edge on others. */
 class GradeBarTest {
-    private fun four(screen: Int) = gradeButtonWidth(screen, 4, 2f, 44f, 14f + gradeBarRaise(screen))
+    private val roundSizes = listOf(192f, 227f, 260f)
+    private val flatSizes = listOf(180f to 180f, 201f to 238f, 227f to 227f)
+    private val heights = listOf(24, 35, 46)
 
-    @Test fun `arc is flat on small watches and rises on large ones`() {
-        assertEquals(10f, gradeBarRaise(160), 0.01f)
-        assertEquals(10f, gradeBarRaise(192), 0.01f)
-        assertEquals(18f, gradeBarRaise(227), 0.01f)
-        assertEquals(18f, gradeBarRaise(260), 0.01f)
-    }
+    private fun bar(width: Float, height: Float, round: Boolean, count: Int, thickness: Int) =
+        GradeBarGeometry(width, height, round, count, thickness.toFloat(), GRADE_TAP_DEPTH)
 
-    @Test fun `buttons are wider on the reference watch than on small ones`() {
-        assertEquals(41f, four(227), 1f)
-        assertTrue("192 dp: ${four(192)}", four(192) in 31f..35f)
-    }
-
-    @Test fun `a display that is not round gets a straight row over its width`() {
-        assertEquals(0f, gradeBarRaise(192, round = false), 0.01f)
-        assertEquals(0f, gradeBarRaise(240, round = false), 0.01f)
-        fun flat(screen: Int) = gradeButtonWidth(screen, 4, 2f, 44f, 14f, round = false)
-        // 192 dp: 8 dp free on both sides, three gaps of 2 dp, four buttons.
-        assertEquals((192f - 16f - 6f) / 4, flat(192), 0.01f)
-        assertTrue("wider than on the round display: ${flat(192)} > ${four(192)}", flat(192) > four(192))
-        assertEquals(44f, flat(240), 0.01f)
-        assertEquals(24f, flat(100), 0.01f)
-    }
-
-    @Test fun `width shrinks with the display and keeps a floor`() {
-        val widths = listOf(260, 227, 198, 192, 183, 160, 120).map(::four)
-        assertTrue("monotonic: $widths", widths.zipWithNext().all { (a, b) -> a >= b })
-        assertTrue("floor: $widths", widths.all { it >= 24f })
-    }
-
-    // Moving the buttons down keeps their size: same width as before, same visible height.
-    @Test fun `the buttons keep their size`() {
-        for (screen in listOf(192, 227, 260)) assertEquals(four(screen), gradeBarButtonWidth(screen, round = true, twoButtons = false), 0.001f)
-        assertEquals(gradeButtonWidth(192, 4, 2f, 44f, 14f, round = false), gradeBarButtonWidth(192, round = false, twoButtons = false), 0.001f)
-        assertEquals(70f, gradeBarButtonWidth(192, round = true, twoButtons = true), 0.001f)
-        // Material's CompactButton draws its container inside 8 dp of tap padding on top and bottom.
-        assertEquals(34f, gradeButtonSlot(twoLines = false, tapPadding = 8f) - 2 * 8f, 0.01f)
-        assertEquals(40f, gradeButtonSlot(twoLines = true, tapPadding = 8f) - 2 * 8f, 0.01f)
-    }
-
-    /** Largest distance from the display centre of a [w] x [h] button with rounded corners, [bottom] dp above the edge. */
-    private fun farthest(screen: Int, left: Float, w: Float, h: Float, bottom: Float): Float {
-        val r = screen / 2f
-        val c = minOf(GRADE_BUTTON_CORNER, w / 2, h / 2)
-        // Centres of the four corner circles (y downwards from the display centre), then points around each.
-        val xs = listOf(left + c, left + w - c)
-        val ys = listOf(r - bottom - c, r - bottom - h + c)
-        return xs.flatMap { x -> ys.map { y -> x to y } }.maxOf { (x, y) ->
-            (0 until 360).maxOf { a -> val t = Math.toRadians(a.toDouble()); hypot(x + c * cos(t), y + c * sin(t)).toFloat() }
+    /** Every bar worth checking. */
+    private fun bars(counts: IntRange = 1..4) = counts.flatMap { count ->
+        heights.flatMap { h ->
+            roundSizes.map { bar(it, it, true, count, h) } + flatSizes.map { (w, ht) -> bar(w, ht, false, count, h) }
         }
     }
 
-    @Test fun `on a round display every button touches the circle and is not cut off`() {
-        for (screen in listOf(192, 227, 260)) for (two in listOf(false, true)) for (h in listOf(34f, 40f)) {
-            val count = if (two) 2 else 4
-            val w = gradeBarButtonWidth(screen, round = true, twoButtons = two)
-            val gap = gradeBarGap(two)
-            val bottoms = gradeBarBottoms(screen, round = true, count, w, gap, h)
-            val total = count * w + (count - 1) * gap
-            val edge = screen / 2f * (1 - ROUND_EDGE_MARGIN)
-            bottoms.forEachIndexed { k, b ->
-                val far = farthest(screen, -total / 2 + k * (w + gap), w, h, b)
-                assertTrue("$screen dp, $count buttons, height $h, button $k: $far <= $edge", far <= edge + 0.01f)
-                assertTrue("$screen dp, $count buttons, height $h, button $k touches: $far", far >= edge - 0.05f)
+    private val GradeBarGeometry.name get() = "$width x $height round=$round count=$count thickness=$thickness"
+
+    /** Point at [angle] degrees from the lowest point (negative = left), [fromEdge] dp inside the round edge. */
+    private fun GradeBarGeometry.at(angle: Float, fromEdge: Float): Offset {
+        val a = Math.toRadians(angle.toDouble())
+        val r = width / 2 - fromEdge
+        return Offset(width / 2 + r * sin(a).toFloat(), height / 2 + r * cos(a).toFloat())
+    }
+
+    private fun GradeBarGeometry.hit(p: Offset) = hit(p.x, p.y)
+
+    @Test fun `round buttons are equal pieces of the arc that touch each other`() {
+        val bar = bar(227f, 227f, true, 4, 35)
+        assertEquals(-62f, bar.startAngle(0), 0.001f)
+        assertEquals(62f, bar.endAngle(3), 0.001f)
+        for (i in 0..3) assertEquals(31f, bar.endAngle(i) - bar.startAngle(i), 0.001f)
+        for (i in 0..2) assertEquals(bar.endAngle(i), bar.startAngle(i + 1), 0.001f)
+    }
+
+    @Test fun `the set height is measured from the edge of the display`() {
+        for (size in roundSizes) for (h in heights) {
+            val bar = bar(size, size, true, 4, h)
+            assertEquals(size / 2 - h, bar.inner, 0.001f)
+            // Inside the safety band of ci round_test.py, but no visible gap to the edge.
+            assertTrue(bar.outer <= size / 2 * 0.99f && bar.outer >= size / 2 - 2.5f)
+        }
+    }
+
+    @Test fun `a tap in the middle of a button hits it`() {
+        for (bar in bars()) for (i in 0 until bar.count) assertEquals(bar.name, i, bar.hit(bar.centre(i)))
+    }
+
+    @Test fun `along the round bar every tap hits exactly one button, in order from the left`() {
+        for (bar in bars().filter { it.round }) for (fromEdge in listOf(0f, 12f, 23f, 47f)) {
+            var last = 0
+            var angle = -61.9f
+            while (angle < 62f) {
+                val hit = bar.hit(bar.at(angle, fromEdge))
+                assertTrue("${bar.name} at $angle: $hit", hit == last || hit == last + 1)
+                last = hit!!
+                angle += 0.1f
             }
-            bottoms.zip(bottoms.reversed()).forEach { (a, b) -> assertEquals("symmetric: $bottoms", a, b, 0.001f) }
+            assertEquals(bar.name, bar.count - 1, last)
         }
     }
 
-    @Test fun `the middle buttons sit at the bottom of the circle and the outer ones follow its edge`() {
-        val w = gradeBarButtonWidth(192, round = true, twoButtons = false)
-        val (again, hard, good, easy) = gradeBarBottoms(192, round = true, 4, w, 2f, 40f)
-        assertEquals(hard, good, 0.001f)
-        assertEquals(again, easy, 0.001f)
-        assertTrue("middle at the bottom: $hard", hard in 0.5f..4f)
-        assertTrue("lower than the old 14 dp: $hard", hard < 14f)
-        assertTrue("outer ones higher: $again > $hard", again > hard + 10f)
-        // 227 dp: the same, with wider buttons.
-        val big = gradeBarBottoms(227, round = true, 4, gradeBarButtonWidth(227, round = true, twoButtons = false), 2f, 40f)
-        assertTrue("227 dp middle: ${big[1]}", big[1] in 0.5f..5f)
-        assertTrue("227 dp outer: ${big[0]}", big[0] < 32f)
-    }
-
-    @Test fun `a button across the centre line sits on the safety band at the very bottom`() {
-        assertEquals(96f * ROUND_EDGE_MARGIN, bottomOnRoundEdge(192, outerX = 10f, width = 40f, height = 34f), 0.001f)
-        // No way to fit: the corner stops at the height of the centre.
-        assertEquals(96f - 17f, bottomOnRoundEdge(192, outerX = 200f, width = 40f, height = 34f), 0.001f)
-    }
-
-    @Test fun `a display that is not round gets all buttons at the bottom edge in a straight row`() {
-        assertEquals(List(4) { 0f }, gradeBarBottoms(192, round = false, 4, 42.5f, 2f, 34f))
-        assertEquals(List(2) { 0f }, gradeBarBottoms(201, round = false, 2, 70f, 12f, 40f))
-    }
-
-    @Test fun `the card text keeps free exactly the height of the rating row`() {
-        // Highest button (word and time, 40 dp) plus 2 dp.
-        assertEquals(42f, gradeBarTop(192, round = false, twoButtons = false), 0.001f)
-        val w = gradeBarButtonWidth(192, round = true, twoButtons = false)
-        assertEquals(gradeBarBottoms(192, true, 4, w, 2f, 40f).max() + 42f, gradeBarTop(192, round = true, twoButtons = false), 0.001f)
-        // Before, the row reached 14 dp + raise + 42 dp; now it is lower, so the card text gets more room.
-        for (screen in listOf(192, 227)) {
-            val old = 14f + gradeBarRaise(screen) + 42f
-            assertTrue("$screen dp: ${gradeBarTop(screen, true, false)} < $old", gradeBarTop(screen, true, false) < old)
+    @Test fun `along the straight bar every tap hits exactly one button, edge to edge`() {
+        for (bar in bars().filter { !it.round }) {
+            var last = 0
+            for (x in 0..bar.width.toInt()) {
+                val hit = bar.hit(x.toFloat(), bar.height - 1)
+                assertTrue("${bar.name} at $x: $hit", hit == last || hit == last + 1)
+                last = hit!!
+            }
+            assertEquals(bar.count - 1, last)
         }
     }
 
-    @Test fun `the tap target on the display stays at least 48 dp tall`() {
-        for (bottom in listOf(0f, 1f, 3f, 8f, 20f)) for (h in listOf(34f, 40f)) {
-            val onDisplay = gradeButtonTapExtra(bottom, h, 8f) + 8f + h + minOf(8f, bottom)
-            assertTrue("bottom $bottom, height $h: $onDisplay", onDisplay >= 48f - 0.001f)
+    @Test fun `taps reach 48 dp inwards however thin the bar is, and no further`() {
+        for (bar in bars()) {
+            val inside = if (bar.round) bar.at(5f, 47.5f) else Offset(5f, bar.height - 47.5f)
+            val beyond = if (bar.round) bar.at(5f, 48.5f) else Offset(5f, bar.height - 48.5f)
+            assertTrue(bar.name, bar.hit(inside) != null)
+            assertNull(bar.name, bar.hit(beyond))
         }
-        assertEquals(6f, gradeButtonTapExtra(0f, 34f, 8f), 0.001f)
-        assertEquals(0f, gradeButtonTapExtra(0f, 40f, 8f), 0.001f)
-        assertEquals(0f, gradeButtonTapExtra(14f, 34f, 8f), 0.001f)
+    }
+
+    @Test fun `the card beside and above the arc takes its own taps`() {
+        for (bar in bars().filter { it.round }) {
+            assertNull(bar.hit(bar.at(-63f, 10f)))
+            assertNull(bar.hit(bar.at(63f, 10f)))
+            assertNull(bar.hit(bar.width / 2, bar.height / 2))
+            assertNull(bar.hit(bar.width / 2, 5f))
+        }
+    }
+
+    @Test fun `without buttons nothing takes taps`() {
+        assertNull(bar(192f, 192f, true, 0, 35).hit(96f, 190f))
+        assertNull(bar(192f, 192f, false, 0, 35).hit(96f, 190f))
+    }
+
+    /**
+     * What a tap on the button's node hits: uiautomator and screen readers tap its middle, ci/screens.py the middle
+     * of the part between 15 and 85 % of the display's height.
+     */
+    @Test fun `tapping the described bounds hits the button, also when kept off the display's edges`() {
+        for (bar in bars()) for (i in 0 until bar.count) {
+            val node = bar.nodeBounds(i)
+            assertTrue(node.left >= 0 && node.right <= bar.width + 0.01f && node.bottom <= bar.height + 0.01f)
+            assertEquals(bar.name, i, bar.hit(node.center))
+            val top = maxOf(node.top, bar.height * 0.15f)
+            val bottom = minOf(node.bottom, bar.height * 0.85f)
+            if (top < bottom) assertEquals("${bar.name} button $i", i, bar.hit(node.center.x, (top + bottom) / 2))
+        }
+        // The upright display where the last button could not be tapped before.
+        assertTrue(bar(201f, 238f, false, 4, 35).nodeBounds(3).top < 238f * 0.85f)
+    }
+
+    /** Word and interval in a bold and a normal face about [em] of the font size wide per letter. */
+    private fun label(word: String, fontScale: Float, em: Float = 0.6f) =
+        listOf(Size(word.length * em * 13f * fontScale, 13f * fontScale), Size(4 * 0.55f * 11f * fontScale, 11f * fontScale))
+
+    @Test fun `labels stay inside their button at every size, count and font size`() {
+        for (bar in bars()) for (fontScale in listOf(1f, 1.3f)) for (word in listOf("Easy", "Again", "Schwer", "Повторить")) {
+            for (i in 0 until bar.count) {
+                val lines = label(word, fontScale)
+                val scale = bar.labelScale(i, lines, 1.5f)
+                assertTrue("${bar.name} $word", scale > 0.2f)
+                for (box in bar.labelBoxes(i, lines, scale)) assertTrue("${bar.name} $word", bar.holds(i, box, 1.4f))
+            }
+        }
+    }
+
+    @Test fun `labels are readable at the default height`() {
+        for (size in roundSizes) for (i in 0..3) {
+            val scale = bar(size, size, true, 4, 35).labelScale(i, label("Again", 1f), 1.5f)
+            assertTrue("$size button $i: ${13 * scale}", 13 * scale >= 8f)
+        }
+    }
+
+    @Test fun `a label across the arc's inner edge or a button's side does not count as inside`() {
+        val bar = bar(192f, 192f, true, 4, 35)
+        val c = bar.centre(1)
+        assertTrue(bar.holds(1, Rect(c, 5f), 1f))
+        // Its lower corners are in the ring, the middle of its upper side is not.
+        assertTrue(!bar.holds(1, Rect(c.x - 5, c.y - 25, c.x + 5, c.y + 5), 1f))
+        assertTrue(!bar.holds(1, Rect(c, 5f).translate(Offset(20f, 0f)), 1f))
+        assertTrue(!bar.holds(2, Rect(c, 5f), 1f))
+    }
+
+    @Test fun `labels keep to similar sizes`() {
+        assertEquals(listOf(0.5f, 0.625f, 0.55f), evenScales(listOf(0.5f, 1f, 0.55f)))
+        assertEquals(emptyList<Float>(), evenScales(emptyList()))
+    }
+
+    @Test fun `the card keeps free what the bar takes`() {
+        for (size in roundSizes) for (h in heights) {
+            val spec = GradeBarSpec(4, h, round = true)
+            val bar = bar(size, size, true, 4, h)
+            // Highest point of the arc: the inner corner of its ends.
+            val corner = bar.at(62f, h.toFloat())
+            assertEquals(size - corner.y, gradeBarTop(size.toInt(), spec), 0.6f)
+            assertEquals(bar.inner, hypot(corner.x - size / 2, corner.y - size / 2), 0.01f)
+        }
+        assertEquals(35f, gradeBarTop(201, GradeBarSpec(4, 35, round = false)), 0f)
+        assertTrue(gradeBarTop(192, GradeBarSpec(4, 24, true)) < gradeBarTop(192, GradeBarSpec(4, 46, true)))
+        assertEquals(0f, gradeBarTop(192, GradeBarSpec(0, 46, true)), 0f)
+        assertEquals(0f, gradeBarTop(192, GradeBarSpec(0, 46, false)), 0f)
     }
 }

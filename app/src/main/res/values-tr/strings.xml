@@ -24,6 +24,7 @@
     <string name="set_vibrate_done">Deste bitince titret</string>
     <string name="set_swipe_left">Sola kaydır</string>
     <string name="set_swipe_right">Sağa kaydır</string>
+    <string name="set_double_tap">Çift dokunma</string>
     <string name="set_swipe_hint">Kaydırma, cevap tarafında puanlar. Geri dönmek için sol kenardan kaydırın.</string>
     <string name="opt_again">Tekrar</string>
     <string name="opt_hard">Zor</string>
@@ -39,6 +40,13 @@
     <string name="rated_good">İyi</string>
     <string name="rated_easy">Kolay</string>
     <string name="set_buttons">Cevap düğmeleri</string>
+    <string name="set_bar_height">Düğme yüksekliği</string>
+    <string name="bar_lower">Daha alçak</string>
+    <string name="bar_higher">Daha yüksek</string>
+    <string name="buttons_order_hint">İstediğiniz sırayla açın, soldan sağa dizilirler.</string>
+    <string name="buttons_position">Konum %1$d</string>
+    <string name="buttons_all_off">Tümünü kapat</string>
+    <string name="cannot_rate">Bu şekilde puan veremezsiniz: düğme yok, kaydırma ve çift dokunma da puanlamıyor.</string>
     <string name="set_intervals">Aralıkları göster</string>
     <string name="set_keep_screen_on">Ekranı açık tut</string>
     <string name="set_lock_orientation">Yönü kilitle</string>
@@ -73,8 +81,6 @@
     <string name="opt_never">Asla</string>
     <string name="opt_bt_only">Yalnızca Bluetooth</string>
     <string name="opt_always">Her zaman (Bluetooth yoksa hoparlör)</string>
-    <string name="opt_four_buttons">4 puan</string>
-    <string name="opt_two_buttons">Tekrar / İyi</string>
     <string name="opt_all">Hepsi</string>
     <string name="opt_none">Hiçbiri</string>
     <string name="field_server">Sunucu adresi (boş = AnkiWeb)</string>

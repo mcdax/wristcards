@@ -24,6 +24,7 @@
     <string name="set_vibrate_done">Vibrar al terminar mazo</string>
     <string name="set_swipe_left">Deslizar a la izquierda</string>
     <string name="set_swipe_right">Deslizar a la derecha</string>
+    <string name="set_double_tap">Doble toque</string>
     <string name="set_swipe_hint">Deslizar valora en la cara de la respuesta. Desliza desde el borde izquierdo para volver.</string>
     <string name="opt_again">Otra vez</string>
     <string name="opt_hard">Difícil</string>
@@ -39,6 +40,13 @@
     <string name="rated_good">Bien</string>
     <string name="rated_easy">Fácil</string>
     <string name="set_buttons">Botones de respuesta</string>
+    <string name="set_bar_height">Altura de los botones</string>
+    <string name="bar_lower">Más bajo</string>
+    <string name="bar_higher">Más alto</string>
+    <string name="buttons_order_hint">Actívalos en el orden que quieras, de izquierda a derecha.</string>
+    <string name="buttons_position">Posición %1$d</string>
+    <string name="buttons_all_off">Desactivar todos</string>
+    <string name="cannot_rate">Así no puedes valorar: no hay botones y ni deslizar ni el doble toque valoran.</string>
     <string name="set_intervals">Mostrar intervalos</string>
     <string name="set_keep_screen_on">Mantener pantalla activa</string>
     <string name="set_lock_orientation">Bloquear orientación</string>
@@ -74,8 +82,6 @@
     <string name="opt_never">Nunca</string>
     <string name="opt_bt_only">Solo Bluetooth</string>
     <string name="opt_always">Siempre (altavoz sin Bluetooth)</string>
-    <string name="opt_four_buttons">4 niveles</string>
-    <string name="opt_two_buttons">Otra vez / Bien</string>
     <string name="opt_all">Todo</string>
     <string name="opt_none">Ninguno</string>
     <string name="field_server">URL del servidor (vacío = AnkiWeb)</string>

@@ -1,0 +1,368 @@
+package de.mcdax.wristcards
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material3.MaterialTheme
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Half of the arc the rating bar takes on a round display, in degrees to each side of the lowest point. */
+internal const val GRADE_ARC_HALF = 62f
+
+/** Depth in dp from the edge of the display that takes taps, however thin the bar is drawn. */
+internal const val GRADE_TAP_DEPTH = 48f
+
+/**
+ * Outer radius of the arc as a fraction of the display's. Just inside the safety band of ci/round_test.py (0.99,
+ * for panels a little smaller than the display), with room for the smoothed edge.
+ */
+internal const val GRADE_ARC_REACH = 0.985f
+
+/** Free room between a label and the edges of its segment, in dp. */
+private const val LABEL_PADDING = 1.5f
+
+/** What the bar looks like, apart from the display's size: [count] buttons, [height] dp from the edge inwards. */
+internal data class GradeBarSpec(val count: Int, val height: Int, val round: Boolean)
+
+/** The bar on a display of [width] x [height] pixels. */
+internal fun Density.gradeBarGeometry(spec: GradeBarSpec, width: Float, height: Float) = GradeBarGeometry(
+    width, height, spec.round, spec.count, thickness = spec.height.dp.toPx(), tapDepth = GRADE_TAP_DEPTH.dp.toPx(),
+)
+
+/**
+ * Where the rating buttons are. On a round display they are equal pieces of a ring along the lower edge, touching each
+ * other, [GRADE_ARC_HALF] degrees to each side; elsewhere equal rectangles over the full width at the bottom edge.
+ * All lengths share one unit (pixels when drawing, dp in tests). Angles count from the lowest point of the circle,
+ * negative to the left, so button 0 is always the leftmost.
+ */
+internal class GradeBarGeometry(
+    val width: Float,
+    val height: Float,
+    val round: Boolean,
+    val count: Int,
+    val thickness: Float,
+    tapDepth: Float,
+) {
+    private val radius = minOf(width, height) / 2
+    private val cx = width / 2
+    private val cy = height / 2
+    val inner = radius - thickness
+    val outer = radius * GRADE_ARC_REACH
+    private val depth = maxOf(thickness, tapDepth)
+
+    /** Angles of button [index]'s left and right side. */
+    fun startAngle(index: Int) = -GRADE_ARC_HALF + index * 2 * GRADE_ARC_HALF / count
+    fun endAngle(index: Int) = startAngle(index + 1)
+
+    private fun polar(angle: Float, r: Float): Offset {
+        val a = angle * PI.toFloat() / 180
+        return Offset(cx + r * sin(a), cy + r * cos(a))
+    }
+
+    /** The button a tap at ([x], [y]) belongs to, or null. Reaches further inwards than the bar is drawn. */
+    fun hit(x: Float, y: Float): Int? {
+        if (count == 0) return null
+        if (!round) {
+            if (y < height - depth || x < 0 || x > width) return null
+            return (x / width * count).toInt().coerceIn(0, count - 1)
+        }
+        val dx = x - cx
+        val dy = y - cy
+        if (hypot(dx, dy) < radius - depth) return null
+        val angle = atan2(dx, dy) * 180 / PI.toFloat()
+        if (angle < -GRADE_ARC_HALF || angle > GRADE_ARC_HALF) return null
+        return ((angle + GRADE_ARC_HALF) / (2 * GRADE_ARC_HALF) * count).toInt().coerceIn(0, count - 1)
+    }
+
+    /** Middle of button [index] as drawn; its label is centred here. */
+    fun centre(index: Int): Offset =
+        if (round) polar((startAngle(index) + endAngle(index)) / 2, (inner + outer) / 2)
+        else Offset((index + 0.5f) * width / count, height - thickness / 2)
+
+    /** Rectangle screen readers and UI tests see for button [index]: around the middle of its tap area. */
+    fun nodeBounds(index: Int): Rect {
+        if (!round) return Rect(index * width / count, height - depth, (index + 1) * width / count, height)
+        val c = polar((startAngle(index) + endAngle(index)) / 2, radius - depth / 2)
+        return Rect(c, depth / 2).intersect(Rect(0f, 0f, width, height))
+    }
+
+    /** Whether [box] lies in button [index] as drawn, at least [padding] away from its edges. */
+    fun holds(index: Int, box: Rect, padding: Float): Boolean {
+        if (!round) {
+            return box.left >= index * width / count + padding && box.right <= (index + 1) * width / count - padding &&
+                box.top >= height - thickness + padding && box.bottom <= height - padding
+        }
+        // The point of the box closest to the centre decides about the inner edge, its corners about the others.
+        val nearX = cx.coerceIn(box.left, box.right) - cx
+        val nearY = cy.coerceIn(box.top, box.bottom) - cy
+        if (hypot(nearX, nearY) < inner + padding) return false
+        val start = startAngle(index) * PI.toFloat() / 180
+        val end = endAngle(index) * PI.toFloat() / 180
+        return listOf(box.topLeft, box.topRight, box.bottomLeft, box.bottomRight).all { corner ->
+            val dx = corner.x - cx
+            val dy = corner.y - cy
+            hypot(dx, dy) <= outer - padding &&
+                dx * cos(start) - dy * sin(start) >= padding &&
+                dy * sin(end) - dx * cos(end) >= padding
+        }
+    }
+
+    /** The boxes of a label's [lines] (sizes at full size), stacked and centred in button [index] at [scale]. */
+    fun labelBoxes(index: Int, lines: List<Size>, scale: Float): List<Rect> {
+        val c = centre(index)
+        var top = c.y - lines.sumOf { it.height.toDouble() }.toFloat() * scale / 2
+        return lines.map { line ->
+            val box = Rect(Offset(c.x - line.width * scale / 2, top), Size(line.width * scale, line.height * scale))
+            top = box.bottom
+            box
+        }
+    }
+
+    /** Largest scale up to 1 at which every one of [lines] stays inside button [index]. */
+    fun labelScale(index: Int, lines: List<Size>, padding: Float): Float {
+        var scale = 1f
+        while (scale > LABEL_MIN_SCALE && !labelBoxes(index, lines, scale).all { holds(index, it, padding) }) scale -= 0.01f
+        return scale
+    }
+
+    /** Outline of button [index]. */
+    fun path(index: Int): Path = Path().apply {
+        if (!round) {
+            addRect(Rect(index * width / count, height - thickness, (index + 1) * width / count, height))
+            return@apply
+        }
+        // Compose counts angles clockwise from the right, this class counter-clockwise from the bottom.
+        val from = 90 - startAngle(index)
+        val sweep = startAngle(index) - endAngle(index)
+        arcTo(Rect(Offset(cx, cy), outer), from, sweep, forceMoveTo = true)
+        arcTo(Rect(Offset(cx, cy), inner), from + sweep, -sweep, forceMoveTo = false)
+        close()
+    }
+}
+
+private const val LABEL_MIN_SCALE = 0.2f
+
+/**
+ * Scales the labels are drawn at, from what fits each of them ([fits]): a long word shrinks, and the others stay close
+ * to it, so that the bar does not mix very different text sizes.
+ */
+internal fun evenScales(fits: List<Float>): List<Float> {
+    val limit = (fits.minOrNull() ?: 1f) * 1.25f
+    return fits.map { minOf(it, limit) }
+}
+
+/**
+ * Height in dp the bar takes at the bottom of a display [screenDp] dp wide; on a round one up to the top of the arc's
+ * ends. The card text keeps this much free. Nothing without buttons.
+ */
+internal fun gradeBarTop(screenDp: Int, spec: GradeBarSpec): Float = when {
+    spec.count == 0 -> 0f
+    !spec.round -> spec.height.toFloat()
+    else -> {
+        val r = screenDp / 2f
+        r - (r - spec.height) * cos(GRADE_ARC_HALF * PI.toFloat() / 180)
+    }
+}
+
+/** The bar for these [settings] on this display. */
+@Composable
+@ReadOnlyComposable
+internal fun gradeBarSpec(settings: AppSettings) =
+    GradeBarSpec(settings.gradeButtons.size, settings.gradeBarHeight, LocalConfiguration.current.isScreenRound)
+
+/** [gradeBarTop] on this display. */
+@Composable
+@ReadOnlyComposable
+internal fun gradeBarClearance(spec: GradeBarSpec): Dp = gradeBarTop(LocalConfiguration.current.screenWidthDp, spec).dp
+
+/** The button under the finger, shared by [gradeBarTaps] and [GradeBar]. */
+@Composable
+internal fun rememberPressedGrade(): MutableState<Int?> = remember { mutableStateOf(null) }
+
+/**
+ * Taps on the rating bar, for the container of everything the bar lies on. It looks at the touches before the content
+ * does and leaves them alone until a tap is complete: scrolling and swiping that start on the bar still reach the
+ * card, while a tap on the bar never reaches an image or a link behind it. [onTap] gets the button's position.
+ */
+internal fun Modifier.gradeBarTaps(spec: GradeBarSpec, enabled: Boolean, pressed: MutableState<Int?>, onTap: (Int) -> Unit): Modifier = composed {
+    val latestTap = rememberUpdatedState(onTap)
+    if (!enabled || spec.count == 0) return@composed this
+    pointerInput(spec) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val bar = gradeBarGeometry(spec, size.width.toFloat(), size.height.toFloat())
+            val index = bar.hit(down.position.x, down.position.y) ?: return@awaitEachGesture
+            pressed.value = index
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    // A second finger, or the finger moved on: not a tap. A consumed change is a cancelled gesture.
+                    val change = event.changes.singleOrNull { it.id == down.id } ?: break
+                    if (event.changes.size > 1 || change.isConsumed) break
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                    if (!change.pressed) {
+                        change.consume()
+                        latestTap.value(index)
+                        break
+                    }
+                }
+            } finally {
+                pressed.value = null
+            }
+        }
+    }
+}
+
+/**
+ * The rating bar over the whole display: [buttons] from left to right, the word bold and the next interval below it.
+ * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
+ * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview.
+ */
+@Composable
+internal fun GradeBar(
+    buttons: List<Grade>,
+    spec: GradeBarSpec,
+    intervals: List<String>,
+    showLabels: Boolean,
+    showIntervals: Boolean,
+    pressed: MutableState<Int?>,
+    enabled: Boolean = true,
+    onRate: ((Grade) -> Unit)? = null,
+) {
+    if (buttons.isEmpty()) return
+    val c = LocalAnkiColors.current
+    val scheme = MaterialTheme.colorScheme
+    // "Again" is Material's error role; Hard, Good and Easy have no Material role and keep Anki's colours. The
+    // containers are opaque, so card text behind them does not show through.
+    val hues = listOf(scheme.onErrorContainer, c.hard, c.good, c.easy)
+    val containers = listOf(scheme.errorContainer) + hues.drop(1).map { tonalContainer(it, scheme.background) }
+    val names = Grade.entries.map { stringResource(it.label) }
+    val style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, lineHeight = TextUnit.Unspecified)
+    // Without words and without times a symbol remains, so the button isn't empty.
+    val labels = buttons.map { grade ->
+        val interval = intervals.getOrElse(grade.ordinal) { "" }
+        val hue = hues[grade.ordinal]
+        when {
+            showLabels && showIntervals -> listOf(
+                LabelLine(names[grade.ordinal], style.copy(color = hue, fontSize = 13.sp, fontWeight = FontWeight.Bold)),
+                LabelLine(interval, style.copy(color = hue.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Normal)),
+            )
+            showLabels -> listOf(LabelLine(names[grade.ordinal], style.copy(color = hue, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
+            showIntervals -> listOf(LabelLine(interval, style.copy(color = hue, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
+            else -> listOf(LabelLine(SYMBOLS[grade.ordinal], style.copy(color = hue, fontSize = 17.sp, fontWeight = FontWeight.Bold)))
+        }
+    }
+    val measurer = rememberTextMeasurer(cacheSize = 32)
+    Layout(
+        content = {
+            buttons.forEach { grade ->
+                val interval = intervals.getOrElse(grade.ordinal) { "" }
+                val name = names[grade.ordinal]
+                Box(
+                    Modifier.clearAndSetSemantics {
+                        text = AnnotatedString(if (interval.isEmpty()) name else "$name, $interval")
+                        if (onRate != null) {
+                            role = Role.Button
+                            onClick { onRate(grade); true }
+                            if (!enabled) disabled()
+                        }
+                    },
+                )
+            }
+        },
+        modifier = Modifier.fillMaxSize().drawWithCache {
+            val bar = gradeBarGeometry(spec, size.width, size.height)
+            val paths = buttons.indices.map(bar::path)
+            // Text is measured at full size, fitted by its line boxes and laid out again at the size that fits.
+            val sizes = labels.map { lines ->
+                lines.map { Size(measurer.measure(it.text, it.style, maxLines = 1, softWrap = false).size.width.toFloat(), it.style.fontSize.toPx()) }
+            }
+            val scales = evenScales(sizes.mapIndexed { i, lines -> bar.labelScale(i, lines, LABEL_PADDING.dp.toPx()) })
+            val texts = labels.flatMapIndexed { i, lines ->
+                bar.labelBoxes(i, sizes[i], scales[i]).mapIndexed { k, box ->
+                    val fitted = measurer.measure(
+                        lines[k].text, lines[k].style.copy(fontSize = lines[k].style.fontSize * scales[i]), maxLines = 1, softWrap = false,
+                    )
+                    fitted to Offset(box.center.x - fitted.size.width / 2f, box.top + box.height * BASELINE - fitted.firstBaseline)
+                }
+            }
+            onDrawBehind {
+                paths.forEachIndexed { i, path ->
+                    val ordinal = buttons[i].ordinal
+                    // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
+                    drawPath(path, if (enabled) containers[ordinal] else tonalContainer(hues[ordinal], scheme.background, TONAL_DISABLED_ALPHA))
+                    if (pressed.value == i) drawPath(path, hues[ordinal].copy(alpha = 0.2f))
+                }
+                texts.forEach { (layout, topLeft) -> drawText(layout, topLeft = topLeft) }
+            }
+        },
+    ) { measurables, constraints ->
+        val bar = gradeBarGeometry(spec, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        val nodes = measurables.mapIndexed { i, measurable ->
+            val bounds = bar.nodeBounds(i)
+            measurable.measure(Constraints.fixed(bounds.width.roundToInt(), bounds.height.roundToInt())) to bounds
+        }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            nodes.forEach { (node, bounds) -> node.place(bounds.left.roundToInt(), bounds.top.roundToInt()) }
+        }
+    }
+}
+
+/** One line of a button's label. */
+private class LabelLine(val text: String, val style: TextStyle)
+
+/** Where the baseline sits in a line box one font size high; leaves room for descenders and for tall scripts. */
+private const val BASELINE = 0.82f
+
+private val SYMBOLS = listOf("✕", "–", "✓", "★")
+
+/** The word on a rating's button. */
+internal val Grade.label: Int
+    get() = when (this) {
+        Grade.AGAIN -> R.string.opt_again
+        Grade.HARD -> R.string.opt_hard
+        Grade.GOOD -> R.string.opt_good
+        Grade.EASY -> R.string.opt_easy
+    }

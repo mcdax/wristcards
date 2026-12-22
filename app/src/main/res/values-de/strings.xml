@@ -24,6 +24,7 @@
     <string name="set_vibrate_done">Vibrieren, wenn ein Deck fertig ist</string>
     <string name="set_swipe_left">Nach links wischen bewertet mit</string>
     <string name="set_swipe_right">Nach rechts wischen bewertet mit</string>
+    <string name="set_double_tap">Doppeltippen bewertet mit</string>
     <string name="set_swipe_hint">Wischen bewertet auf der Antwortseite. Vom linken Rand wischen geht zurück.</string>
     <string name="opt_again">Nochmal</string>
     <string name="opt_hard">Schwer</string>
@@ -39,6 +40,13 @@
     <string name="rated_good">Gut</string>
     <string name="rated_easy">Einfach</string>
     <string name="set_buttons">Antwortknöpfe</string>
+    <string name="set_bar_height">Knopfhöhe</string>
+    <string name="bar_lower">Niedriger</string>
+    <string name="bar_higher">Höher</string>
+    <string name="buttons_order_hint">In der gewünschten Reihenfolge einschalten, von links nach rechts.</string>
+    <string name="buttons_position">Position %1$d</string>
+    <string name="buttons_all_off">Alle aus</string>
+    <string name="cannot_rate">So kannst du nicht bewerten: Es gibt keine Knöpfe, und weder Wischen noch Doppeltippen bewertet.</string>
     <string name="set_intervals">Nächste Wiederholung auf Knöpfen</string>
     <string name="set_keep_screen_on">Bildschirm anlassen</string>
     <string name="set_lock_orientation">Ausrichtung sperren</string>
@@ -73,8 +81,6 @@
     <string name="opt_never">Nie</string>
     <string name="opt_bt_only">Nur Kopfhörer (Bluetooth)</string>
     <string name="opt_always">Immer (ohne Kopfhörer über die Uhr)</string>
-    <string name="opt_four_buttons">4 Knöpfe (Nochmal, Schwer, Gut, Einfach)</string>
-    <string name="opt_two_buttons">2 Knöpfe (Nochmal, Gut)</string>
     <string name="opt_all">Alles</string>
     <string name="opt_none">Nichts</string>
     <string name="field_server">Server-URL (leer = AnkiWeb)</string>

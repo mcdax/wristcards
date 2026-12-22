@@ -743,6 +743,101 @@ def swipe_on_swipe_tip_grades_once():
         set_tips()
 
 
+def set_settings(entries=""):
+    """The app's settings: those of the other steps plus `entries` (XML). The app is stopped first."""
+    adb("shell", "cat > /data/local/tmp/flow-settings-rating.xml; chmod 644 /data/local/tmp/flow-settings-rating.xml",
+        input_text="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+                   "<map><boolean name=\"cellularSync\" value=\"true\" />"
+                   "<int name=\"ratedNoteSeconds\" value=\"30\" />" + entries + "</map>")
+    sh(f"am force-stop {PKG}")
+    sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/flow-settings-rating.xml shared_prefs/settings.xml'")
+
+
+def expect_one_more(before, ease):
+    count, last = device_revlog()
+    if (count, last) != (before + 1, ease):
+        raise Failure(f"review log went from {before} to {count} entries (last ease {last});"
+                      f" want exactly one more with ease {ease}")
+
+
+def chosen_buttons():
+    # Only the chosen ratings are there, in the chosen order, and a tap gives the rating that is written there.
+    try:
+        before, _ = device_revlog()
+        set_settings('<string name="gradeButtons">EASY,AGAIN</string>')
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        again = wait_for(r"^Again")
+        easy = wait_for(r"^Easy")
+        if easy[2][0] >= again[2][0]:
+            raise Failure(f"Easy is at x={easy[2][0]}, Again at x={again[2][0]}; want Easy on the left")
+        others = [n[0] for n in ui() if re.search(r"^(Hard|Good)", n[0])]
+        if others:
+            raise Failure(f"buttons shown that were not chosen: {others}")
+        tap(again)
+        wait_for(r"^Undo$", timeout=5, desc=True)
+        expect_one_more(before, 1)
+    finally:
+        set_settings()
+
+
+def no_buttons_double_tap():
+    # No buttons at all: the answer comes without them, and a double tap grades exactly once.
+    try:
+        before, _ = device_revlog()
+        set_settings('<string name="gradeButtons"></string><string name="doubleTap">GOOD</string>'
+                     '<string name="swipeLeft">NONE</string><string name="swipeRight">NONE</string>')
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        absent(r"^(Again|Hard|Good|Easy)", seconds=3)
+        sh("input tap 227 180; sleep 0.1; input tap 227 180")
+        wait_for(r"^Undo$", timeout=5, desc=True)
+        expect_one_more(before, 3)
+    finally:
+        set_settings()
+
+
+def expect_stored(entry):
+    """Waits until `entry` (a piece of the XML) is in the app's stored settings."""
+    end = time.time() + 10
+    while entry not in (stored := sh(f"run-as {PKG} cat shared_prefs/settings.xml")):
+        if time.time() > end:
+            raise Failure(f"{entry!r} is not stored; settings: {stored}")
+        time.sleep(1)
+
+
+def rating_bar_settings():
+    # Both pages show the bar itself and change it at once. The rows are tapped above the bar.
+    above_bar = (0.2, 0.62)
+    try:
+        set_settings()
+        open_settings(r"^Rating$")
+        tap(scroll_to(r"^Answer buttons$"))
+        wait_for(r"^Again, ")  # a button of the bar, not the row "Again"
+        tap(scroll_to(r"^All off$", band=above_bar))
+        absent(r"^(Again|Hard|Good|Easy), ", seconds=1)
+        for name in ("Good", "Again"):
+            tap(scroll_to(f"^{name}$", band=above_bar))
+            wait_for(f"^{name}, ")
+        good, again = wait_for(r"^Good, "), wait_for(r"^Again, ")
+        if good[2][0] >= again[2][0]:
+            raise Failure("the button switched on first is not the left one")
+        expect_stored('<string name="gradeButtons">GOOD,AGAIN</string>')
+        sh("input keyevent BACK")
+        tap(scroll_to(r"^Button height$"))
+        wait_for(r"^35 dp$")
+        tap(wait_for(r"^Higher$", desc=True))
+        wait_for(r"^36 dp$")
+        for _ in range(2):
+            tap(wait_for(r"^Lower$", desc=True))
+        wait_for(r"^34 dp$")
+        expect_stored('name="gradeBarHeight" value="34"')
+    finally:
+        set_settings()
+
+
 def tip_ringed():
     """Whether the tip on screen rings its target (TipOverlay tags itself tip_ringed / tip for the tests)."""
     ids = {n.get("resource-id", "") for n in ui_tree().iter("node")}
@@ -1118,6 +1213,9 @@ step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on
 step("\"Show tips again\" brings the tips back", tips_shown_again)
 step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)
+step("only the chosen rating buttons, in the chosen order", chosen_buttons)
+step("without buttons a double tap grades exactly once", no_buttons_double_tap)
+step("rating buttons and their height are changed in the settings", rating_bar_settings)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("\"Skip all tips\" hides every tip, also after a restart", skip_all_tips)

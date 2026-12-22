@@ -24,6 +24,7 @@
     <string name="set_vibrate_done">Вібрація після завершення колоди</string>
     <string name="set_swipe_left">Свайп вліво</string>
     <string name="set_swipe_right">Свайп вправо</string>
+    <string name="set_double_tap">Подвійне натискання</string>
     <string name="set_swipe_hint">Свайпи оцінюють на стороні відповіді. Свайп від лівого краю — назад.</string>
     <string name="opt_again">Знову</string>
     <string name="opt_hard">Важко</string>
@@ -39,6 +40,13 @@
     <string name="rated_good">Добре</string>
     <string name="rated_easy">Легко</string>
     <string name="set_buttons">Кнопки відповіді</string>
+    <string name="set_bar_height">Висота кнопок</string>
+    <string name="bar_lower">Нижче</string>
+    <string name="bar_higher">Вище</string>
+    <string name="buttons_order_hint">Вмикайте в потрібному порядку, зліва направо.</string>
+    <string name="buttons_position">Позиція %1$d</string>
+    <string name="buttons_all_off">Вимкнути всі</string>
+    <string name="cannot_rate">Так оцінювати не можна: кнопок немає, а свайпи й подвійне натискання не ставлять оцінку.</string>
     <string name="set_intervals">Показувати інтервали</string>
     <string name="set_keep_screen_on">Не гасити екран</string>
     <string name="set_lock_orientation">Фіксувати орієнтацію</string>
@@ -75,8 +83,6 @@
     <string name="opt_never">Ніколи</string>
     <string name="opt_bt_only">Лише Bluetooth</string>
     <string name="opt_always">Завжди (динамік без Bluetooth)</string>
-    <string name="opt_four_buttons">4 оцінки</string>
-    <string name="opt_two_buttons">Знову / Добре</string>
     <string name="opt_all">Усе</string>
     <string name="opt_none">Жодних</string>
     <string name="field_server">URL сервера (порожньо = AnkiWeb)</string>

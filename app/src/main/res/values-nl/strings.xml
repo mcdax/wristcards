@@ -24,6 +24,7 @@
     <string name="set_vibrate_done">Trillen als stapel klaar is</string>
     <string name="set_swipe_left">Naar links vegen</string>
     <string name="set_swipe_right">Naar rechts vegen</string>
+    <string name="set_double_tap">Dubbeltikken</string>
     <string name="set_swipe_hint">Vegen beoordeelt op de antwoordzijde. Veeg vanaf de linkerrand om terug te gaan.</string>
     <string name="opt_again">Opnieuw</string>
     <string name="opt_hard">Moeilijk</string>
@@ -39,6 +40,13 @@
     <string name="rated_good">Goed</string>
     <string name="rated_easy">Makkelijk</string>
     <string name="set_buttons">Antwoordknoppen</string>
+    <string name="set_bar_height">Knophoogte</string>
+    <string name="bar_lower">Lager</string>
+    <string name="bar_higher">Hoger</string>
+    <string name="buttons_order_hint">Zet ze aan in de gewenste volgorde, van links naar rechts.</string>
+    <string name="buttons_position">Positie %1$d</string>
+    <string name="buttons_all_off">Alles uit</string>
+    <string name="cannot_rate">Zo kun je niet beoordelen: er zijn geen knoppen, en vegen en dubbeltikken beoordelen ook niet.</string>
     <string name="set_intervals">Intervallen tonen</string>
     <string name="set_keep_screen_on">Scherm aanhouden</string>
     <string name="set_lock_orientation">Oriëntatie vergrendelen</string>
@@ -73,8 +81,6 @@
     <string name="opt_never">Nooit</string>
     <string name="opt_bt_only">Alleen Bluetooth</string>
     <string name="opt_always">Altijd (luidspreker zonder Bluetooth)</string>
-    <string name="opt_four_buttons">4 niveaus</string>
-    <string name="opt_two_buttons">Opnieuw / Goed</string>
     <string name="opt_all">Alles</string>
     <string name="opt_none">Geen</string>
     <string name="field_server">Server-URL (leeg = AnkiWeb)</string>

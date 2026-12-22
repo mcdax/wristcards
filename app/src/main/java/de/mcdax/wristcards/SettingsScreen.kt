@@ -76,7 +76,11 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
     // Submenus, so the list stays short on the watch.
     composable("settings/page/{page}") { entry ->
         val page = SettingsPage.entries.firstOrNull { it.name == entry.arguments?.getString("page") } ?: return@composable
-        SettingsScreen(repo, page, onNavigate = { nav.navigate(it) })
+        when (page) {
+            SettingsPage.BUTTONS -> GradeButtonsScreen()
+            SettingsPage.HEIGHT -> GradeBarHeightScreen()
+            else -> SettingsScreen(repo, page, onNavigate = { nav.navigate(it) })
+        }
     }
     composable("settings/choice/{key}") { entry ->
         val choice = choices.firstOrNull { it.key == entry.arguments?.getString("key") } ?: return@composable
@@ -126,11 +130,7 @@ private val swipeOptions = listOf(
 )
 private val swipeLeftChoice = Choice("swipe_left", R.string.set_swipe_left, swipeOptions, { it.swipeLeft }, { s, v -> s.copy(swipeLeft = v) })
 private val swipeRightChoice = Choice("swipe_right", R.string.set_swipe_right, swipeOptions, { it.swipeRight }, { s, v -> s.copy(swipeRight = v) })
-private val buttonsChoice = Choice(
-    "buttons", R.string.set_buttons,
-    listOf(false to R.string.opt_four_buttons, true to R.string.opt_two_buttons),
-    { it.twoButtons }, { s, v -> s.copy(twoButtons = v) },
-)
+private val doubleTapChoice = Choice("double_tap", R.string.set_double_tap, swipeOptions, { it.doubleTap }, { s, v -> s.copy(doubleTap = v) })
 private val mediaChoice = Choice(
     "media", R.string.set_media,
     listOf(MediaMode.ALL to R.string.opt_all, MediaMode.NONE to R.string.opt_none),
@@ -142,16 +142,26 @@ private val ratedNoteChoice = Choice(
     { it.ratedNoteSeconds }, { s, v -> s.copy(ratedNoteSeconds = v) },
 )
 private val choices: List<Choice<*>> =
-    listOf(ratedNoteChoice, fontSizeChoice, extraChoice, audioChoice, audioOutputChoice, swipeLeftChoice, swipeRightChoice, buttonsChoice, mediaChoice)
+    listOf(ratedNoteChoice, fontSizeChoice, extraChoice, audioChoice, audioOutputChoice, swipeLeftChoice, swipeRightChoice, doubleTapChoice, mediaChoice)
 
-/** Submenus of the settings; title and short description for the overview. */
+/**
+ * Submenus of the settings; title and short description for the overview. The rating bar's own pages at the end
+ * ([barPages], GradeBarSettings.kt) are reached from the rating page instead.
+ */
 private enum class SettingsPage(@StringRes val title: Int, @StringRes val summary: Int) {
     CARDS(R.string.page_cards, R.string.page_cards_summary),
     RATING(R.string.page_rating, R.string.page_rating_summary),
     SOUND(R.string.page_sound, R.string.page_sound_summary),
     SYNC(R.string.group_sync, R.string.page_sync_summary),
     DECKS(R.string.group_decks, R.string.page_decks_summary),
+    BUTTONS(R.string.set_buttons, R.string.page_rating_summary),
+    HEIGHT(R.string.set_bar_height, R.string.page_rating_summary),
 }
+
+private val barPages = listOf(SettingsPage.BUTTONS, SettingsPage.HEIGHT)
+
+/** The pages reached from another submenu than the overview, with that submenu. */
+internal val settingsPageParents: Map<String, String> get() = barPages.associate { it.name to SettingsPage.RATING.name }
 
 /** The names in the routes "settings/page/<name>" (debugBackStack; ci/screens_plan.py reads them from the enum). */
 internal val settingsPageNames: List<String> get() = SettingsPage.entries.map { it.name }
@@ -172,7 +182,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
         item { Header(page?.title ?: R.string.settings) }
         when (page) {
             null -> {
-                SettingsPage.entries.forEach { p ->
+                (SettingsPage.entries - barPages).forEach { p ->
                     item { NavRow(p.title, stringResource(p.summary)) { onNavigate("settings/page/${p.name}") } }
                 }
                 // Intro tips (Tips.kt) and the reveal hint of the first cards come back.
@@ -193,16 +203,26 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
             }
 
             SettingsPage.RATING -> {
-                item { ChoiceRow(buttonsChoice, s, onNavigate) }
+                item { NavRow(R.string.set_buttons, gradeNames(s.gradeButtons)) { onNavigate("settings/page/${SettingsPage.BUTTONS.name}") } }
+                if (!s.canRate) item { Warning(R.string.cannot_rate) }
+                if (s.gradeButtons.isNotEmpty()) item {
+                    NavRow(R.string.set_bar_height, stringResource(R.string.bar_height_value, s.gradeBarHeight)) {
+                        onNavigate("settings/page/${SettingsPage.HEIGHT.name}")
+                    }
+                }
                 item { Toggle(R.string.set_button_labels, s.showButtonLabels) { v -> store.update { it.copy(showButtonLabels = v) } } }
                 item { Toggle(R.string.set_intervals, s.showIntervals) { v -> store.update { it.copy(showIntervals = v) } } }
                 item { ChoiceRow(ratedNoteChoice, s, onNavigate) }
                 item { ChoiceRow(swipeLeftChoice, s, onNavigate) }
                 item { ChoiceRow(swipeRightChoice, s, onNavigate) }
+                item { ChoiceRow(doubleTapChoice, s, onNavigate) }
                 if (s.swipeToRate) item { Note(R.string.set_swipe_hint) }
                 item { Toggle(R.string.set_vibrate_rate, s.vibrateOnRate) { v -> store.update { it.copy(vibrateOnRate = v) } } }
                 item { Toggle(R.string.set_vibrate_done, s.vibrateOnDeckDone) { v -> store.update { it.copy(vibrateOnDeckDone = v) } } }
             }
+
+            // Screens of their own, see settingsGraph.
+            SettingsPage.BUTTONS, SettingsPage.HEIGHT -> Unit
 
             SettingsPage.SOUND -> {
                 item { ChoiceRow(audioOutputChoice, s, onNavigate) }
@@ -405,12 +425,12 @@ private const val ACCOUNT_BUTTON_WIDTH = 0.85f
 
 /** Common frame for all settings pages: round list with crown and scroll indicator (RoundList.kt). */
 @Composable
-private fun SettingsList(content: TransformingLazyColumnScope.() -> Unit) {
+internal fun SettingsList(content: TransformingLazyColumnScope.() -> Unit) {
     RoundList(rememberTransformingLazyColumnState(), content = content)
 }
 
 @Composable
-private fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
+internal fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
     // Looks like Wear's ListHeader, but as a plain text item: only lines that would reach the round edge shrink
     // (ListHeader would shrink with the whole row width at the top of the page).
     ListText(
@@ -436,11 +456,23 @@ private fun TransformingLazyColumnItemScope.Group(@StringRes title: Int) {
 }
 
 @Composable
-private fun TransformingLazyColumnItemScope.Note(@StringRes text: Int) {
+internal fun TransformingLazyColumnItemScope.Note(@StringRes text: Int) {
     ListText(
         stringResource(text),
         color = LocalAnkiColors.current.textDim,
         fontSize = 11.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 8.dp),
+    )
+}
+
+/** A note that must not be missed: larger and in the warning colour. */
+@Composable
+internal fun TransformingLazyColumnItemScope.Warning(@StringRes text: Int) {
+    ListText(
+        stringResource(text),
+        color = LocalAnkiColors.current.again,
+        fontSize = 13.sp,
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 8.dp),
     )
@@ -544,7 +576,7 @@ private fun TransformingLazyColumnItemScope.Field(
 }
 
 @Composable
-private fun switchColors() = LocalAnkiColors.current.let { c ->
+internal fun switchColors() = LocalAnkiColors.current.let { c ->
     SwitchButtonDefaults.switchButtonColors(
         checkedContainerColor = c.surface,
         checkedContentColor = c.text,
