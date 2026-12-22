@@ -8,7 +8,7 @@ import java.io.File
  * Test hooks for "Set up on phone". Only in the debug source set: a release contains the empty object of the same
  * name (ci/release_check.py checks that). Activity extras, kept until the process ends:
  * - `--es relays "a=http://10.0.2.2:8787,b=…"`: these relays instead of the built-in ones;
- * - `--es setupPage <origin>`: another origin in the QR code;
+ * - `--es setupPage "<origin>,…"`: these setup pages instead of the built-in ones, checked in this order;
  * - `--es setup <state>`: shows one state of the setup screen without any network, for screenshots.
  *
  * With `relays` the content of the code on the screen is also in the app-private file [CODE_FILE], where the
@@ -28,21 +28,22 @@ internal object SetupDebug {
 
     fun start(context: Context, intent: Intent?) {
         val relays = intent?.getStringExtra("relays")?.split(',')?.map { Relay(it.substringBefore('='), it.substringAfter('=', "")) }
-        val page = intent?.getStringExtra("setupPage")
-        if (relays != null || page != null) {
-            val origin = page ?: BuildConfig.SETUP_PAGE_ORIGIN
+        val setupPages = intent?.getStringExtra("setupPage")?.split(',')
+        if (relays != null || setupPages != null) {
+            // Only the preferred one: the code then never depends on whether the real page is up.
+            val pages = setupPages ?: listOf(BuildConfig.SETUP_PAGE_ORIGIN)
             val used = relays ?: PhoneSetup.config?.relays.orEmpty()
-            require(used.isNotEmpty() && used.all { validRelayUrl(it.url, plainHosts) } && validPageOrigin(origin, plainHosts)) {
+            require(used.isNotEmpty() && used.all { validRelayUrl(it.url, plainHosts) } && pages.all { validPageOrigin(it, plainHosts) }) {
                 "Bad relays or setupPage extra"
             }
-            config = SetupConfig(used, origin)
+            config = SetupConfig(used, pages)
             overridden = relays != null
             codeShown(context, null)
         }
         intent?.getStringExtra("setup")?.let { name ->
             preview = previewState(name)
             // A reserved name: scanning a published screenshot leads nowhere.
-            config = SetupConfig(listOf(DEMO_RELAY), "https://wristcards-setup.invalid")
+            config = SetupConfig(listOf(DEMO_RELAY), listOf(DEMO_PAGE))
         }
     }
 
@@ -52,15 +53,16 @@ internal object SetupDebug {
         if (url == null) file.delete() else file.writeText(url)
     }
 
+    private const val DEMO_PAGE = "https://wristcards-setup.invalid"
     private val DEMO_RELAY = Relay("a", "https://relay.invalid")
 
     private fun previewState(name: String): SetupState? {
         val session = SetupSession(ByteArray(32), ByteArray(32))
-        fun waiting(connected: Boolean) = SetupState.Waiting(session, DEMO_RELAY, Long.MAX_VALUE, connected, retries = 0)
+        fun waiting(connected: Boolean) = SetupState.Waiting(session, DEMO_RELAY, Long.MAX_VALUE, connected, retries = 0, DEMO_PAGE)
         fun confirm(user: String, url: String, encrypted: Boolean = true) =
             SetupState.Confirm(SetupCredentials(url, user, ""), url, encrypted, Long.MAX_VALUE)
         return when (name) {
-            "connecting" -> SetupState.Connecting(null, Long.MAX_VALUE, emptyList(), emptySet(), null, null, fetched = false, answered = false)
+            "connecting" -> SetupState.Connecting(null, Long.MAX_VALUE, emptyList(), emptySet(), null, null, fetched = false, answered = false, page = null)
             "qr" -> waiting(connected = true)
             "reconnecting" -> waiting(connected = false)
             "confirm" -> confirm("anna@example.com", "")

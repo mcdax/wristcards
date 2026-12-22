@@ -11,6 +11,7 @@ on phone" fail. They also need Node (ci/setup_send.mjs plays the phone) and the 
 Checks use the UI tree (uiautomator dump), never screenshots: shown texts and image descriptions. The one exception is
 the QR code of "Set up on phone", which is scanned from a screenshot.
 """
+import http.server
 import io
 import json
 import os
@@ -22,6 +23,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -104,6 +106,12 @@ def wait_for(pattern, timeout=30, desc=False):
 
 def tap(node):
     sh(f"input tap {node[2][0]} {node[2][1]}")
+
+
+def finger_tap(node):
+    """A tap as a finger does it: it moves by a few pixels before it lifts. `input tap` never moves."""
+    x, y = node[2]
+    sh(f"input swipe {x} {y} {x + 3} {y + 2} 120")
 
 
 def scroll_to(pattern, desc=False, tree=False, band=(0.2, 0.8)):
@@ -233,14 +241,15 @@ def first_sync():
     wait_for(r"Synced", timeout=60)
 
 
-def set_tips(unseen=()):
+def set_tips(unseen=(), synced=False):
     """The app's UI hints with every intro tip seen except `unseen` (ci/tips.py); None: none seen, as after installing.
+    synced: a sync has worked, which the tip about the watch face waits for.
     The "Tap to show answer" counter starts at 0 either way. The app is stopped first, it would write its own back."""
     sh(f"am force-stop {PKG}")
     if unseen is None:
         sh(f"run-as {PKG} rm -f shared_prefs/ui_hints.xml")
         return
-    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen))
+    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen, synced=synced))
     sh(f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/flow-hints.xml shared_prefs/ui_hints.xml'")
 
 
@@ -1126,6 +1135,23 @@ def rating_bar_settings():
         set_settings()
 
 
+def complication_tip_button():
+    # "Got it" on the watch face tip closes it at the first touch, for good.
+    if "android.hardware.type.watch" not in sh("pm list features"):
+        raise Skip("the watch face tip is for Wear OS only")
+    try:
+        set_tips(unseen=("complication",), synced=True)
+        start()
+        tip_up(COMPLICATION_TIP)
+        finger_tap(wait_for(r"^Got it$"))
+        wait_for(r"Languages", timeout=5)
+        start()
+        wait_for(r"Languages")
+        absent(COMPLICATION_TIP, seconds=3)
+    finally:
+        set_tips()
+
+
 def tip_ringed():
     """Whether the tip on screen rings its target (TipOverlay tags itself tip_ringed / tip for the tests)."""
     ids = {n.get("resource-id", "") for n in ui_tree().iter("node")}
@@ -1194,8 +1220,9 @@ def skip_all_tips():
         tip_up(DECK_TIP)
         # On a small or upright display the button may sit below the tip's text: scroll the text to it.
         skip = next((n for n in ui() if re.search(r"^Skip all tips", n[0])), None) or scroll_to(r"^Skip all tips")
-        tap(skip)
+        finger_tap(skip)
         wait_for(r"Languages")
+        absent(DECK_TIP, seconds=1)
         start("Spanish")
         wait_for(r".")
         absent(BACK_TIP, seconds=2)
@@ -1377,15 +1404,15 @@ def activity_log(marker, want, when, timeout=15):
         time.sleep(0.5)
 
 
-def start_setup(relays):
-    """Starts the app signed out, with these relays instead of the built-in ones (debug builds only)."""
+def start_setup(relays, pages=None):
+    """Starts the app signed out, with these relays (and setup pages) instead of the built-in ones (debug builds only)."""
     sh(f"am force-stop {PKG}")
     adb("shell", "cat > /data/local/tmp/flow-signed-out.xml; chmod 644 /data/local/tmp/flow-signed-out.xml",
         input_text="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
                    "<map><boolean name=\"signedOut\" value=\"true\" /></map>")
     sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/flow-signed-out.xml shared_prefs/sync_auth.xml'")
     sh("logcat -c")
-    sh(f"am start -W -n {PKG}/.MainActivity --es relays '{relays}' >/dev/null")
+    sh(f"am start -W -n {PKG}/.MainActivity --es relays '{relays}'" + (f" --es setupPage '{pages}'" if pages else "") + " >/dev/null")
     wait_for(r"^Set up on phone$")
 
 
@@ -1406,14 +1433,14 @@ def on_watch(url):
     return f"http://10.0.2.2:{urllib.parse.urlsplit(url).port}"
 
 
-def setup_code(rid="b", other_than=None):
+def setup_code(rid="b", other_than=None, page=PAGE):
     """Waits for the code and returns (its text, session id, key). The text comes from a file only debug builds write."""
     wait_for(r"^QR code for setting up on the phone$", timeout=40, desc=True)
     wait_for(r"^Waiting for your phone")
     end = time.time() + 15
     while True:
         text = adb("exec-out", f"run-as {PKG} sh -c 'cat files/setup-code.txt 2>/dev/null; true'")
-        code = re.fullmatch(rf"{re.escape(PAGE)}/#r={rid}&id=([A-Za-z0-9_-]{{22}})&key=([A-Za-z0-9_-]{{43}})", text)
+        code = re.fullmatch(rf"{re.escape(page)}/#r={rid}&id=([A-Za-z0-9_-]{{22}})&key=([A-Za-z0-9_-]{{43}})", text)
         if code and text != other_than:
             return text, code.group(1), code.group(2)
         if time.time() > end:
@@ -1631,6 +1658,37 @@ def phone_setup_fallback_relay():
     phone_setup_signs_in(f"a=http://10.0.2.2:1,b={on_watch(RELAY)}")
 
 
+def phone_setup_fallback_page():
+    # The first setup page is down, the second one shows something else, the third one is the page: the code leads there.
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(self.server.answer)
+
+        def log_message(self, *args):
+            pass
+
+    asked, servers = [], []
+    try:
+        for content in (b"<html>", b"0123456789" * 4 + b"\n"):
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+            server.answer = content
+            servers.append(server)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        wrong, right = (f"http://10.0.2.2:{s.server_address[1]}" for s in servers)
+        start_setup(f"b={on_watch(RELAY)}", f"http://10.0.2.2:1,{wrong},{right}")
+        tap(wait_for(r"^Set up on phone$"))
+        setup_code(page=right)
+        if asked != ["/version.txt"] * 2:
+            raise Failure(f"the pages were asked for {asked}")
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
+
+
 def orientation_user_rotation():
     # Wear OS stores "crown on the left" as a user rotation of 180° with auto-rotate off. The app has to stand the
     # same way as the system then, with "Lock orientation" too (it used to pin the natural rotation: upside down).
@@ -1760,6 +1818,7 @@ step("phone setup: a restarted process forgets the code", with_relay(phone_setup
 step("phone setup: a wrong password shows and logs only its error class", with_relay(phone_setup_wrong_password))
 step("phone setup: without a relay the watch says so, signing in on it works", with_relay(phone_setup_without_relay))
 step("phone setup: the second relay steps in for the first", with_relay(phone_setup_fallback_relay))
+step("phone setup: the code leads to a setup page that answers", with_relay(phone_setup_fallback_page))
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
 step("\"Show tips again\" brings the tips back", tips_shown_again)
@@ -1773,6 +1832,7 @@ step("rating buttons and their height are changed in the settings", rating_bar_s
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("\"Skip all tips\" hides every tip, also after a restart", skip_all_tips)
+step("\"Got it\" on the watch face tip closes it", complication_tip_button)
 # Last: they turn the display.
 step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
 step("auto-rotate turns the app, the orientation lock stops it", orientation_auto_rotate)

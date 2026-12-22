@@ -18,18 +18,20 @@ internal sealed interface SetupState {
         val deadline: Long,
         val queue: List<Relay>,
         val tried: Set<Relay>,
-        /** The stored relay list, used if the mirrors have nothing better. */
+        /** The relays of the stored list, used if the mirrors have nothing better. */
         val stored: List<Relay>?,
         val lookup: Lookup?,
         /** The mirrors have been asked. */
         val fetched: Boolean,
         /** Something answered, so the problem is not the watch's connection. */
         val answered: Boolean,
+        /** Origin of the setup page, once the watch has checked which one answers. */
+        val page: String?,
     ) : SetupState {
         override fun toString() = "Connecting"
     }
 
-    /** The code is on the screen. */
+    /** The relay is ready. The code is on the screen as soon as [page] is known too; until then it is "Connecting…". */
     class Waiting(
         val session: SetupSession,
         val relay: Relay,
@@ -37,6 +39,7 @@ internal sealed interface SetupState {
         val connected: Boolean,
         /** Reconnects since the last `ready`, for the backoff. */
         val retries: Int,
+        val page: String?,
     ) : SetupState {
         override fun toString() = "Waiting"
     }
@@ -88,6 +91,8 @@ internal sealed interface SetupEvent {
     sealed interface Tagged : SetupEvent { val tag: SetupTag }
     /** [relays] null: no valid list. [reached]: a mirror answered at all. */
     class RelaysFound(override val tag: SetupTag, val relays: List<Relay>?, val reached: Boolean) : Tagged
+    /** The setup page for the QR code of this setup. */
+    class PageFound(override val tag: SetupTag, val origin: String) : Tagged
     class SocketOpened(override val tag: SetupTag) : Tagged
     class SocketText(override val tag: SetupTag, val text: String) : Tagged
     class SocketEnvelope(override val tag: SetupTag, val bytes: ByteArray) : Tagged
@@ -102,6 +107,8 @@ internal sealed interface SetupEvent {
 
 internal sealed interface SetupEffect {
     class FindRelays(val tag: SetupTag, val lookup: Lookup) : SetupEffect
+    /** Checks which setup page answers; always ends with [SetupEvent.PageFound]. */
+    class FindPage(val tag: SetupTag) : SetupEffect
     class Connect(val tag: SetupTag, val relay: Relay, val session: SetupSession, val mode: WatchMode) : SetupEffect {
         override fun toString() = "Connect"
     }
@@ -190,8 +197,8 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
     }
 
     private fun current(model: SetupModel, event: SetupEvent.Tagged): Boolean {
-        // These two cover a whole setup, not one connection.
-        val perSetup = event is SetupEvent.TimerFired && (event.timer == SetupTimer.DEADLINE || event.timer == SetupTimer.CONNECTING)
+        // These cover a whole setup, not one connection.
+        val perSetup = event is SetupEvent.PageFound || event is SetupEvent.TimerFired && (event.timer == SetupTimer.DEADLINE || event.timer == SetupTimer.CONNECTING)
         return if (perSetup) event.tag.gen == model.gen else event.tag == model.tag
     }
 
@@ -211,6 +218,11 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
 
     private fun tagged(model: SetupModel, event: SetupEvent.Tagged, now: Long): SetupStep = when (event) {
         is SetupEvent.RelaysFound -> relaysFound(model, event, now)
+        is SetupEvent.PageFound -> when (val s = model.state) {
+            is SetupState.Connecting -> SetupStep(model.with(s.copy(page = event.origin)))
+            is SetupState.Waiting -> SetupStep(model.with(s.copy(page = event.origin)))
+            else -> SetupStep(model)
+        }
         is SetupEvent.SocketOpened -> when (val s = model.state) {
             is SetupState.Connecting -> SetupStep(model.with(s.copy(answered = true)))
             else -> SetupStep(model)
@@ -246,12 +258,12 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
         val fresh = SetupModel(gen = model.gen + 1, conn = model.conn + 1)
         val state = SetupState.Connecting(
             session = null, deadline = now + SESSION_MS, queue = emptyList(), tried = emptySet(), stored = null,
-            lookup = Lookup.STORED, fetched = false, answered = false,
+            lookup = Lookup.STORED, fetched = false, answered = false, page = null,
         )
         return SetupStep(
             fresh.with(state, sessionConn = fresh.conn),
             left.effects + SetupEffect.StartTimer(fresh.tag, SetupTimer.CONNECTING, CONNECTING_MS) +
-                SetupEffect.FindRelays(fresh.tag, Lookup.STORED),
+                SetupEffect.FindRelays(fresh.tag, Lookup.STORED) + SetupEffect.FindPage(fresh.tag),
         )
     }
 
@@ -300,9 +312,9 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
         val relayDeadline = now + seconds * 1000L - READY_MARGIN_MS
         val state = when (val s = model.state) {
             is SetupState.Connecting -> SetupState.Waiting(
-                s.session ?: return SetupStep(model), s.queue.first(), minOf(s.deadline, relayDeadline), connected = true, retries = 0,
+                s.session ?: return SetupStep(model), s.queue.first(), minOf(s.deadline, relayDeadline), connected = true, retries = 0, s.page,
             )
-            is SetupState.Waiting -> SetupState.Waiting(s.session, s.relay, minOf(s.deadline, relayDeadline), connected = true, retries = 0)
+            is SetupState.Waiting -> s.copy(deadline = minOf(s.deadline, relayDeadline), connected = true, retries = 0)
             else -> return SetupStep(model)
         }
         return SetupStep(
@@ -325,7 +337,7 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
         is SetupState.Waiting -> {
             val conn = model.conn + 1
             val tag = SetupTag(model.gen, conn)
-            val state = SetupState.Waiting(s.session, s.relay, s.deadline, connected = false, retries = s.retries + 1)
+            val state = s.copy(connected = false, retries = s.retries + 1)
             SetupStep(
                 model.with(state, conn = conn),
                 listOf(
@@ -393,7 +405,7 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
     private fun hidden(model: SetupModel): SetupStep = when (val s = model.state) {
         // The relay keeps the session, and a message sent meanwhile, until the watch is back.
         is SetupState.Connecting, is SetupState.Waiting -> {
-            val state = if (s is SetupState.Waiting) SetupState.Waiting(s.session, s.relay, s.deadline, connected = false, retries = 0) else s
+            val state = if (s is SetupState.Waiting) s.copy(connected = false, retries = 0) else s
             val next = model.with(state, conn = model.conn + 1, paused = true)
             val allButDeadline = SetupTimer.entries.toSet() - SetupTimer.DEADLINE
             SetupStep(next, listOf(SetupEffect.Close(model.tag, null), SetupEffect.StopTimers(allButDeadline)))
@@ -445,4 +457,12 @@ private fun SetupState.Connecting.copy(
     lookup: Lookup? = this.lookup,
     fetched: Boolean = this.fetched,
     answered: Boolean = this.answered,
-) = SetupState.Connecting(session, deadline, queue, tried, stored, lookup, fetched, answered)
+    page: String? = this.page,
+) = SetupState.Connecting(session, deadline, queue, tried, stored, lookup, fetched, answered, page)
+
+private fun SetupState.Waiting.copy(
+    deadline: Long = this.deadline,
+    connected: Boolean = this.connected,
+    retries: Int = this.retries,
+    page: String? = this.page,
+) = SetupState.Waiting(session, relay, deadline, connected, retries, page)

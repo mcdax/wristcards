@@ -42,7 +42,7 @@ git show "$commit:setup-page/public/_headers" | sed -nE 's/^  ([A-Za-z-]+): (.*)
 files=$(git ls-tree -r --name-only "$commit:setup-page/public")
 for file in $files; do
   [ "$file" != _headers ] || continue
-  # Pages redirects /index.html to /.
+  # Cloudflare redirects /index.html to /.
   path=$file; [ "$file" != index.html ] || path=
   if ! get "$path"; then bad=1; continue; fi
   git show "$commit:setup-page/public/$file" > "$tmp/file"

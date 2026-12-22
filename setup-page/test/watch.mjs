@@ -11,6 +11,8 @@ import { encodeB64url, sidForToken } from "../../relay/src/protocol.js";
 import { open } from "../../relay/tools/make-vectors.mjs";
 
 export const PAGE_ORIGIN = "https://setup.wristcards.mcdax.de";
+/** The same page on the maintainer's server. */
+export const FALLBACK_ORIGIN = "https://setup2.wristcards.mcdax.de";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function freePort() {

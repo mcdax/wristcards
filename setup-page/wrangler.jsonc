@@ -1,0 +1,16 @@
+// The setup page at Cloudflare: a Worker without code that only serves files (see README.md, "Deploy"). Deployed from
+// main by the "Deploy setup page" workflow after the maintainer's approval; deploy.sh adds version.txt to the files.
+// No account id and no secrets in this file.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "wristcards-setup-page",
+  "compatibility_date": "2026-12-01",
+  // _headers in there sets the headers. An unknown path answers 404.
+  "assets": { "directory": "./public", "not_found_handling": "none" },
+  // The deploy creates the DNS record and the certificate; the zone is in the same account. No second address, on
+  // which the page could be older or not covered by the checks: workers.dev and previews are off.
+  "routes": [{ "pattern": "setup.wristcards.mcdax.de", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false }
+}

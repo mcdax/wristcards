@@ -40,7 +40,9 @@ https://<page origin>/#r=<rid>&id=<sid>&key=<key>
 ```
 
 - With the page origin `https://setup.wristcards.mcdax.de` and a one-character relay id the URL has 112 bytes;
-  with a four-character relay id 115.
+  with `https://setup2.wristcards.mcdax.de` and a four-character relay id 116. Up to 134 bytes fit the same QR code.
+- The watch checks before it shows the code that the page answers: `GET /version.txt` must return the commit the page
+  was made from (40 hex digits). If not, it takes another page (MANIFEST.md); if none answers, the first one.
 - Relay ids are neutral (`a`, `b`, …); the URL names no provider.
 - Fragment grammar (page side, strict): `#`, then `&`-separated `name=value` pairs. Required: `r`
   (`^[a-z0-9]{1,4}$`), `id` (22 characters, canonical) and `key` (43 characters, canonical). Optional: `v`

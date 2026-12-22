@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,7 +40,8 @@ class SetupFlowTest {
         fun closes(tag: SetupTag, farewell: Farewell?) = assertEquals(listOf(tag to farewell), effects.filterIsInstance<SetupEffect.Close>().map { it.tag to it.farewell })
         fun problem(kind: SetupProblem) = assertEquals(SetupState.Problem(kind), state)
 
-        fun connecting() = send(SetupEvent.Open).send(SetupEvent.RelaysFound(tag, null, reached = false))
+        fun pageFound(origin: String = "https://page.example") = send(SetupEvent.PageFound(tag, origin))
+        fun connecting() = send(SetupEvent.Open).pageFound().send(SetupEvent.RelaysFound(tag, null, reached = false))
         fun failed(status: Int? = null) = send(SetupEvent.SocketFailed(tag, status))
         fun waiting() = connecting().send(SetupEvent.SocketOpened(tag)).send(SetupEvent.SocketText(tag, "ready 600"))
         fun confirm(server: String = "") = waiting().send(SetupEvent.SocketEnvelope(tag, seal((state as SetupState.Waiting).session, server)))
@@ -87,6 +89,36 @@ class SetupFlowTest {
         assertEquals("anna" to "secret", signIn.credentials.user to signIn.credentials.password)
         run.send(SetupEvent.SignInFinished(run.tag, null))
         assertEquals(SetupState.Done, run.state)
+    }
+
+    @Test
+    fun `the page is checked while the relay connects, whichever is first`() {
+        val run = Run().send(SetupEvent.Open)
+        val opened = run.effect<SetupEffect.FindPage>().tag
+        run.send(SetupEvent.RelaysFound(run.tag, null, reached = false)).send(SetupEvent.SocketOpened(run.tag))
+        run.send(SetupEvent.SocketText(run.tag, "ready 600"))
+        assertNull("no code before the page is known", (run.state as SetupState.Waiting).page)
+        run.send(SetupEvent.PageFound(opened, "https://page2.example"))
+        assertTrue(run.effects.isEmpty())
+        assertEquals("https://page2.example", (run.state as SetupState.Waiting).page)
+        run.failed().send(SetupEvent.TimerFired(run.tag, SetupTimer.RECONNECT))
+        assertEquals("kept while reconnecting", "https://page2.example", (run.state as SetupState.Waiting).page)
+
+        val other = Run().waiting()
+        assertEquals("known before the relay is ready", "https://page.example", (other.state as SetupState.Waiting).page)
+        val old = other.tag
+        other.send(SetupEvent.NewCode).effect<SetupEffect.FindPage>()
+        other.send(SetupEvent.PageFound(old, "https://old.example"))
+        assertNull("of an earlier setup", (other.state as SetupState.Connecting).page)
+    }
+
+    @Test
+    fun `a page found in the background is not lost`() {
+        val run = Run().send(SetupEvent.Open)
+        val opened = run.effect<SetupEffect.FindPage>().tag
+        run.send(SetupEvent.Hidden).send(SetupEvent.PageFound(opened, "https://page.example")).send(SetupEvent.Shown)
+        run.none<SetupEffect.FindPage>()
+        assertEquals("https://page.example", (run.state as SetupState.Connecting).page)
     }
 
     @Test

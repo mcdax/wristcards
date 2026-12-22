@@ -1,6 +1,6 @@
 name: Deploy setup page
 
-# Uploads the setup page (setup-page/public, issue #69) to Cloudflare Pages. Only by hand (Actions tab → "Deploy
+# Uploads the setup page (setup-page/public, issue #69) to Cloudflare. Only by hand (Actions tab → "Deploy
 # setup page" → Run workflow, branch main) and only from main: the commit that was the tip of main when the run was
 # started is tested, uploaded and compared with the live page. As in deploy-relay.yml, the Cloudflare token lives only
 # in the GitHub environment "production", whose required reviewer (the maintainer) approves every deploy, and it

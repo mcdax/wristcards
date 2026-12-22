@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Signs the relay list (relay/MANIFEST.md), on the maintainer's machine only. Needs only bash and openssl.
+# Signs the list of relays and pages (relay/MANIFEST.md), on the maintainer's machine only. Needs only bash and openssl.
 #
-#   sign-relays.sh <list> <key id>=<private key file> [<key id>=<private key file> ...]
+#   sign-endpoints.sh <list> <key id>=<private key file> [<key id>=<private key file> ...]
 #
 # Replaces the signatures in the list. The file stays as it was if anything is wrong with it. Key files are only
 # read, never copied; keep them outside the repository.
@@ -27,5 +27,5 @@ for arg in "$@"; do
   echo "sig $id $(openssl base64 -A < "$tmp/sig")" >> "$tmp/signed"
   public+=("$id=$(openssl ec -in "$key" -pubout -outform DER 2> /dev/null | openssl base64 -A)")
 done
-"$(dirname "$0")/verify-relays.sh" "$tmp/signed" "${public[@]}"
+"$(dirname "$0")/verify-endpoints.sh" "$tmp/signed" "${public[@]}"
 cat "$tmp/signed" > "$list"
