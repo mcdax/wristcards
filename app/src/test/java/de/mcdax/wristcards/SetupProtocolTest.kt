@@ -49,7 +49,7 @@ class SetupProtocolTest {
             assertEquals(v["case"], v["sid_text"], session.sid)
             assertEquals(v["case"], v["token_text"], base64Url(session.token))
             assertEquals(v["case"], v["key_text"], base64Url(session.key))
-            assertEquals(v["case"], v["url"], setupUrl("https://wristcards-setup.pages.dev", v.getValue("rid"), session))
+            assertEquals(v["case"], v["url"], setupUrl("https://setup.wristcards.mcdax.de", v.getValue("rid"), session))
         }
     }
 

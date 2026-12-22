@@ -39,7 +39,7 @@ import sync_redirect  # noqa: E402
 SERIAL, ENDPOINT, CREDENTIALS, DEMO = sys.argv[1:5]
 RELAY = sys.argv[5].rstrip("/") if len(sys.argv) > 5 else ""
 # The built-in setup page: the debug build keeps it when only the relays are replaced.
-PAGE = "https://wristcards-setup.pages.dev"
+PAGE = "https://setup.wristcards.mcdax.de"
 USER, PASSWORD = CREDENTIALS.split(":", 1)
 PKG = "de.mcdax.wristcards"
 TMP = tempfile.mkdtemp(prefix="flow-")
