@@ -2,7 +2,7 @@
 //
 //   node selfhost/smoke.mjs <base url> [--origin <page origin>] [--idle <seconds>] [--expiry]
 //
-// --origin  an allowed page origin; default: PAGE_ORIGINS in wrangler.jsonc
+// --origin  the only allowed page origin; default: all of PAGE_ORIGINS in wrangler.jsonc
 // --idle    also leaves sessions alone for that long before using them; more than 10 s shows that they survive the
 //           eviction of their object from memory
 // --expiry  slow: also keeps an idle socket open for the session's whole life, 10 minutes on an unchanged relay
@@ -33,7 +33,8 @@ const find = (source, pattern) => pattern.exec(source)?.[1] ?? assert.fail(`not 
 
 const wrangler = text("../wrangler.jsonc");
 const pageOrigins = find(wrangler, /"PAGE_ORIGINS": "([^"]+)"/);
-const origin = options.origin ?? pageOrigins.split(" ")[0];
+const origins = options.origin ? [options.origin] : pageOrigins.split(" ");
+const origin = origins[0];
 
 /** @param {number} n */
 const randomBytes = (n) => crypto.getRandomValues(new Uint8Array(n));
@@ -141,12 +142,10 @@ const checks = [
     assert.deepEqual([res.status, await res.text(), res.headers.get("Cache-Control")], [200, "ok", "no-store"]);
   }],
 
-  ["CORS: the page origin is allowed, another one is not", async () => {
+  ["CORS: every page origin is allowed, another one is not", async () => {
     const { sid } = await newSession();
-    for (const [from, preflight, status, allow] of /** @type {const} */ ([
-      [origin, 204, 404, origin],
-      ["https://evil.example", 403, 403, null],
-    ])) {
+    for (const from of [...origins, "https://evil.example"]) {
+      const [preflight, status, allow] = origins.includes(from) ? [204, 404, from] : [403, 403, null];
       const path = `/v1/sessions/${sid}`;
       const asked = await call(`${path}/message`, { method: "OPTIONS" }, from);
       assert.deepEqual([asked.status, asked.headers.get("Access-Control-Allow-Origin")], [preflight, allow]);

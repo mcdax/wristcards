@@ -31,8 +31,8 @@ test("the page's address is the same everywhere", () => {
   const { homepage } = JSON.parse(read("../package.json"));
   assert.equal(homepage, PAGE_ORIGIN);
   assert.equal(read("../wrangler.jsonc").match(/"pattern": "([^"]*)", "custom_domain": true/)[1], new URL(homepage).host);
-  // The relays accept exactly the page and its fallback on the maintainer's server.
-  assert.equal(read("../../relay/wrangler.jsonc").match(/"PAGE_ORIGINS": "([^"]*)"/)[1], `${homepage} ${FALLBACK_ORIGIN}`);
+  // The relays accept the page and its fallback on the maintainer's server; pages of the signed list may follow.
+  assert.deepEqual(read("../../relay/wrangler.jsonc").match(/"PAGE_ORIGINS": "([^"]*)"/)[1].split(" ").slice(0, 2), [homepage, FALLBACK_ORIGIN]);
   assert.ok(read("../../.github/workflows/verify-page.yml").includes(`setup_page_verify.sh ${FALLBACK_ORIGIN}\n`));
 });
 

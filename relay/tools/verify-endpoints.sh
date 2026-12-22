@@ -29,6 +29,8 @@ fi
 # The app only takes pages next to its own one, i.e. right below the same domain.
 own=$(sed -nE 's#^wristcards\.setupPageOrigin=https://[^.]+\.(.+)$#\1#p' "$(dirname "$0")/../../gradle.properties")
 [ -n "$own" ] || fail "no setupPageOrigin in gradle.properties"
+# The app drops a relay that has a built-in one's id but another address.
+builtin=$(sed -nE 's#^wristcards\.setupRelay([A-Z])=(https://.+)$#\1 \2#p' "$(dirname "$0")/../../gradle.properties" | tr '[:upper:]' '[:lower:]')
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -55,6 +57,8 @@ while IFS= read -r line; do
     [[ "$address" =~ $url ]] && [ ${#BASH_REMATCH[1]} -le 253 ] && [ "${BASH_REMATCH[6]:-1}" -le 65535 ] ||
       fail "line $n: not a plain https address: $address"
     case "$ids" in *" $rid "*) fail "line $n: relay id $rid twice" ;; esac
+    known=$(sed -n "s/^$rid //p" <<< "$builtin")
+    [ -z "$known" ] || [ "$known" = "$address" ] || fail "line $n: relay $rid is built into the app as $known"
     ids="$ids$rid "
     relays=$((relays + 1))
   elif [ $signatures -eq 0 ] && [ $relays -gt 0 ] && [[ "$line" =~ ^page\ ([^ ]+)$ ]]; then

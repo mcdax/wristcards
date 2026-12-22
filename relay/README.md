@@ -145,8 +145,8 @@ matter: nothing is deployed without the approval.
 On the first deploy wrangler applies the Durable Object migration `v1` (a SQLite-backed class). Never edit or
 remove an applied migration; a new class or a rename needs a new migration tag.
 
-A self-hosted relay is not part of this workflow. When `src/` changes, build its image again from the merged commit
-([selfhost/README.md](selfhost/README.md)).
+A self-hosted relay is not part of this workflow. When `src/` or `PAGE_ORIGINS` changes, build its image again from
+the merged commit ([selfhost/README.md](selfhost/README.md)).
 
 ### Manual deploy
 
@@ -176,7 +176,7 @@ The deploy workflow runs these checks itself. By hand, from the `relay` director
 
 ```sh
 relay=https://relay01.wristcards.mcdax.de
-page=https://setup.wristcards.mcdax.de                                # the first of PAGE_ORIGINS
+page=https://setup.wristcards.mcdax.de                                # then the others of PAGE_ORIGINS
 sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')   # a random, valid session id
 curl -si "$relay/v1/health"                                           # 200, body "ok", Cache-Control: no-store
 curl -si "$relay/v1/sessions/$sid" -H "Origin: https://evil.example"  # 403, no CORS headers

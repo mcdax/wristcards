@@ -16,7 +16,7 @@ const file = (name, text) => (writeFileSync(join(dir, name), text), join(dir, na
 
 const DAY = 86400;
 const inDays = (days) => Math.floor(Date.now() / 1000) + days * DAY + 60;
-const body = ({ expires = inDays(365), relays = "relay a https://relay.example\nrelay b https://b.example:8443\n", pages = "page https://setup2.wristcards.mcdax.de\n" } = {}) =>
+const body = ({ expires = inDays(365), relays = "relay x https://relay.example\nrelay y https://b.example:8443\n", pages = "page https://setup2.wristcards.mcdax.de\n" } = {}) =>
   `wristcards-endpoints 1\nserial 3\nexpires ${expires}\n${relays}${pages}`;
 
 const [k1, k2] = ["k1", "k2"].map((id) => {
@@ -45,7 +45,7 @@ test("a signed list passes, and signing again replaces the signatures", () => {
   assert.ok(both.startsWith(body().slice(0, 28)));
   const result = run("verify-endpoints.sh", file("good.txt", both), k1.public, k2.public);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^ok: serial 3, relays: a b \(pages: 1, signatures: 2, days left: 365\)/);
+  assert.match(result.stdout, /^ok: serial 3, relays: x y \(pages: 1, signatures: 2, days left: 365\)/);
   assert.equal(result.stderr, "");
 });
 
@@ -71,9 +71,10 @@ test("what the app would refuse is not signed, and the file stays", () => {
     [body({ relays: "relay a https://a.example/\n" }), /plain https/],
     [body({ relays: "relay a https://A.example\n" }), /plain https/],
     [body({ relays: "relay a https://a.example:70000\n" }), /plain https/],
-    [body({ relays: "relay a https://a.example\nrelay a https://b.example\n" }), /twice/],
-    [body({ relays: "relay a https://a.example\nnote hello\n" }), /not allowed here/],
-    [body({ relays: [..."abcdefghi"].map((id) => `relay ${id} https://${id}.example\n`).join("") }), /1 to 8/],
+    [body({ relays: "relay x https://a.example\nrelay x https://b.example\n" }), /twice/],
+    [body({ relays: "relay x https://x.example\nrelay a https://a.example\n" }), /relay a is built into the app as https:\/\/relay01\./],
+    [body({ relays: "relay x https://a.example\nnote hello\n" }), /not allowed here/],
+    [body({ relays: [..."stuvwxyz1"].map((id) => `relay ${id} https://${id}.example\n`).join("") }), /1 to 8/],
     [body({ pages: "page https://setup2.evil.example\n" }), /not a page address/],
     [body({ pages: "page https://x.setup2.wristcards.mcdax.de\n" }), /not a page address/],
     [body({ pages: "page https://wristcards.mcdax.de\n" }), /not a page address/],

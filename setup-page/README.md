@@ -58,6 +58,7 @@ command only, then `../ci/setup_page_verify.sh`.
 The same page on the maintainer's server, `https://setup2.wristcards.mcdax.de`. Before the watch shows its code, it asks
 `https://setup.wristcards.mcdax.de/version.txt`. If that does not answer with a commit, the code leads to another page
 that does: one of the signed list ([relay/MANIFEST.md](../relay/MANIFEST.md)), or this one, which is also built in.
+If none answers, the code leads to the main page.
 
 It is a container ([Dockerfile](Dockerfile)): nginx with the files of `public/`, the headers of `public/_headers` and
 `version.txt`, which names the commit. It is built directly from a commit on `main`:

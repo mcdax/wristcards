@@ -2,7 +2,7 @@
 import { startRelay, startWrangler } from "./watch.mjs";
 
 export default async function servers() {
-  const page = await startWrangler(["pages", "dev", "public", "--compatibility-date", "2026-12-01"], "/");
+  const page = await startWrangler(["dev", "--config", "wrangler.jsonc"], "/");
   try {
     const relay = await startRelay(page.base);
     process.env.TEST_PAGE = page.base;
