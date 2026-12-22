@@ -33,6 +33,11 @@ test("the page's address is the same everywhere", () => {
   assert.ok(read("../../relay/wrangler.jsonc").match(/"PAGE_ORIGINS": "([^"]*)"/)[1].split(" ").includes(homepage));
 });
 
+test("relay a is the address the Worker is deployed to", () => {
+  const [, host] = read("../../relay/wrangler.jsonc").match(/"pattern": "([^"]*)", "custom_domain": true/);
+  assert.equal(RELAYS.a, `https://${host}`);
+});
+
 test("the app's page address and relays are the page's", (t) => {
   const app = Object.fromEntries([...read("../../gradle.properties").matchAll(/^wristcards\.(setup\w+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()]));
   if (!("setupPageOrigin" in app)) return t.skip("the app has no setup addresses yet");
