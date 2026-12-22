@@ -67,7 +67,7 @@ through the relay. No framework, no build step, nothing loaded from elsewhere. T
 | `setup-page/public/protocol.js` | The page's side of the protocol: parses the code, encrypts, sends, reads the status. No DOM. |
 | `setup-page/public/config.js`, `_headers` | Relay table, and the security headers that allow exactly those relays. |
 | `setup-page/public/strings.js` | Texts in the app's languages; field names and button names are the app's. |
-| `setup-page/deploy.sh`, `ci/setup_page_verify.sh` | Upload with the commit in `version.txt`; comparison of the live page with that commit. |
+| `setup-page/Dockerfile`, `nginx.conf`, `ci/setup_page_verify.sh` | Container that serves the page, with the commit in `version.txt`; comparison of the live page with that commit. |
 | `ci/setup_send.mjs` | Sends a sign-in like the page, for the emulator test. |
 
 ## Rules

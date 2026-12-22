@@ -4,9 +4,9 @@ The page behind the QR code of "Set up on phone" (issue #69). It takes the sync 
 that showed the code and sends it through the [relay](../relay/README.md). Protocol:
 [relay/PROTOCOL.md](../relay/PROTOCOL.md).
 
-Plain HTML, CSS and JavaScript without a build step: `public/` is uploaded as it is. The page loads nothing from other
+Plain HTML, CSS and JavaScript without a build step: `public/` is served as it is. The page loads nothing from other
 addresses, stores nothing and logs nothing. It is the one place outside the watch where the password exists in plain
-text, so whoever can change it can read passwords. Hence the strict headers, the approval of every deploy and the
+text, so whoever can change it can read passwords. Hence the strict headers, the container pinned to a commit and the
 comparison of the live page with this repository.
 
 ## Relays
@@ -30,30 +30,40 @@ npx playwright install chromium webkit firefox            # once
 npm run test:browser                                      # against a local relay
 ```
 
-`npm test` also covers `ci/setup_send.mjs`, the deploy and verify scripts and the relay list scripts
+`npm test` also covers `ci/setup_send.mjs`, the verify script and the relay list scripts
 ([relay/MANIFEST.md](../relay/MANIFEST.md)). The browser tests load the files of `public/` unchanged, with their
 headers; only the requests to the relay's address are answered by a local relay.
 
 ## Deploy
 
-Actions → **Deploy setup page** → Run workflow → branch `main`. The run tests the commit, waits for the maintainer's
-approval, uploads it and compares the live page with it.
+The page is a container ([Dockerfile](Dockerfile)): nginx with the files of `public/`, the headers of
+`public/_headers` and `version.txt`, which names the commit. It is built directly from a commit on `main`:
 
-Once, before the first deploy:
+```yaml
+services:
+  setup-page:
+    build:
+      context: https://github.com/mcdax/wristcards.git#<commit>:setup-page
+      args:
+        COMMIT: <commit>
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+```
 
-1. In the Cloudflare account of the relay, create a Pages project for direct upload with the name `wristcards-setup`
-   and the production branch `main`: `npx wrangler pages project create wristcards-setup --production-branch main`.
-   Its address must be exactly `https://wristcards-setup.pages.dev`. If the name is taken and Cloudflare assigns
-   another address, stop: the address is part of the app, the relay's `PAGE_ORIGINS`, `package.json` and `deploy.sh`.
-2. Leave Web Analytics off for the project: it would add a script to the page.
-3. The token of the GitHub environment `production` ([relay/README.md](../relay/README.md#once-before-the-first-deploy))
-   also needs Account · Cloudflare Pages · Edit.
-4. After the first deploy, set the repository variable `SETUP_PAGE_LIVE` to `true`. The workflow "Verify setup page"
-   then compares the live page with the repository every week.
+- It listens on port 8080 (plain HTTP) as user 101. A reverse proxy terminates TLS for the page's address.
+- The proxy must not add, change or repeat any of the headers, must not insert anything into the page, and should not
+  keep an access log.
+- The address is part of the app, the relay's `PAGE_ORIGINS` and `package.json`. It cannot change for app versions that
+  are already installed.
+- To update, set both places to the new commit, build again, and run `ci/setup_page_verify.sh`.
+- After the first deploy, set the repository variable `SETUP_PAGE_LIVE` to `true`. The workflow "Verify setup page"
+  then compares the live page with the repository every week.
 
-By hand, only if GitHub Actions is not available, from a clean checkout of a commit on `main`: `npm ci
---ignore-scripts`, the tests, then `./deploy.sh` with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` set for this
-command only, then `../ci/setup_page_verify.sh`.
+`test/container.sh` builds the image and checks files, headers and types; the `web` job runs it on every pull request.
 
 ## Verify
 
@@ -63,5 +73,4 @@ runs on, and it cannot find additional files.
 
 ## Roll back
 
-Revert the change on `main` and deploy again. If that takes too long, the Cloudflare dashboard can switch back to an
-earlier deployment (Pages project → Deployments → Rollback); its `version.txt` still names the right commit.
+Set the commit back to the earlier one and build again, or revert the change on `main` and deploy that.

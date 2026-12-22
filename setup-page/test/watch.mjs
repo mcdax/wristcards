@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { encodeB64url, sidForToken } from "../../relay/src/protocol.js";
 import { open } from "../../relay/tools/make-vectors.mjs";
 
-export const PAGE_ORIGIN = "https://wristcards-setup.pages.dev";
+export const PAGE_ORIGIN = "https://setup.wristcards.mcdax.de";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function freePort() {

@@ -44,15 +44,15 @@ test("cancelled on the watch, unknown session, other origin", async () => {
   assert.deepEqual(await run({ url: watch.url, relay: relay.base, ...ACCOUNT }), { code: 1, result: "cancelled" });
   const unknown = watch.url.replace(watch.sid, "AAAAAAAAAAAAAAAAAAAAAA");
   assert.deepEqual(await run({ url: unknown, relay: `${relay.base}/`, ...ACCOUNT }), { code: 1, result: "gone" });
-  const elsewhere = watch.url.replace("https://wristcards-setup.pages.dev", "https://evil.example");
+  const elsewhere = watch.url.replace("https://setup.wristcards.mcdax.de", "https://evil.example");
   assert.deepEqual(await run({ url: elsewhere, relay: relay.base, ...ACCOUNT }), { code: 1, result: "unavailable" });
 });
 
 test("unusable input", async () => {
-  const url = "https://wristcards-setup.pages.dev/#r=zz&id=AAAAAAAAAAAAAAAAAAAAAA&key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  const url = "https://setup.wristcards.mcdax.de/#r=zz&id=AAAAAAAAAAAAAAAAAAAAAA&key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
   assert.deepEqual(await run("not json"), { code: 1, result: "bad-input" });
   assert.deepEqual(await run({ url, ...ACCOUNT, password: "" }), { code: 1, result: "bad-input" });
   assert.deepEqual(await run({ url: "nonsense", ...ACCOUNT }), { code: 1, result: "invalid" });
-  assert.deepEqual(await run({ url: "https://wristcards-setup.pages.dev/", ...ACCOUNT }), { code: 1, result: "invalid" });
+  assert.deepEqual(await run({ url: "https://setup.wristcards.mcdax.de/", ...ACCOUNT }), { code: 1, result: "invalid" });
   assert.deepEqual(await run({ url, ...ACCOUNT }), { code: 1, result: "update" });
 });
