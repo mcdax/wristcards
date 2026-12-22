@@ -18,6 +18,7 @@ The protocol is specified in [PROTOCOL.md](PROTOCOL.md); this file covers the co
 | `vectors-v1.txt` | Test vectors shared with the setup page and the app ([PROTOCOL.md](PROTOCOL.md#10-test-vectors)). |
 | `tools/make-vectors.mjs` | Generates and checks `vectors-v1.txt` (test-only crypto in both directions). |
 | `tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
+| `selfhost/` | The same relay as a container, without Cloudflare: [selfhost/README.md](selfhost/README.md). |
 
 Plain JavaScript modules, no runtime dependencies. The development dependencies (`wrangler`, `vitest`,
 `@cloudflare/vitest-plugin`) are pinned to exact versions in `package.json` and `package-lock.json`.
@@ -43,8 +44,8 @@ The output contains a line `kj/async-io.c++:760: disconnected: read end of pipe 
 comes from the tests that stop reading an oversized body, and it is not a failure.
 
 The `web` job in `.github/workflows/tests.yml` runs the same commands plus `wrangler deploy --dry-run` (which
-checks the configuration and bundles the Worker without uploading anything) on every pull request; its result is
-part of the required `tests` status. The job has no token and no secrets and does not write caches.
+checks the configuration and bundles the Worker without uploading anything) and the image build and smoke test of
+the self-hosted relay on every pull request; its result is part of the required `tests` status. The job has no token and no secrets and does not write caches.
 
 To try the relay by hand: `npx wrangler dev` serves it on `http://localhost:8787`. A local setup page needs its
 origin allowed, for example `npx wrangler dev --var PAGE_ORIGINS:http://localhost:8788`.
@@ -147,6 +148,9 @@ matter: nothing is deployed without the approval.
 
 On the first deploy wrangler applies the Durable Object migration `v1` (a SQLite-backed class). Never edit or
 remove an applied migration; a new class or a rename needs a new migration tag.
+
+A self-hosted relay is not part of this workflow. When `src/` changes, build its image again from the merged commit
+([selfhost/README.md](selfhost/README.md)).
 
 ### Manual deploy
 
