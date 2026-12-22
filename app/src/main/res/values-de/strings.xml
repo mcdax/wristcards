@@ -10,6 +10,7 @@
     <string name="show_more">Extra zeigen</string>
     <string name="rating_failed">Bewerten fehlgeschlagen</string>
     <string name="upload_required">Vollständiger Upload nötig – abgebrochen. Bitte am Computer prüfen.</string>
+    <string name="sync_error_endpoint_switch">Der Server wollte die Synchronisierung an eine andere Adresse verlegen. Synchronisierung abgebrochen.</string>
     <string name="unknown_sync">Unbekanntes Sync-Ergebnis: %1$s</string>
 
     <string name="settings">Einstellungen</string>
@@ -84,6 +85,11 @@
     <string name="hide_password">Passwort verbergen</string>
     <string name="sign_in">Anmelden</string>
     <string name="signing_in">Melde an…</string>
+    <string name="sign_in_error_address">Die Serveradresse ist ungültig. Bitte prüfen und erneut versuchen.</string>
+    <string name="sign_in_error_credentials">Benutzername oder Passwort falsch.</string>
+    <string name="sign_in_error_connection">Server nicht erreichbar. Adresse, Verbindung und Zertifikat prüfen.</string>
+    <string name="sign_in_error_server">Der Server meldet einen Fehler. Adresse prüfen, App aktualisieren oder später erneut versuchen.</string>
+    <string name="sign_in_error_other">Anmeldung fehlgeschlagen. Bitte erneut versuchen.</string>
     <string name="sign_out">Abmelden</string>
     <string name="account_signed_in_as">%1$s auf %2$s</string>
     <string name="account_built_in">Eingebautes Konto</string>

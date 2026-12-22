@@ -15,6 +15,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `CardCss.kt` | Text colors, sizes and decorations from inline styles and the note type's CSS, readable on the dark display. Pure functions, covered by the JVM tests. |
 | | `Media.kt` | `CardImages` (decoding, masks, native IO, LRU cache), `CardAudio` (playback, headphone rules). |
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
+| | `SyncUrl.kt`, `SignInError.kt` | Sign-in: policy for the server address (`checkSyncUrl`, stricter for an address from the phone than for one typed on the watch, `plainHttpAllowed`), `endpointSwitchAllowed` (whether a new address the server names during sync is kept: only the same server or AnkiWeb's own hosts) and error classes instead of raw messages on screen and in the log. Pure functions, covered by the JVM tests. |
 | State | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
 | UI | `MainActivity.kt` | Activity, touch interception for the right swipe (`dispatchTouchEvent`), constants of the swipe logic. |
 | | `Orientation.kt` | Orientation the activity requests, from "Lock orientation" and the system's auto-rotate. Pure function, covered by the JVM tests. |

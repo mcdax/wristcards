@@ -37,7 +37,8 @@ data class ReviewCard(
 /** Result of a sync or sign-in. */
 sealed interface SyncResult {
     data object Ok : SyncResult
-    data class Failed(val message: String) : SyncResult
+    /** [keepPassword]: a failed sign-in sent nothing ([SignInError.keepsPassword]); the form keeps the password. */
+    data class Failed(val message: String, val keepPassword: Boolean = false) : SyncResult
     /**
      * Server and watch both have incompatible changes (e.g. note type changed on the PC, different account).
      * One side has to win, so only after asking: sync(resolve = …).
@@ -190,10 +191,10 @@ class AnkiRepository private constructor(private val context: Context) {
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
                         !caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)
                 }
-                if (!canUseNetwork(cellular, settings.current.cellularSync)) error(context.getString(R.string.no_wifi))
+                if (!canUseNetwork(cellular, settings.current.cellularSync)) throw NoNetworkException(context.getString(R.string.no_wifi))
             }
             // Never silently fall back to an unbound socket (possibly LTE) if a network disappeared.
-            if (target == null || !cm.bindProcessToNetwork(target)) error(context.getString(R.string.no_wifi))
+            if (target == null || !cm.bindProcessToNetwork(target)) throw NoNetworkException(context.getString(R.string.no_wifi))
             return block()
         } finally {
             cm.bindProcessToNetwork(null)
@@ -213,11 +214,19 @@ class AnkiRepository private constructor(private val context: Context) {
         ).also { auth = it }
     }
 
-    /** Sign-in from the settings; only the host key is stored. */
-    suspend fun signIn(endpoint: String, user: String, password: String): SyncResult = withContext(Dispatchers.IO) {
+    /**
+     * Sign-in; only the host key is stored. The address goes through [checkSyncUrl] first, with the policy for
+     * where it came from ([mode]). On failure the user sees one fixed sentence per [SignInError] and the log gets
+     * only [signInLogLine]: never the exception's message, which can contain the address or whatever the server
+     * answered.
+     */
+    suspend fun signIn(endpoint: String, user: String, password: String, mode: SyncUrlMode): SyncResult = withContext(Dispatchers.IO) {
+        val url = when (val check = checkSyncUrl(endpoint, mode)) {
+            is SyncUrlCheck.Ok -> check.url
+            is SyncUrlCheck.Refused -> return@withContext signInFailed(SignInError.BAD_ADDRESS, "address refused: ${check.reason}")
+        }
         networkLock.withLock {
             try {
-                val url = normalizeEndpoint(endpoint)
                 val result = onWifi {
                     lock.withLock {
                         backend.syncLogin(
@@ -229,6 +238,12 @@ class AnkiRepository private constructor(private val context: Context) {
                         )
                     }
                 }
+                // The core returns the requested endpoint unchanged (sync_login_inner in rslib), and [save] stores
+                // [url], not the answer's endpoint. Should a later core name another one, the sign-in fails here
+                // under the same rule as a sync, and nothing is stored.
+                if (!endpointSwitchAllowed(url, result.endpoint)) {
+                    return@withContext signInFailed(SignInError.SERVER, "endpoint switch refused")
+                }
                 lock.withLock {
                     invalidateRenderedCards()
                     credentials.save(result, user, url)
@@ -239,11 +254,15 @@ class AnkiRepository private constructor(private val context: Context) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Also in logcat: the message on screen disappears with the next sync.
-                android.util.Log.w("Wristcards", "sync failed", e)
-                SyncResult.Failed(e.message ?: e.javaClass.simpleName)
+                signInFailed(classifySignInError(e), e.javaClass.name)
             }
         }
+    }
+
+    private fun signInFailed(error: SignInError, cause: String): SyncResult.Failed {
+        // Also in logcat (the sentence on screen disappears with the next attempt), but only the class.
+        android.util.Log.w("Wristcards", signInLogLine(error, cause))
+        return SyncResult.Failed(context.getString(error.text), keepPassword = error.keepsPassword)
     }
 
     /** Sign out: delete the host key, no fallback to BuildConfig anymore. */
@@ -304,6 +323,21 @@ class AnkiRepository private constructor(private val context: Context) {
         // On the first sync AnkiWeb names the responsible sync host. Full sync and media must go there,
         // otherwise the default host answers with 400 "missing original size" (desktop Anki does the same).
         if (result.hasNewEndpoint() && result.newEndpoint.isNotEmpty() && result.newEndpoint != auth.endpoint) {
+            // Any server can name a new endpoint (an HTTP 308 answer to the sync's first request); the core follows
+            // it to any host. Only a switch within the same server or within AnkiWeb is kept. Otherwise the stored
+            // endpoint stays, and this sync stops before a full sync or the media sync could use the new one.
+            //
+            // What this cannot prevent: the core follows the 308 inside syncCollection, so by now it has already
+            // sent the host key to the new address and run the normal (incremental) sync there, i.e. sent the
+            // watch's changes and applied the changes that address returned. The HTTP layer also follows
+            // 301/302/303 to any host on its own, with the host key in the request header, and the app never learns
+            // of it. The check only keeps a server from moving the watch to another address for good; the user
+            // chose to trust the configured server, and the next sync goes there again.
+            if (!endpointSwitchAllowed(auth.endpoint, result.newEndpoint)) {
+                // Only the class: the addresses must not end up in the log.
+                android.util.Log.w("Wristcards", "sync stopped: endpoint switch refused")
+                return SyncResult.Failed(context.getString(R.string.sync_error_endpoint_switch)) to null
+            }
             auth = auth.toBuilder().setEndpoint(result.newEndpoint).build()
             this.auth = auth
             credentials.updateEndpoint(result.newEndpoint)

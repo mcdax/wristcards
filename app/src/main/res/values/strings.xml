@@ -11,6 +11,7 @@
     <string name="show_more">Show extra</string>
     <string name="rating_failed">Rating failed</string>
     <string name="upload_required">Full upload required — stopped. Please check on desktop.</string>
+    <string name="sync_error_endpoint_switch">The server tried to move the sync to another address. Sync stopped.</string>
     <string name="unknown_sync">Unknown sync result: %1$s</string>
 
     <!-- Einstellungen -->
@@ -86,6 +87,11 @@
     <string name="hide_password">Hide password</string>
     <string name="sign_in">Sign in</string>
     <string name="signing_in">Signing in…</string>
+    <string name="sign_in_error_address">The server address is not valid. Check it and try again.</string>
+    <string name="sign_in_error_credentials">Wrong user name or password.</string>
+    <string name="sign_in_error_connection">Could not reach the server. Check the address, connection and certificate.</string>
+    <string name="sign_in_error_server">The server reported an error. Check the address, update the app or try again later.</string>
+    <string name="sign_in_error_other">Sign-in failed. Try again.</string>
     <string name="sign_out">Sign out</string>
     <string name="account_signed_in_as">%1$s on %2$s</string>
     <string name="account_built_in">Built-in account</string>

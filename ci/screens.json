@@ -180,6 +180,17 @@
       ]
     },
     {
+      "name": "sync conflict upload warning",
+      "group": "sync",
+      "extras": "--ez conflict true",
+      "steps": [
+        [
+          "tap_text",
+          "^Upload watch version$"
+        ]
+      ]
+    },
+    {
       "name": "settings",
       "group": "settings",
       "route": "settings",
@@ -597,6 +608,26 @@
         [
           "sleep",
           0.6
+        ]
+      ]
+    },
+    {
+      "name": "deck finished",
+      "group": "study",
+      "deck": "Flags",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ],
+        [
+          "tap_text",
+          "^Easy"
+        ],
+        [
+          "sleep",
+          4
         ]
       ]
     },

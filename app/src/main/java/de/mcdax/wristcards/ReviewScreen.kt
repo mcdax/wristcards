@@ -57,7 +57,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
+import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 import anki.scheduler.CardAnswer
@@ -453,7 +458,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     screen = screen,
                     middle = if (revealed) (topMargin + screen - gradeBarClearance()) / 2 else screen / 2,
                     top = topMargin,
-                    // The finished deck has no toast at the bottom, so it may use more of the screen.
+                    // Without a card (finished deck, errors: pages of their own below) there is no toast at the bottom.
                     bottom = if (revealed) gradeBarClearance() + 14.dp else if (current == null) 16.dp else 60.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -461,19 +466,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             when {
                 // Short local card changes without a flashing loading hint.
                 !session.loaded || session.busy -> Unit
-                current == null -> when (session.error) {
-                    is ReviewError.LoadFailed -> ErrorNote(
-                        stringResource(R.string.load_failed), errorText,
-                        onRetry = session::retryLoad,
-                        onBack = { leave() },
-                    )
-                    // Undo of the last rating sits below the button here; the toast would cover it.
-                    null -> DoneNote(
-                        deck?.name.orEmpty(), session.studied, onBack = { leave() },
-                        rated = ratedNote, onUndo = ::undo,
-                    )
-                    else -> Unit
-                }
+                // Finished deck and load error are pages of their own with the EdgeButton, see below.
+                current == null -> Unit
                 else -> {
                     val side = if (revealed) current.answer else current.question
                     val cloze = if (revealed) c.answerBg to c.answerFg else c.hintBg to c.hintFg
@@ -516,6 +510,22 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             if (session.error !is ReviewError.LoadFailed) errorText?.let { Text(it, color = c.again, fontSize = 12.sp) }
         }
 
+        // End of the deck and a failed load: full-screen pages with Material's EdgeButton at the bottom edge,
+        // above the (then empty) card column.
+        if (session.loaded && !session.busy && current == null) when (session.error) {
+            is ReviewError.LoadFailed -> ErrorNote(
+                stringResource(R.string.load_failed), errorText,
+                onRetry = session::retryLoad,
+                onBack = { leave() },
+            )
+            // Undo of the last rating sits on this page; the toast would cover it.
+            null -> DoneNote(
+                deck?.name.orEmpty(), session.studied, onBack = { leave() },
+                rated = ratedNote, onUndo = ::undo,
+            )
+            else -> Unit
+        }
+
         // Indicates that the card continues (text under the buttons).
         // Only if something is really out of sight; every card is minimally scrollable because of the minimum height.
         if (settings.showScrollbar && session.loaded && current != null && scroll.maxValue > with(LocalDensity.current) { 60.dp.toPx() }) {
@@ -545,25 +555,28 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             if (note != null) {
                 // One row: rating word, divider, undo arrow. The word alone would not fit next to
                 // "Undo" spelled out at the bottom of the round display, so the arrow carries the action.
+                // Wear Material 3 has no toast or snackbar, so the bar stays our own; shape, colour roles and
+                // label style are Material's, as on the buttons.
+                val scheme = MaterialTheme.colorScheme
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .widthIn(max = TOAST_MAX_WIDTH)
                         .height(32.dp)
                         .tipTarget(TipTargetKeys.UNDO_NOTE)
-                        .clip(RoundedCornerShape(50))
-                        .background(c.surface.copy(alpha = 0.97f)),
+                        .clip(ButtonDefaults.shape)
+                        .background(scheme.surfaceContainer.copy(alpha = 0.97f)),
                 ) {
                     Text(
                         note.text,
                         color = note.color,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).padding(start = 14.dp, end = 8.dp),
                     )
-                    Box(Modifier.width(1.dp).height(16.dp).background(c.textDim.copy(alpha = 0.4f)))
+                    Box(Modifier.width(1.dp).height(16.dp).background(scheme.outlineVariant))
                     val undoLabel = stringResource(R.string.undo)
                     Box(
                         contentAlignment = Alignment.Center,
@@ -576,7 +589,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         Icon(
                             painterResource(R.drawable.ic_undo),
                             contentDescription = undoLabel,
-                            tint = c.accent,
+                            tint = scheme.primary,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -595,77 +608,80 @@ private data class RatedNote(val text: String, val color: Color, val cardId: Lon
 
 /**
  * The line "N cards studied in <deck>" on the finished screen. With a large system font it is left out, so that the
- * button and the undo below it still fit on small round watches.
+ * undo button still fits above the EdgeButton on small round watches.
  */
 internal fun showsDoneCount(fontScale: Float) = fontScale < 1.15f
 
-/** End of a deck: what has been done and a clear way back. */
+/**
+ * End of a deck: what has been done, "Back to decks" as the button of [EdgeButtonPage] and, as long as
+ * the toast would have been shown, a compact button to undo the last rating.
+ */
 @Composable
 private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
     val c = LocalAnkiColors.current
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        // Compact, so that button and undo fit on small watches too.
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    val scheme = MaterialTheme.colorScheme
+    // Larger texts on larger displays; the undo button grows half as much.
+    val scale = pageTextScale()
+    val undoScale = 1f + (scale - 1f) / 2
+    // Undo for the last card, as long as the toast would have been shown. It sits midway between the centred text
+    // and "Back to decks" while it is shown or fading out.
+    val undoVisible = remember { androidx.compose.animation.core.MutableTransitionState(rated != null) }
+    undoVisible.targetState = rated != null
+    val undo: (@Composable () -> Unit)? = if (undoVisible.currentState || undoVisible.targetState) {
+        {
+            androidx.compose.animation.AnimatedVisibility(
+                visibleState = undoVisible,
+                enter = androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.fadeOut(),
+            ) {
+                // Keeps the last note while fading out.
+                val note = remember { mutableStateOf(rated) }.apply { if (rated != null) value = rated }.value
+                if (note != null) {
+                    // Material's compact button: undo arrow and the rating word in its colour.
+                    CompactButton(
+                        onClick = { onUndo(note) },
+                        icon = {
+                            Icon(
+                                painterResource(R.drawable.ic_undo),
+                                contentDescription = stringResource(R.string.undo),
+                                tint = scheme.primary,
+                                modifier = Modifier.size(16.dp * undoScale),
+                            )
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(),
+                    ) {
+                        Text(
+                            note.text,
+                            color = note.color,
+                            style = MaterialTheme.typography.labelSmall.let {
+                                it.copy(fontSize = it.fontSize * undoScale, letterSpacing = 0.sp)
+                            },
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    } else null
+    EdgeButtonPage(stringResource(R.string.back_to_decks), onBack, below = undo) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp)
+            Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp * scale)
             Text(
                 if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
-                color = c.text,
-                fontSize = 16.sp,
+                color = scheme.onSurface,
+                fontSize = 16.sp * scale,
+                // Titles and button labels in medium weight, other text normal (see AnkiTheme).
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
             )
         }
-        if (showsDoneCount(androidx.compose.ui.platform.LocalDensity.current.fontScale)) Text(
+        if (showsDoneCount(LocalDensity.current.fontScale)) Text(
             if (studied > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.done_count, studied, studied, deckName)
             else deckName,
-            color = c.textDim,
-            fontSize = 13.sp,
+            color = scheme.onSurfaceVariant,
+            fontSize = 13.sp * scale,
             textAlign = TextAlign.Center,
         )
-        Text(
-            stringResource(R.string.back_to_decks),
-            color = c.background,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .clip(RoundedCornerShape(50))
-                .background(c.accent)
-                .clickable(onClick = onBack)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-        )
-        // Undo for the last card, as long as the toast would have been shown.
-        androidx.compose.animation.AnimatedVisibility(
-            visible = rated != null,
-            enter = androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.fadeOut(),
-        ) {
-            // Keeps the last note while fading out.
-            val note = remember { mutableStateOf(rated) }.apply { if (rated != null) value = rated }.value
-            if (note != null) {
-                val undoLabel = stringResource(R.string.undo)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClickLabel = undoLabel) { onUndo(note) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_undo),
-                        contentDescription = undoLabel,
-                        tint = c.accent,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(note.text, color = note.color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                }
-            }
-        }
     }
 }
 
@@ -684,7 +700,11 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     onRate: (Int) -> Unit,
 ) {
     val c = LocalAnkiColors.current
-    val colors = listOf(c.again, c.hard, c.good, c.easy)
+    val scheme = MaterialTheme.colorScheme
+    // "Again" is Material's error role; Hard, Good and Easy have no Material role and keep Anki's colours.
+    val colors = listOf(scheme.onErrorContainer, c.hard, c.good, c.easy)
+    val containers = listOf(scheme.errorContainer, tonalContainer(c.hard, scheme.background), tonalContainer(c.good, scheme.background), tonalContainer(c.easy, scheme.background))
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
     val labels = listOf(
         stringResource(R.string.opt_again), stringResource(R.string.opt_hard),
         stringResource(R.string.opt_good), stringResource(R.string.opt_easy),
@@ -699,60 +719,87 @@ private fun androidx.compose.foundation.layout.BoxScope.GradeBar(
     // Without words and without times a symbol remains, so the button isn't empty.
     val symbols = listOf("✕", "–", "✓", "★")
     val twoLines = showLabels && showIntervals
+    // Material's CompactButton is 48 dp tall: a 32 dp container plus 8 dp of tap padding above and below. The
+    // container keeps the old height here (the slot replaces the 48 dp), and the row sits 8 dp lower, so the
+    // container stays 14 dp above the bottom edge as before.
+    val tapPadding = CompactButtonDefaults.TapTargetPadding.calculateTopPadding().value
     Row(
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = gradeBarBottomPadding(tapPadding).dp),
         horizontalArrangement = Arrangement.spacedBy(gap.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         buttons.forEachIndexed { pos, i ->
             val outer = !twoButtons && (pos == 0 || pos == buttons.lastIndex)
             val color = colors[i]
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            CompactButton(
+                onClick = { onRate(i) },
+                enabled = enabled,
                 modifier = Modifier
                     .padding(bottom = if (outer) raise.dp else 0.dp)
                     .width(width.dp)
-                    .height(if (twoLines) 40.dp else 34.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    // Opaque, so card text behind it doesn't show through.
-                    .background(c.background)
-                    .background(color.copy(alpha = if (enabled) 0.22f else 0.08f))
-                    .clickable(enabled = enabled) { onRate(i) },
+                    .height(gradeButtonSlot(twoLines, tapPadding).dp),
+                // Opaque tonal containers, so card text behind them doesn't show through.
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = containers[i],
+                    contentColor = color,
+                    disabledContainerColor = tonalContainer(color, scheme.background, TONAL_DISABLED_ALPHA),
+                    // The buttons are disabled only for a moment while a rating is saved; dimming the words would flicker.
+                    disabledContentColor = color,
+                ),
+                // Material's 12 dp side padding would leave no room for the word on a 33 dp button.
+                contentPadding = PaddingValues(0.dp),
             ) {
-                if (showLabels || !showIntervals) {
-                    // Shrinks long words (e.g. "Nochmal" on narrow buttons) instead of cutting them off.
-                    androidx.compose.foundation.text.BasicText(
-                        if (showLabels) labels[i] else symbols[i],
-                        style = androidx.compose.ui.text.TextStyle(color = color, fontWeight = FontWeight.Medium, lineHeight = 11.sp),
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = 7.sp, maxFontSize = if (showLabels) 10.sp else 15.sp, stepSize = 0.5.sp,
-                        ),
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                    )
-                }
-                if (showIntervals) {
-                    androidx.compose.foundation.text.BasicText(
-                        intervals.getOrElse(i) { "" },
-                        style = androidx.compose.ui.text.TextStyle(
-                            color = if (twoLines) color.copy(alpha = 0.8f) else color,
-                            fontWeight = if (twoLines) FontWeight.Normal else FontWeight.Medium,
-                            lineHeight = 10.sp,
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = 7.sp, maxFontSize = if (twoLines) 9.sp else 11.sp, stepSize = 0.5.sp,
-                        ),
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                    )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    if (showLabels || !showIntervals) {
+                        // Shrinks long words (e.g. "Nochmal" on narrow buttons) instead of cutting them off.
+                        androidx.compose.foundation.text.BasicText(
+                            if (showLabels) labels[i] else symbols[i],
+                            style = labelStyle.copy(color = color, fontWeight = FontWeight.Medium, lineHeight = 11.sp),
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                minFontSize = 7.sp, maxFontSize = if (showLabels) 10.sp else 15.sp, stepSize = 0.5.sp,
+                            ),
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
+                    if (showIntervals) {
+                        androidx.compose.foundation.text.BasicText(
+                            intervals.getOrElse(i) { "" },
+                            style = labelStyle.copy(
+                                color = if (twoLines) color.copy(alpha = 0.8f) else color,
+                                fontWeight = if (twoLines) FontWeight.Normal else FontWeight.Medium,
+                                lineHeight = 10.sp,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                minFontSize = 7.sp, maxFontSize = if (twoLines) 9.sp else 11.sp, stepSize = 0.5.sp,
+                            ),
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+/** Visible height in dp of a rating button: word and time in two lines, or one of them. */
+internal fun gradeButtonHeight(twoLines: Boolean): Float = if (twoLines) 40f else 34f
+
+/** Height of a rating button's slot: Material's CompactButton draws its container [tapPadding] dp inside on top and bottom. */
+internal fun gradeButtonSlot(twoLines: Boolean, tapPadding: Float): Float = gradeButtonHeight(twoLines) + 2 * tapPadding
+
+/** Bottom padding of the rating row so the container's bottom stays [GRADE_BAR_BOTTOM] dp above the edge. */
+internal fun gradeBarBottomPadding(tapPadding: Float): Float = (GRADE_BAR_BOTTOM - tapPadding).coerceAtLeast(0f)
+
+/** Gap between the bottom edge of the display and the rating buttons' containers. */
+internal const val GRADE_BAR_BOTTOM = 14f
 
 /**
  * How far the outer rating buttons are raised: a flat arc on small watches (10 dp at 192 dp and below),
@@ -782,7 +829,7 @@ internal fun centeredContent(content: Float, screen: Float, middle: Float, top: 
 @Composable
 private fun gradeBarClearance(): Dp {
     val configuration = LocalConfiguration.current
-    return (14f + gradeBarRaise(configuration.screenWidthDp, configuration.isScreenRound) + 40f + 2f).dp
+    return (GRADE_BAR_BOTTOM + gradeBarRaise(configuration.screenWidthDp, configuration.isScreenRound) + gradeButtonHeight(twoLines = true) + 2f).dp
 }
 
 /** Gap between the rating row and the left and right edge of a display that is not round. */

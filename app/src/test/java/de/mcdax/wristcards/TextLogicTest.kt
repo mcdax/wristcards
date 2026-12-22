@@ -4,13 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TextLogicTest {
-    @Test fun `server address gets completed`() {
-        assertEquals("", normalizeEndpoint("  "))
-        assertEquals("https://anki.example.de/", normalizeEndpoint("anki.example.de"))
-        assertEquals("http://192.168.1.2:8080/", normalizeEndpoint("http://192.168.1.2:8080"))
-        assertEquals("https://x.de/", normalizeEndpoint("https://x.de/"))
-    }
-
     /** Applies [inlineBullets] like toAnnotated, only as plain text. */
     private fun bullets(raw: String): String {
         val marks = inlineBullets(raw)

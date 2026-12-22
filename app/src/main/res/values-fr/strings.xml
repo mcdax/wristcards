@@ -10,6 +10,7 @@
     <string name="show_more">Afficher l\'extra</string>
     <string name="rating_failed">Échec de la notation</string>
     <string name="upload_required">Envoi complet requis — arrêté. Vérifiez sur l\'ordinateur.</string>
+    <string name="sync_error_endpoint_switch">Le serveur a tenté de déplacer la synchro vers une autre adresse. Synchro arrêtée.</string>
     <string name="unknown_sync">Résultat de synchro inconnu : %1$s</string>
 
     <string name="settings">Réglages</string>
@@ -85,6 +86,11 @@
     <string name="hide_password">Masquer le mot de passe</string>
     <string name="sign_in">Se connecter</string>
     <string name="signing_in">Connexion…</string>
+    <string name="sign_in_error_address">L\'adresse du serveur n\'est pas valide. Vérifiez-la et réessayez.</string>
+    <string name="sign_in_error_credentials">Nom d\'utilisateur ou mot de passe incorrect.</string>
+    <string name="sign_in_error_connection">Impossible de joindre le serveur. Vérifiez l\'adresse, la connexion et le certificat.</string>
+    <string name="sign_in_error_server">Le serveur a signalé une erreur. Vérifiez l\'adresse, mettez à jour l\'appli ou réessayez plus tard.</string>
+    <string name="sign_in_error_other">Échec de la connexion. Réessayez.</string>
     <string name="sign_out">Se déconnecter</string>
     <string name="account_signed_in_as">%1$s sur %2$s</string>
     <string name="account_built_in">Compte intégré</string>
