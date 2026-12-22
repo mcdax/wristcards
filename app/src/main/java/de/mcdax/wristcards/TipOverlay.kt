@@ -541,9 +541,12 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, sharp: Path?, onTarge
 }
 
 /**
- * Touches on a tip: everything is consumed, so nothing reaches the screen below. A tap (no movement beyond the
+ * Touches on a tip: the overlay lies over the screen, so nothing reaches what is below. A tap (no movement beyond the
  * touch slop) or a long press reports where it happened; a drag only scrolls the text (if it is long) and does
- * nothing else. A touch a button of the tip has handled is left to it.
+ * nothing else. A touch that starts on the tip's button is the button's alone.
+ *
+ * Small movements are not consumed: a finger hardly ever lifts without one, and both the button's click and the
+ * scrolling give up on a touch as soon as someone else consumes a part of it.
  */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.tipGestures(
     graceUntil: Long,
@@ -552,7 +555,8 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.tipGestu
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
-        var candidate = !down.isConsumed && down.uptimeMillis >= graceUntil
+        if (down.isConsumed) return@awaitEachGesture // the button's (or stops the text while it still scrolls)
+        var candidate = down.uptimeMillis >= graceUntil
         down.consume()
         val slop = viewConfiguration.touchSlop
         val longAt = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
@@ -568,7 +572,9 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.tipGestu
             val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
             now = change.uptimeMillis
             if (change.isConsumed || (change.position - down.position).getDistance() > slop) candidate = false
-            event.changes.forEach { it.consume() }
+            // Sideways it is nobody's: consumed before the navigation around the tip takes it for its back swipe.
+            val sideways = abs(change.position.x - down.position.x) >= slop
+            if (sideways || !change.pressed) event.changes.forEach { it.consume() }
             if (!change.pressed) {
                 if (candidate) onTap(down.position)
                 return@awaitEachGesture
