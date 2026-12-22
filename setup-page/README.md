@@ -14,9 +14,9 @@ comparison of the live page with this repository.
 `public/config.js` maps the relay id in the QR code to an address, and `public/_headers` allows connections to
 exactly these addresses; a test fails if the two differ. An id without an address (`null`) is not in use yet.
 
-To put the main relay `a` into use, set its address in `config.js`, add it to `connect-src` in `_headers`, and set the
-same address in the app's `gradle.properties`. A relay is always added here first, before a signed list or an app
-version names it. An id never changes its address.
+`a` is the main relay at Cloudflare (`relay/wrangler.jsonc`), `b` the self-hosted fallback. The app names `a` only
+after the relay is deployed and checked. A relay is always added here first, before a signed list or an app version
+names it. An id never changes its address.
 
 ## Tests
 

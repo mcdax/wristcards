@@ -26,8 +26,9 @@ name: Tests
 # (oldest supported, Android 11 = minSdk 30) and on Android 11 without Wear OS (watches with plain Android).
 # Round display test (Wear OS 7): scrolls every list on three watch sizes and fails if any content lies outside
 # the round display (Play's Wear quality review rejects that).
-# Web: the setup relay (relay/, issue #69): shared test vectors, the relay tests inside workerd, and a deploy dry run
-# that checks the Worker configuration without uploading anything (no Cloudflare token anywhere in this workflow).
+# Web: the setup relay (relay/, issue #69): shared test vectors, the relay tests inside workerd, a deploy dry run
+# that checks the Worker configuration without uploading anything (no Cloudflare token anywhere in this workflow),
+# and the image of the self-hosted relay with its smoke test.
 # The combined result is posted as commit status "tests" on the tested commit, which branch protection
 # requires before a pull request can be merged.
 on:
@@ -294,7 +295,7 @@ jobs:
       # skipped: deleting relay/ must not get around the relay tests.
       - name: Relay present
         working-directory: .
-        run: test -f relay/package.json || { echo "::error::Branch predates relay/, update from main"; exit 1; }
+        run: test -f relay/selfhost/Dockerfile || { echo "::error::Branch predates relay/selfhost/, update from main"; exit 1; }
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -328,6 +329,23 @@ jobs:
         run: test/container.sh
       - name: Worker configuration (dry run, uploads nothing)
         run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/relay-dry-run"
+      # The self-hosted relay (relay/selfhost/README.md), run as restricted as recommended there. The second container
+      # is the same image with a session lifetime of 20 s, to see a session expire.
+      - name: Self-hosted relay (image build and smoke test)
+        run: |
+          docker build -f selfhost/Dockerfile -t wristcards-relay .
+          sed 's/^export const SESSION_SECONDS = 600;$/export const SESSION_SECONDS = 20;/' src/protocol.js > "$RUNNER_TEMP/protocol.js"
+          if cmp -s src/protocol.js "$RUNNER_TEMP/protocol.js"; then echo "::error::SESSION_SECONDS not found"; exit 1; fi
+          run() {
+            docker run -d --name "$1" -p "127.0.0.1:$2:8080" --read-only --tmpfs /sessions:size=64m \
+              --cap-drop ALL --security-opt no-new-privileges --memory 512m "${@:3}" wristcards-relay
+            timeout 60 sh -c "until [ \"\$(docker inspect -f '{{.State.Health.Status}}' $1)\" = healthy ]; do sleep 1; done" ||
+              { docker logs "$1"; exit 1; }
+          }
+          run relay 8080
+          run relay-short 8081 -v "$RUNNER_TEMP/protocol.js:/relay/src/protocol.js:ro"
+          node selfhost/smoke.mjs http://127.0.0.1:8080 --idle 12
+          node selfhost/smoke.mjs http://127.0.0.1:8081 --expiry
 
   # The debug APK is built once per run, and not at all if this commit was built before (cache).
   build:
