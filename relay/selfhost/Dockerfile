@@ -16,7 +16,7 @@ COPY --from=busybox /bin/busybox /usr/local/bin/busybox
 COPY src/ /relay/src/
 COPY selfhost/config.capnp selfhost/start.sh /relay/selfhost/
 # The value of PAGE_ORIGINS in ../wrangler.jsonc (checked by smoke.mjs).
-ENV PAGE_ORIGINS=https://wristcards-setup.pages.dev
+ENV PAGE_ORIGINS=https://setup.wristcards.mcdax.de
 # 65532 is "nonroot" of the base image.
 USER 65532:65532
 EXPOSE 8080
