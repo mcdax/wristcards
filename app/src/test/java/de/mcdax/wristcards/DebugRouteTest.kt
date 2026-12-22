@@ -23,4 +23,20 @@ class DebugRouteTest {
         assertEquals(emptyList<String>(), debugBackStack("review/1", pages))
         assertEquals(emptyList<String>(), debugBackStack("", pages))
     }
+
+    @Test fun `a page below another page comes with that page as well`() {
+        assertEquals(
+            listOf("settings", "settings/page/CARDS", "settings/page/SYNC"),
+            debugBackStack("settings/page/SYNC", pages, parents = mapOf("SYNC" to "CARDS")),
+        )
+    }
+
+    @Test fun `the rating bar's pages lie below the rating page`() {
+        for (page in listOf("BUTTONS", "HEIGHT", "TAPAREA")) {
+            assertEquals(
+                listOf("settings", "settings/page/RATING", "settings/page/$page"),
+                debugBackStack("settings/page/$page", settingsPageNames, settingsPageParents),
+            )
+        }
+    }
 }

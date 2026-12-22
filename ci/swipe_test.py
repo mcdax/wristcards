@@ -17,6 +17,7 @@ Gestures are sent in one of two ways:
   events straight to the emulator's touchscreen device, timed by a script on the device and sent in one
   `adb shell` call. This is the same path a finger takes (kernel, input reader, dispatcher).
 """
+import math
 import os
 import re
 import shutil
@@ -36,8 +37,18 @@ PREFS = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
          "<string name=\"swipeLeft\">AGAIN</string><string name=\"swipeRight\">GOOD</string>"
          "<boolean name=\"swipeToRate\" value=\"true\" /><boolean name=\"syncOnOpen\" value=\"false\" />"
          "<boolean name=\"syncOnDeckExit\" value=\"false\" /></map>")
+# The same with "Double tap" on, set to a grade no swipe gives.
+PREFS_DOUBLE_TAP = PREFS.replace("</map>", "<string name=\"doubleTap\">HARD</string></map>")
+# Both with a tap area that reaches 12 dp above the bar.
+TAP_EXTRA = "<int name=\"gradeTapExtra\" value=\"12\" /></map>"
+PREFS_TAP_EXTRA = PREFS.replace("</map>", TAP_EXTRA)
+PREFS_TAP_EXTRA_DOUBLE_TAP = PREFS_DOUBLE_TAP.replace("</map>", TAP_EXTRA)
+# No rating buttons and no swipes, only the double tap.
+PREFS_NO_BUTTONS = PREFS_DOUBLE_TAP.replace("AGAIN", "NONE").replace("GOOD", "NONE").replace(
+    "</map>", "<string name=\"gradeButtons\"></string></map>")
 EXPECTED = {"back": "back", "good": "rate GOOD", "again": "rate AGAIN", "none": "none", "good+back": "rate GOOD+back",
-            "reveal": "reveal", "hide": "hide"}
+            "reveal": "reveal", "hide": "hide", "hard": "rate HARD", "hard+reveal": "rate HARD+reveal",
+            "button good": "button GOOD", "button easy": "button EASY"}
 
 
 class AdbError(Exception):
@@ -102,6 +113,10 @@ def path(*points, step_ms=20):
     return ("path", points, step_ms)
 
 
+def tap(x, y):
+    return swipe(x, y, x, y, 40)
+
+
 def pause(seconds):
     return ("pause", seconds)
 
@@ -154,13 +169,14 @@ class Evdev:
         w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size").splitlines()[-1]).groups())
         self.size = (w, h)
         self.tracking = 100
-        sh(f"rm -rf {self.DIR}; mkdir -p {self.DIR}")
         if sh(f"test -w {self.device} && echo writable || true").strip() != "writable":
             # Images without Google Play allow root; the shell user may not write to input devices everywhere.
             subprocess.run(["adb", "-s", SERIAL, "root"], check=True, capture_output=True, timeout=30)
             time.sleep(3)
             subprocess.run(["adb", "-s", SERIAL, "wait-for-device"], check=True, timeout=60)
             sh(f"test -w {self.device}")
+        # Only now: what an earlier run left there may belong to root, and `adb push` would leave its gestures in place.
+        sh(f"rm -rf {self.DIR} && mkdir -p {self.DIR}")
 
     def describe(self):
         x, y = self.ranges["ABS_MT_POSITION_X"], self.ranges["ABS_MT_POSITION_Y"]
@@ -243,8 +259,12 @@ SDK = int(sh("getprop ro.build.version.sdk").strip())
 # Android 11's `input` is a script that starts a Java VM (app_process) per call; from Android 12 on it is `cmd input`.
 SLOW_INPUT = "app_process" in sh("cat /system/bin/input 2>/dev/null || true")
 EVDEV = Evdev() if os.environ.get("GESTURES", "evdev" if SLOW_INPUT else "input") == "evdev" else None
-subprocess.run(["adb", "-s", SERIAL, "shell", "cat > /data/local/tmp/settings.xml; chmod 644 /data/local/tmp/settings.xml"],
-               input=PREFS, text=True, timeout=20, check=True)
+for prefs_file, prefs in (("settings.xml", PREFS), ("settings-doubletap.xml", PREFS_DOUBLE_TAP),
+                          ("settings-nobuttons.xml", PREFS_NO_BUTTONS), ("settings-tapextra.xml", PREFS_TAP_EXTRA),
+                          ("settings-tapextra-doubletap.xml", PREFS_TAP_EXTRA_DOUBLE_TAP)):
+    subprocess.run(["adb", "-s", SERIAL, "shell",
+                    f"cat > /data/local/tmp/{prefs_file}; chmod 644 /data/local/tmp/{prefs_file}"],
+                   input=prefs, text=True, timeout=20, check=True)
 # Every intro tip counts as seen (ci/tips.py): a tip would take the first gesture of a case.
 subprocess.run(["adb", "-s", SERIAL, "shell", "cat > /data/local/tmp/hints.xml; chmod 644 /data/local/tmp/hints.xml"],
                input=hints_xml(), text=True, timeout=20, check=True)
@@ -257,7 +277,7 @@ print("Android", sh("getprop ro.build.version.release").strip(), f"(SDK {SDK})",
       EVDEV.describe() if EVDEV else "input", flush=True)
 
 
-def setup(revealed):
+def setup(revealed, prefs_file, deck):
     # A few tries: on emulators the system sometimes pushes the freshly started app into the background
     # (e.g. while it updates the Play Store on first boot, or Wear OS 4 shows its charging screen); then the card
     # or its answer never shows up.
@@ -265,8 +285,9 @@ def setup(revealed):
         sh("logcat -c")
         m = mark()
         sh(f"am force-stop {PKG}; {RUN_AS} 'rm -f files/collection.anki2-wal files/collection.anki2-shm;"
-           f" cp /data/local/tmp/ci/collection.anki2 files/'; input keyevent WAKEUP;"
-           f" am start -W -n {PKG}/.MainActivity --es deck '{DECK}' >/dev/null")
+           f" cp /data/local/tmp/ci/collection.anki2 files/; cp /data/local/tmp/{prefs_file} shared_prefs/settings.xml';"
+           f" input keyevent WAKEUP;"
+           f" am start -W -n {PKG}/.MainActivity --es deck '{deck}' >/dev/null")
         # Generous: the very first start after installing (dex optimization) can take a while on slow emulators.
         if not wait_log(m, r"side ready .*revealed=false", timeout=30 if attempt == 0 else 15):
             print(f"  (question side did not appear, restarting the app, try {attempt + 2})", flush=True)
@@ -286,8 +307,9 @@ def setup(revealed):
 passed, failed, skipped = 0, 0, 0
 
 
-def run(name, revealed, steps, want, skip=None):
-    """skip: reason why the case cannot pass on this device, or None."""
+def run(name, revealed, steps, want, skip=None, prefs_file="settings.xml", deck=DECK, scrolls=0):
+    """skip: reason why the case cannot pass on this device, or None. scrolls: how many pixels the gesture must at
+    least have scrolled the card down; use a deck whose first card is long enough."""
     global passed, failed, skipped
     if skip:
         print("SKIP", name, f"({skip})", flush=True)
@@ -295,7 +317,7 @@ def run(name, revealed, steps, want, skip=None):
         return
     case = passed + failed + skipped
     cmd = EVDEV.command(steps, case) if EVDEV else as_input(steps)
-    setup(revealed)
+    setup(revealed, prefs_file, deck)
     sh("logcat -c")
     m = mark()
     sh(cmd)
@@ -303,8 +325,11 @@ def run(name, revealed, steps, want, skip=None):
     log = re.findall(r"AnkiBack[^:]*: (.*)", log_since(m, "AnkiBack"))
     got = "+".join(line[7:] for line in log if line.startswith("result ")) or "none"
     alive = app_alive()
-    ok = got == EXPECTED[want] and alive
-    detail = "" if ok else " | " + ("" if alive else "APP NOT ALIVE | ") + " | ".join(l for l in log if not l.startswith("result "))
+    # Logged whenever the card comes to rest.
+    scrolled = max([int(n) for n in re.findall(r"scroll stopped at (\d+) of", "\n".join(log))], default=0)
+    ok = got == EXPECTED[want] and alive and scrolled >= scrolls
+    detail = "" if ok else " | " + ("" if alive else "APP NOT ALIVE | ") + \
+        (f"SCROLLED {scrolled} OF {scrolls} px | " if scrolled < scrolls else "") + " | ".join(l for l in log if not l.startswith("result "))
     print("OK  " if ok else "FAIL", name, "| want", want, "| got", got + detail, flush=True)
     if ok:
         passed += 1
@@ -353,6 +378,44 @@ run("double center+edge", True, [swipe(200, 200, 440, 200, 80), second(5)], "goo
 run("double left+left", True, [swipe(400, 200, 120, 200, 80),
                                path((400, 200), (280, 200), (120, 200), step_ms=10)], "again")
 run("center, pause, edge", True, [swipe(200, 200, 440, 200, 80), pause(1.2), swipe(5, 200, 440, 200, 150)], "good+back")
+# The rating bar lies on the card: swipes and scrolls that start on it still belong to the card, and do not press it.
+run("swipe from the bar", True, [swipe(150, 420, 330, 420, 150)], "good")
+run("scroll from the bar", True, [swipe(200, 420, 208, 260, 300)], "none", deck="Physics", scrolls=40)
+# A tap on the drawn bar rates, one just above it belongs to the card. With a larger tap area that one rates too where
+# the card has nothing to tap (ci/flow_test.py taps an image there), and is never the first half of a double tap.
+ABOVE_BAR = tap(266, 368)
+run("tap on the bar", True, [tap(278, 412)], "button good")
+run("tap just above the bar", True, [ABOVE_BAR], "none")
+run("tap in the larger tap area", True, [ABOVE_BAR], "button good", prefs_file="settings-tapextra.xml")
+run("double tap in the larger tap area", True, [ABOVE_BAR, pause(0.1), ABOVE_BAR], "button good",
+    prefs_file="settings-tapextra-doubletap.xml")
+
+
+def above_arc_end():
+    """A point 6 dp above the end of "Easy". The arc fits the space the app has: a status bar makes it smaller."""
+    width, height = (int(dp) * 2 for dp in re.search(r"-w(\d+)dp-h(\d+)dp-", sh("am get-config")).groups())
+    radius = min(width, height) / 2
+    r = radius * 0.86
+    angle = math.radians(62) + math.asin(12 / r)  # the arc ends 62 degrees from the bottom (GRADE_ARC_HALF)
+    return round(width / 2 + r * math.sin(angle)), round(454 - height / 2 + r * math.cos(angle))
+
+
+# The larger tap area also reaches beyond the ends of the arc.
+ABOVE_END = tap(*above_arc_end())
+run("tap above the end of the arc", True, [ABOVE_END], "none")
+run("tap above the end of the arc, larger tap area", True, [ABOVE_END], "button easy", prefs_file="settings-tapextra.xml")
+# Double tap to rate. The trailing right swipe from the middle tells which side is shown: it rates an answer and
+# reveals a question.
+TWICE = [tap(227, 180), pause(0.1), tap(227, 180)]
+run("double tap switched off", True, TWICE + [pause(1.2), swipe(230, 200, 445, 200, 150)], "good")
+run("double tap", True, TWICE, "hard", prefs_file="settings-doubletap.xml")
+run("double tap without buttons", True, TWICE, "hard", prefs_file="settings-nobuttons.xml")
+run("single tap", True, [tap(227, 180), pause(1.2), tap(227, 180)], "none", prefs_file="settings-doubletap.xml")
+run("tap that reveals is not the first", False, TWICE + [pause(1.2), swipe(230, 200, 445, 200, 150)], "good",
+    prefs_file="settings-doubletap.xml")
+run("third tap leaves the next card alone", True, TWICE + [pause(0.1), tap(227, 180), pause(1.2),
+                                                           swipe(230, 200, 445, 200, 150)], "hard+reveal",
+    prefs_file="settings-doubletap.xml")
 
 print(f"SUMMARY {passed} passed, {failed} failed, {skipped} skipped")
 sys.exit(1 if failed else 0)

@@ -25,6 +25,7 @@
     <string name="set_vibrate_done">Вибрация по окончании колоды</string>
     <string name="set_swipe_left">Свайп влево</string>
     <string name="set_swipe_right">Свайп вправо</string>
+    <string name="set_double_tap">Двойное нажатие</string>
     <string name="set_swipe_hint">Свайпы оценивают на стороне ответа. Свайп от левого края — назад.</string>
     <string name="opt_again">Снова</string>
     <string name="opt_hard">Трудно</string>
@@ -40,6 +41,16 @@
     <string name="rated_good">Хорошо</string>
     <string name="rated_easy">Легко</string>
     <string name="set_buttons">Кнопки ответа</string>
+    <string name="set_bar_height">Высота кнопок</string>
+    <string name="bar_lower">Ниже</string>
+    <string name="bar_higher">Выше</string>
+    <string name="set_tap_extra">Область нажатия</string>
+    <string name="tap_extra_smaller">Меньше</string>
+    <string name="tap_extra_larger">Больше</string>
+    <string name="buttons_order_hint">Включайте в нужном порядке, слева направо.</string>
+    <string name="buttons_position">Позиция %1$d</string>
+    <string name="buttons_all_off">Выключить все</string>
+    <string name="cannot_rate">Так оценивать нельзя: кнопок нет, а свайпы и двойное нажатие не ставят оценку.</string>
     <string name="set_intervals">Показывать интервалы</string>
     <string name="set_keep_screen_on">Не гасить экран</string>
     <string name="set_lock_orientation">Фиксировать ориентацию</string>
@@ -76,8 +87,6 @@
     <string name="opt_never">Никогда</string>
     <string name="opt_bt_only">Только Bluetooth</string>
     <string name="opt_always">Всегда (динамик без Bluetooth)</string>
-    <string name="opt_four_buttons">4 оценки</string>
-    <string name="opt_two_buttons">Снова / Хорошо</string>
     <string name="opt_all">Всё</string>
     <string name="opt_none">Нет</string>
     <string name="field_server">URL сервера (пусто = AnkiWeb)</string>
@@ -167,6 +176,8 @@
     <string name="tip_back_body">или нажмите кнопку «Назад»</string>
     <string name="tip_zoom_title">Нажмите на картинку, чтобы увеличить</string>
     <string name="tip_zoom_body">затем вращайте колёсико для масштаба</string>
+    <string name="tip_buttons_title">Настройте эти кнопки</string>
+    <string name="tip_buttons_body">Какие, порядок, высота или без них</string>
     <string name="tip_complication_title">Карточки к повторению на циферблате</string>
     <string name="tip_complication_body">Долгое нажатие на циферблат › Изменить › Wristcards</string>
     <string name="tip_got_it">Понятно</string>

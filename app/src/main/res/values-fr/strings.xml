@@ -25,6 +25,7 @@
     <string name="set_vibrate_done">Vibrer si paquet terminé</string>
     <string name="set_swipe_left">Balayage à gauche</string>
     <string name="set_swipe_right">Balayage à droite</string>
+    <string name="set_double_tap">Double appui</string>
     <string name="set_swipe_hint">Les balayages notent côté réponse. Balayez depuis le bord gauche pour revenir.</string>
     <string name="opt_again">À revoir</string>
     <string name="opt_hard">Difficile</string>
@@ -40,6 +41,16 @@
     <string name="rated_good">Correct</string>
     <string name="rated_easy">Facile</string>
     <string name="set_buttons">Boutons de réponse</string>
+    <string name="set_bar_height">Hauteur des boutons</string>
+    <string name="bar_lower">Moins haut</string>
+    <string name="bar_higher">Plus haut</string>
+    <string name="set_tap_extra">Zone tactile</string>
+    <string name="tap_extra_smaller">Plus petite</string>
+    <string name="tap_extra_larger">Plus grande</string>
+    <string name="buttons_order_hint">Activez-les dans l\'ordre voulu, de gauche à droite.</string>
+    <string name="buttons_position">Position %1$d</string>
+    <string name="buttons_all_off">Tout désactiver</string>
+    <string name="cannot_rate">Impossible de noter ainsi : il n\'y a aucun bouton, et ni le balayage ni le double appui ne notent.</string>
     <string name="set_intervals">Afficher les intervalles</string>
     <string name="set_keep_screen_on">Écran toujours allumé</string>
     <string name="set_lock_orientation">Verrouiller l\'orientation</string>
@@ -75,8 +86,6 @@
     <string name="opt_never">Jamais</string>
     <string name="opt_bt_only">Bluetooth seulement</string>
     <string name="opt_always">Toujours (haut-parleur sans Bluetooth)</string>
-    <string name="opt_four_buttons">4 niveaux</string>
-    <string name="opt_two_buttons">À revoir / Correct</string>
     <string name="opt_all">Tout</string>
     <string name="opt_none">Aucun</string>
     <string name="field_server">URL du serveur (vide = AnkiWeb)</string>
@@ -163,6 +172,8 @@
     <string name="tip_back_body">ou appuyez sur le bouton retour</string>
     <string name="tip_zoom_title">Touchez l\'image pour l\'agrandir</string>
     <string name="tip_zoom_body">puis tournez la couronne pour zoomer</string>
+    <string name="tip_buttons_title">Personnalisez ces boutons</string>
+    <string name="tip_buttons_body">Choix, ordre, hauteur, ou aucun</string>
     <string name="tip_complication_title">Cartes à réviser sur votre cadran</string>
     <string name="tip_complication_body">Appui long sur le cadran › Modifier › Wristcards</string>
     <string name="tip_got_it">Compris</string>

@@ -25,6 +25,7 @@
     <string name="set_vibrate_done">Vibra a mazzo finito</string>
     <string name="set_swipe_left">Scorri a sinistra</string>
     <string name="set_swipe_right">Scorri a destra</string>
+    <string name="set_double_tap">Doppio tocco</string>
     <string name="set_swipe_hint">Lo scorrimento valuta sul lato risposta. Scorri dal bordo sinistro per tornare indietro.</string>
     <string name="opt_again">Ancora</string>
     <string name="opt_hard">Difficile</string>
@@ -40,6 +41,16 @@
     <string name="rated_good">Buono</string>
     <string name="rated_easy">Facile</string>
     <string name="set_buttons">Pulsanti risposta</string>
+    <string name="set_bar_height">Altezza pulsanti</string>
+    <string name="bar_lower">Più basso</string>
+    <string name="bar_higher">Più alto</string>
+    <string name="set_tap_extra">Area di tocco</string>
+    <string name="tap_extra_smaller">Più piccola</string>
+    <string name="tap_extra_larger">Più grande</string>
+    <string name="buttons_order_hint">Attivali nell\'ordine che vuoi, da sinistra a destra.</string>
+    <string name="buttons_position">Posizione %1$d</string>
+    <string name="buttons_all_off">Disattiva tutti</string>
+    <string name="cannot_rate">Così non puoi valutare: non ci sono pulsanti e né lo scorrimento né il doppio tocco valutano.</string>
     <string name="set_intervals">Mostra intervalli</string>
     <string name="set_keep_screen_on">Schermo sempre acceso</string>
     <string name="set_lock_orientation">Blocca orientamento</string>
@@ -75,8 +86,6 @@
     <string name="opt_never">Mai</string>
     <string name="opt_bt_only">Solo Bluetooth</string>
     <string name="opt_always">Sempre (altoparlante senza Bluetooth)</string>
-    <string name="opt_four_buttons">4 livelli</string>
-    <string name="opt_two_buttons">Ancora / Buono</string>
     <string name="opt_all">Tutto</string>
     <string name="opt_none">Nessuno</string>
     <string name="field_server">URL server (vuoto = AnkiWeb)</string>
@@ -163,6 +172,8 @@
     <string name="tip_back_body">o premi il tasto Indietro</string>
     <string name="tip_zoom_title">Tocca l\'immagine per ingrandirla</string>
     <string name="tip_zoom_body">poi ruota la corona per lo zoom</string>
+    <string name="tip_buttons_title">Personalizza questi pulsanti</string>
+    <string name="tip_buttons_body">Quali, ordine, altezza o nessuno</string>
     <string name="tip_complication_title">Carte da ripassare sul quadrante</string>
     <string name="tip_complication_body">Tieni premuto il quadrante › Modifica › Wristcards</string>
     <string name="tip_got_it">Ho capito</string>

@@ -25,6 +25,7 @@
     <string name="set_vibrate_done">Vibrera när kortleken är klar</string>
     <string name="set_swipe_left">Svep åt vänster</string>
     <string name="set_swipe_right">Svep åt höger</string>
+    <string name="set_double_tap">Dubbeltryck</string>
     <string name="set_swipe_hint">Svepning betygsätter på svarssidan. Svep från vänstra kanten för att gå tillbaka.</string>
     <string name="opt_again">Igen</string>
     <string name="opt_hard">Svårt</string>
@@ -40,6 +41,16 @@
     <string name="rated_good">Bra</string>
     <string name="rated_easy">Lätt</string>
     <string name="set_buttons">Svarsknappar</string>
+    <string name="set_bar_height">Knapphöjd</string>
+    <string name="bar_lower">Lägre</string>
+    <string name="bar_higher">Högre</string>
+    <string name="set_tap_extra">Tryckyta</string>
+    <string name="tap_extra_smaller">Mindre</string>
+    <string name="tap_extra_larger">Större</string>
+    <string name="buttons_order_hint">Slå på dem i önskad ordning, från vänster till höger.</string>
+    <string name="buttons_position">Position %1$d</string>
+    <string name="buttons_all_off">Alla av</string>
+    <string name="cannot_rate">Så här kan du inte betygsätta: det finns inga knappar, och varken svep eller dubbeltryck betygsätter.</string>
     <string name="set_intervals">Visa intervall</string>
     <string name="set_keep_screen_on">Behåll skärmen tänd</string>
     <string name="set_lock_orientation">Lås orientering</string>
@@ -74,8 +85,6 @@
     <string name="opt_never">Aldrig</string>
     <string name="opt_bt_only">Endast Bluetooth</string>
     <string name="opt_always">Alltid (högtalare utan Bluetooth)</string>
-    <string name="opt_four_buttons">4 betyg</string>
-    <string name="opt_two_buttons">Igen / Bra</string>
     <string name="opt_all">Allt</string>
     <string name="opt_none">Inget</string>
     <string name="field_server">Server-URL (tom = AnkiWeb)</string>
@@ -161,6 +170,8 @@
     <string name="tip_back_body">eller tryck på bakåtknappen</string>
     <string name="tip_zoom_title">Tryck på bilden för att förstora</string>
     <string name="tip_zoom_body">vrid sedan kronan för att zooma</string>
+    <string name="tip_buttons_title">Anpassa knapparna</string>
+    <string name="tip_buttons_body">Vilka, ordning, höjd eller inga</string>
     <string name="tip_complication_title">Kort att repetera på urtavlan</string>
     <string name="tip_complication_body">Tryck länge på urtavlan › Redigera › Wristcards</string>
     <string name="tip_got_it">Uppfattat</string>

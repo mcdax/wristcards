@@ -27,6 +27,7 @@
     <string name="set_vibrate_done">Vibrate when deck is finished</string>
     <string name="set_swipe_left">Swipe left rates as</string>
     <string name="set_swipe_right">Swipe right rates as</string>
+    <string name="set_double_tap">Double tap rates as</string>
     <string name="set_swipe_hint">Swipes work on the answer side. Swipe from the left edge to go back.</string>
     <string name="opt_again">Again</string>
     <string name="opt_hard">Hard</string>
@@ -42,6 +43,21 @@
     <string name="rated_good">Good</string>
     <string name="rated_easy">Easy</string>
     <string name="set_buttons">Answer buttons</string>
+    <string name="set_bar_height">Button height</string>
+    <string name="bar_lower">Lower</string>
+    <string name="bar_higher">Higher</string>
+    <!-- Setting: how far above the rating buttons a tap still counts for them -->
+    <string name="set_tap_extra">Tap area</string>
+    <string name="tap_extra_value" translatable="false">+%1$d dp</string>
+    <string name="tap_extra_smaller">Smaller</string>
+    <string name="tap_extra_larger">Larger</string>
+    <!-- Next intervals of Again, Hard, Good, Easy in the preview of the rating buttons -->
+    <string name="sample_intervals" translatable="false">&lt;1m &lt;6m &lt;10m 4d</string>
+    <string name="bar_height_value" translatable="false">%1$d dp</string>
+    <string name="buttons_order_hint">Switch them on in the order you want, from left to right.</string>
+    <string name="buttons_position">Position %1$d</string>
+    <string name="buttons_all_off">All off</string>
+    <string name="cannot_rate">You can\'t rate like this: there are no buttons, and neither swiping nor double tapping rates.</string>
     <string name="set_intervals">Show next review on buttons</string>
     <string name="set_keep_screen_on">Keep screen on</string>
     <string name="set_lock_orientation">Lock orientation</string>
@@ -76,8 +92,6 @@
     <string name="opt_never">Never</string>
     <string name="opt_bt_only">Headphones only (Bluetooth)</string>
     <string name="opt_always">Always (watch speaker without headphones)</string>
-    <string name="opt_four_buttons">4 buttons (Again, Hard, Good, Easy)</string>
-    <string name="opt_two_buttons">2 buttons (Again, Good)</string>
     <string name="opt_all">Everything</string>
     <string name="opt_none">None</string>
     <string name="field_server">Server URL (empty = AnkiWeb)</string>
@@ -168,6 +182,8 @@
     <string name="tip_back_body">or press the back button</string>
     <string name="tip_zoom_title">Tap image to enlarge</string>
     <string name="tip_zoom_body">then turn the crown to zoom</string>
+    <string name="tip_buttons_title">Customize these buttons</string>
+    <string name="tip_buttons_body">Which ones, order, height, or none</string>
     <string name="tip_complication_title">Due cards on your watch face</string>
     <string name="tip_complication_body">Long-press the watch face › Edit › Wristcards</string>
     <string name="tip_got_it">Got it</string>

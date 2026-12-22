@@ -127,4 +127,44 @@ class GesturesTest {
         // Not far enough.
         assertFalse(Gestures.cancelledBackCounts(200f, 290f, 290f, rightMin))
     }
+
+    // Double tap on the answer, revealed at 1000 ms; the last rating long before.
+    private fun tap(down: Long, x: Float = 200f, y: Float = 200f, length: Long = 60) = Gestures.Tap(down, down + length, x, y)
+    private fun double(first: Gestures.Tap?, second: Gestures.Tap, shownAt: Long = 1000, ratedAt: Long = 0) =
+        Gestures.isDoubleTap(first, second, shownAt, ratedAt, maxDistance = 96f)
+
+    @Test fun `two quick taps in the same place are a double tap`() {
+        assertTrue(double(tap(2000), tap(2200)))
+        assertTrue(double(tap(2000), tap(2200, x = 260f, y = 240f)))
+    }
+
+    @Test fun `a single tap, slow taps, distant taps and long presses are none`() {
+        assertFalse(double(null, tap(2200)))
+        assertFalse(double(tap(2000), tap(2361)))
+        assertFalse(double(tap(2000), tap(2090)))
+        assertFalse(double(tap(2000), tap(2200, x = 300f)))
+        assertFalse(double(tap(2000, length = 500), tap(2700)))
+        assertFalse(double(tap(2000), tap(2200, length = 500)))
+    }
+
+    @Test fun `the tap that reveals the answer never starts a double tap`() {
+        // Finger down before the answer was there, and up as it appeared.
+        assertFalse(double(tap(950), tap(1150)))
+        assertFalse(double(tap(1000), tap(1200)))
+        assertTrue(double(tap(1150), tap(1350)))
+    }
+
+    @Test fun `taps in the rating lock belong to the last rating`() {
+        assertFalse(double(tap(2000), tap(2200), ratedAt = 2000 - RATE_LOCK_MS + 1))
+        assertTrue(double(tap(2000), tap(2200), ratedAt = 2000 - RATE_LOCK_MS))
+    }
+
+    @Test fun `a stray tap after a double tap does not reveal the next card`() {
+        assertFalse(Gestures.tapReveals(doubleTap = true, sinceRatingMs = RATE_LOCK_MS - 1))
+        assertTrue(Gestures.tapReveals(doubleTap = true, sinceRatingMs = RATE_LOCK_MS))
+    }
+
+    @Test fun `without double tap a tap always reveals at once`() {
+        assertTrue(Gestures.tapReveals(doubleTap = false, sinceRatingMs = 0))
+    }
 }
