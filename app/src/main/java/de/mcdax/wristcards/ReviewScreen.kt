@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
@@ -114,6 +115,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val sideKey = Triple(session.card?.queued?.card?.id, session.card?.queued?.card?.reps, session.revealed)
     // Since when this side is on screen: the tap that revealed it is no part of a double tap.
     val sideShownAt = remember(sideKey) { android.os.SystemClock.uptimeMillis() }
+    // When a finger last came down on the question shown; 0 = none (screen reader, key).
+    val questionTouchedAt = remember(sideKey) { longArrayOf(0L) }
     var shownTip by remember(sideKey) { mutableStateOf<Tip?>(null) }
     var tipDoneOnSide by remember(sideKey) { mutableStateOf(false) }
     // Whether the chosen tip is really on screen (TipHost); gestures and the crown go by this.
@@ -254,9 +257,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     }
 
     fun revealByTap() {
-        val sinceRating = android.os.SystemClock.uptimeMillis() - session.ratedAt
+        // The time of the touch, not of handling it: a slow watch gets to a quick tap only after the lock has ended.
+        val touchedAt = questionTouchedAt[0].takeIf { it != 0L } ?: android.os.SystemClock.uptimeMillis()
+        questionTouchedAt[0] = 0L
+        val sinceRating = touchedAt - session.ratedAt
         if (Gestures.tapReveals(settings.doubleTap != SwipeAction.NONE, sinceRating)) session.reveal()
-        else debugLog(TAG) { "tap locked" }
+        else debugLog(TAG) { "tap locked, $sinceRating ms after the rating" }
     }
 
     val current = session.card
@@ -472,7 +478,16 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         if (gradeActions.isNotEmpty()) customActions = gradeActions.map { (grade, name) ->
                             CustomAccessibilityAction(name) { rate(current, grade.ordinal); true }
                         }
-                    } else Modifier.clickable(cardPress, LocalIndication.current, enabled = current != null) { revealByTap() },
+                    } else Modifier
+                        .pointerInput(questionTouchedAt) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val down = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.changedToDown() }
+                                    if (down != null) questionTouchedAt[0] = down.uptimeMillis
+                                }
+                            }
+                        }
+                        .clickable(cardPress, LocalIndication.current, enabled = current != null) { revealByTap() },
                 )
                 // Swipe shortcut (revealed only); a right swipe can also be back, see swipedRight.
                 .then(
