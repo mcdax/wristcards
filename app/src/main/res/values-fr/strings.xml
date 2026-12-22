@@ -179,4 +179,22 @@
     <string name="tip_got_it">Compris</string>
     <string name="set_show_tips">Réafficher les astuces</string>
     <string name="tips_reset_done">Les astuces s\'afficheront à nouveau</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Configurer sur le téléphone</string>
+    <string name="sign_in_on_watch">Se connecter sur la montre</string>
+    <string name="setup_scan_title">Scannez avec le téléphone</string>
+    <string name="setup_connecting">Connexion…</string>
+    <string name="setup_waiting">En attente du téléphone…</string>
+    <string name="setup_reconnecting">Reconnexion…</string>
+    <string name="setup_qr_description">Code QR pour configurer sur le téléphone</string>
+    <string name="setup_confirm_title">Se connecter ?</string>
+    <string name="setup_decline">Ne pas se connecter</string>
+    <string name="setup_not_encrypted">Non chiffré</string>
+    <string name="setup_expired">Le code a expiré</string>
+    <string name="setup_new_code">Nouveau code</string>
+    <string name="setup_offline">Pas de connexion</string>
+    <string name="setup_unavailable">Indisponible pour le moment.</string>
+    <string name="setup_bad_message">Cela n\'a pas fonctionné</string>
+    <string name="setup_bad_server">L\'adresse du serveur n\'est pas valide. Affichez un nouveau code et vérifiez l\'adresse.</string>
+    <string name="setup_update_app">Mettez à jour Wristcards sur la montre</string>
 </resources>

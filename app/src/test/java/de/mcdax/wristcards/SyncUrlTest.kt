@@ -138,6 +138,16 @@ class SyncUrlTest {
         refused("https://" + "a".repeat(2050), UrlRefusal.TOO_LONG)
     }
 
+    @Test fun `the normalised address has to fit the limit too`() {
+        val start = "https://anki.example.org/"
+        val longest = start + "a".repeat(2047 - start.length) + "/"
+        assertEquals(SyncUrlCheck.Ok(longest, encrypted = true), checkSyncUrl(longest, SyncUrlMode.PHONE))
+        // 2048 bytes as entered, 2049 with the trailing slash.
+        refused(start + "a".repeat(2048 - start.length), UrlRefusal.TOO_LONG)
+        // Two bytes per letter as entered, six once percent-encoded.
+        refused(start + "ä".repeat(400), UrlRefusal.TOO_LONG)
+    }
+
     @Test fun `numeric hosts must be plain dotted IPv4`() {
         // The network layer would read these as 127.0.0.1 or fail, so the shown host would not be the used one.
         refused("https://127.1/", UrlRefusal.HOST)

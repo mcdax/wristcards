@@ -37,8 +37,11 @@ data class ReviewCard(
 /** Result of a sync or sign-in. */
 sealed interface SyncResult {
     data object Ok : SyncResult
-    /** [keepPassword]: a failed sign-in sent nothing ([SignInError.keepsPassword]); the form keeps the password. */
-    data class Failed(val message: String, val keepPassword: Boolean = false) : SyncResult
+    /**
+     * [keepPassword]: a failed sign-in sent nothing ([SignInError.keepsPassword]); the form keeps the password.
+     * [error]: the class of a failed sign-in, null for a failed sync.
+     */
+    data class Failed(val message: String, val keepPassword: Boolean = false, val error: SignInError? = null) : SyncResult
     /**
      * Server and watch both have incompatible changes (e.g. note type changed on the PC, different account).
      * One side has to win, so only after asking: sync(resolve = …).
@@ -262,7 +265,7 @@ class AnkiRepository private constructor(private val context: Context) {
     private fun signInFailed(error: SignInError, cause: String): SyncResult.Failed {
         // Also in logcat (the sentence on screen disappears with the next attempt), but only the class.
         android.util.Log.w("Wristcards", signInLogLine(error, cause))
-        return SyncResult.Failed(context.getString(error.text), keepPassword = error.keepsPassword)
+        return SyncResult.Failed(context.getString(error.text), keepPassword = error.keepsPassword, error = error)
     }
 
     /** Sign out: delete the host key, no fallback to BuildConfig anymore. */

@@ -37,6 +37,11 @@ android {
         buildConfigField("String", "SYNC_ENDPOINT", "\"\"")
         buildConfigField("String", "SYNC_USER", "\"\"")
         buildConfigField("String", "SYNC_PASSWORD", "\"\"")
+        // "Set up on phone": page and relays, see gradle.properties.
+        fun setupProperty(name: String) = "\"${providers.gradleProperty("wristcards.$name").getOrElse("").trim()}\""
+        buildConfigField("String", "SETUP_PAGE_ORIGIN", setupProperty("setupPageOrigin"))
+        buildConfigField("String", "SETUP_RELAY_A", setupProperty("setupRelayA"))
+        buildConfigField("String", "SETUP_RELAY_B", setupProperty("setupRelayB"))
     }
 
     // Release key, from local.properties (signing.storeFile, signing.storePassword, signing.keyAlias,
@@ -95,6 +100,9 @@ android {
         fatal += "NewApi"
     }
 
+    // SetupProtocolTest reads the setup protocol's test vectors, the same file as the relay's tests.
+    testOptions.unitTests.all { it.inputs.file(rootProject.file("relay/vectors-v1.txt")) }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -118,6 +126,10 @@ dependencies {
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
     // Background sync for the watch face (periodic and after the day rollover); Apache 2.0.
     implementation("androidx.work:work-runtime:2.12.0")
+
+    // "Set up on phone": QR code (MIT, no dependencies) and the WebSocket to the relay (Apache 2.0).
+    implementation("io.nayuki:qrcodegen:1.8.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
 
     // Pure JVM tests for logic without Android (deck list, numbers, text processing).
     testImplementation("junit:junit:4.13.2")

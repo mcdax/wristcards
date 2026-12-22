@@ -189,4 +189,23 @@
     <string name="tip_got_it">Got it</string>
     <string name="set_show_tips">Show tips again</string>
     <string name="tips_reset_done">Tips will show again</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Set up on phone</string>
+    <string name="sign_in_on_watch">Sign in on watch</string>
+    <string name="setup_scan_title">Scan with your phone</string>
+    <string name="setup_connecting">Connecting…</string>
+    <string name="setup_waiting">Waiting for your phone…</string>
+    <string name="setup_reconnecting">Reconnecting…</string>
+    <string name="setup_qr_description">QR code for setting up on the phone</string>
+    <string name="setup_confirm_title">Sign in?</string>
+    <string name="setup_decline">Don\'t sign in</string>
+    <string name="setup_ankiweb" translatable="false">AnkiWeb</string>
+    <string name="setup_not_encrypted">Not encrypted</string>
+    <string name="setup_expired">The code has expired</string>
+    <string name="setup_new_code">New code</string>
+    <string name="setup_offline">No connection</string>
+    <string name="setup_unavailable">Not available right now.</string>
+    <string name="setup_bad_message">That did not work</string>
+    <string name="setup_bad_server">The server address is not valid. Show a new code and check the address.</string>
+    <string name="setup_update_app">Update Wristcards on the watch</string>
 </resources>

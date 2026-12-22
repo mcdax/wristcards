@@ -179,4 +179,22 @@
     <string name="tip_got_it">Entendi</string>
     <string name="set_show_tips">Mostrar dicas novamente</string>
     <string name="tips_reset_done">As dicas aparecerão novamente</string>
+    <!-- Set up on phone -->
+    <string name="setup_on_phone">Configurar no celular</string>
+    <string name="sign_in_on_watch">Entrar pelo relógio</string>
+    <string name="setup_scan_title">Escaneie com o celular</string>
+    <string name="setup_connecting">Conectando…</string>
+    <string name="setup_waiting">Aguardando o celular…</string>
+    <string name="setup_reconnecting">Reconectando…</string>
+    <string name="setup_qr_description">Código QR para configurar no celular</string>
+    <string name="setup_confirm_title">Entrar?</string>
+    <string name="setup_decline">Não entrar</string>
+    <string name="setup_not_encrypted">Sem criptografia</string>
+    <string name="setup_expired">O código expirou</string>
+    <string name="setup_new_code">Novo código</string>
+    <string name="setup_offline">Sem conexão</string>
+    <string name="setup_unavailable">Indisponível no momento.</string>
+    <string name="setup_bad_message">Não funcionou</string>
+    <string name="setup_bad_server">O endereço do servidor não é válido. Mostre um novo código e verifique o endereço.</string>
+    <string name="setup_update_app">Atualize o Wristcards no relógio</string>
 </resources>

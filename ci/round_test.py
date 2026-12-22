@@ -38,7 +38,13 @@ DISPLAYS = [
 ]
 TO_SETTINGS = [["swipe", 0.5, 0.85, 0.5, 0.2, 1500]] * 4 + [["tap_text", "Settings"]]
 SCREENS = [
-    {"name": "sign in", "signed_out": True, "steps": [["tap_text", "^Sign in$"]]},
+    {"name": "sign in", "signed_out": True, "steps": [["tap_text", "^Sign in( on watch)?$"]]},
+    {"name": "welcome", "signed_out": True, "steps": [], "shows": r"^Set up on phone$"},
+    # "Set up on phone": single states without a network (app/src/debug).
+    *({"name": f"setup {state}", "signed_out": True, "extras": f"--es setup {state}",
+       "steps": [], "shows": shows}
+      for state, shows in (("qr", r"^Waiting for your phone"), ("confirm", r"^Sign in\?$"), ("confirm-long", r"^Sign in\?$"),
+                           ("expired", r"^The code has expired$"))),
     {"name": "deck list", "steps": []},
     {"name": "sync conflict", "extras": "--ez conflict true", "steps": []},
     {"name": "settings", "steps": TO_SETTINGS},

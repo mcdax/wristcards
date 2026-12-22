@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """End-to-end flow test: sync with a real Anki sync server, card rendering, rating, undo and a sync conflict,
-the password field of the sign-in form, a failed sign-in and the display orientation.
+the password field of the sign-in form, a failed sign-in, "Set up on phone" and the display orientation.
 
-Usage: flow_test.py <adb serial> <server endpoint> <user:password> <demo collection.anki2>
+Usage: flow_test.py <adb serial> <server endpoint> <user:password> <demo collection.anki2> [<setup relay>]
 Needs the anki Python package (server-side checks act as a second Anki client) and a running sync server
 (`python -m anki.syncserver`) that the debug build reaches with its built-in account (local.properties).
 The app's own collection is read by pulling it from the device and querying it with sqlite3.
-Checks use the UI tree (uiautomator dump), never screenshots: shown texts and image descriptions.
+The setup relay is a local one (`wrangler dev` in relay/, e.g. http://127.0.0.1:8787); without it the steps of "Set up
+on phone" fail. They also need Node (ci/setup_send.mjs plays the phone) and the Python packages zxing-cpp and Pillow.
+Checks use the UI tree (uiautomator dump), never screenshots: shown texts and image descriptions. The one exception is
+the QR code of "Set up on phone", which is scanned from a screenshot.
 """
+import io
+import json
 import os
 import re
+import secrets
 import shutil
 import sqlite3
 import struct
@@ -18,16 +24,22 @@ import sys
 import tempfile
 import time
 import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 
+import zxingcpp
 from anki.collection import Collection
 from anki.sync_pb2 import SyncCollectionResponse
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tips import TIPS, hints_xml  # noqa: E402
 import sync_redirect  # noqa: E402
 
 SERIAL, ENDPOINT, CREDENTIALS, DEMO = sys.argv[1:5]
+RELAY = sys.argv[5].rstrip("/") if len(sys.argv) > 5 else ""
+# The built-in setup page: the debug build keeps it when only the relays are replaced.
+PAGE = "https://setup.wristcards.mcdax.de"
 USER, PASSWORD = CREDENTIALS.split(":", 1)
 PKG = "de.mcdax.wristcards"
 TMP = tempfile.mkdtemp(prefix="flow-")
@@ -1365,6 +1377,260 @@ def activity_log(marker, want, when, timeout=15):
         time.sleep(0.5)
 
 
+def start_setup(relays):
+    """Starts the app signed out, with these relays instead of the built-in ones (debug builds only)."""
+    sh(f"am force-stop {PKG}")
+    adb("shell", "cat > /data/local/tmp/flow-signed-out.xml; chmod 644 /data/local/tmp/flow-signed-out.xml",
+        input_text="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+                   "<map><boolean name=\"signedOut\" value=\"true\" /></map>")
+    sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/flow-signed-out.xml shared_prefs/sync_auth.xml'")
+    sh("logcat -c")
+    sh(f"am start -W -n {PKG}/.MainActivity --es relays '{relays}' >/dev/null")
+    wait_for(r"^Set up on phone$")
+
+
+def with_relay(fn):
+    """A step that needs the local relay; afterwards the app uses the built-in account again."""
+    def run():
+        if not RELAY:
+            raise Failure("no relay given (last argument)")
+        try:
+            fn()
+        finally:
+            sh(f"am force-stop {PKG}; run-as {PKG} rm -f shared_prefs/sync_auth.xml")
+    return run
+
+
+def on_watch(url):
+    """An address of this machine as the emulator reaches it."""
+    return f"http://10.0.2.2:{urllib.parse.urlsplit(url).port}"
+
+
+def setup_code(rid="b", other_than=None):
+    """Waits for the code and returns (its text, session id, key). The text comes from a file only debug builds write."""
+    wait_for(r"^QR code for setting up on the phone$", timeout=40, desc=True)
+    wait_for(r"^Waiting for your phone")
+    end = time.time() + 15
+    while True:
+        text = adb("exec-out", f"run-as {PKG} sh -c 'cat files/setup-code.txt 2>/dev/null; true'")
+        code = re.fullmatch(rf"{re.escape(PAGE)}/#r={rid}&id=([A-Za-z0-9_-]{{22}})&key=([A-Za-z0-9_-]{{43}})", text)
+        if code and text != other_than:
+            return text, code.group(1), code.group(2)
+        if time.time() > end:
+            # Without the text itself: it is a secret in real use, and nothing here should get used to printing it.
+            raise Failure(f"the code ({len(text)} characters) is not a new setup address with r={rid}")
+        time.sleep(0.5)
+
+
+def phone(url, user, password):
+    """Starts the phone's side (ci/setup_send.mjs) for a code; phone_result waits for it. Input only on stdin."""
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "setup_send.mjs")
+    process = subprocess.Popen(["node", tool], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    process.stdin.write(json.dumps({"url": url, "relay": RELAY, "endpoint": on_watch(ENDPOINT) + "/",
+                                    "user": user, "password": password}))
+    process.stdin.close()
+    return process
+
+
+def phone_result(process, want):
+    with process:
+        got = json.loads(process.stdout.read())["result"]
+    if got != want:
+        raise Failure(f"the phone's side ended with {got!r}, want {want!r}")
+
+
+def relay_state(sid):
+    request = urllib.request.Request(f"{RELAY}/v1/sessions/{sid}", headers={"Origin": PAGE})
+    with urllib.request.urlopen(request, timeout=10) as answer:
+        return json.load(answer)["state"]
+
+
+def await_confirmation(user):
+    """The question before signing in, with everything that will be used."""
+    wait_for(r"^Sign in\?$")
+    shown = [n[0] for n in ui()]
+    for text in (user, on_watch(ENDPOINT) + "/", "Not encrypted"):
+        if text not in shown:
+            raise Failure(f"the confirmation does not show {text!r}; visible: {[t for t in shown if t]}")
+
+
+def answer(label):
+    tap(scroll_to(label, desc=True, band=(0.1, 0.95)))
+
+
+def no_account():
+    if 'name="endpoint"' in app_prefs("sync_auth"):
+        raise Failure("an account is stored")
+
+
+def not_logged(*texts):
+    log = app_log()
+    if any(t in log for t in texts):
+        raise Failure("the app's log contains the code or the account")
+
+
+def scan_screen():
+    """The text of the QR code on a screenshot. The one check that needs the pixels: that the code can be scanned."""
+    png = adb("exec-out", "screencap", "-p", binary=True)
+    return [code.text for code in zxingcpp.read_barcodes(Image.open(io.BytesIO(png)).convert("RGB"))]
+
+
+def throwaway_account():
+    """User name and password of no account, new each time, so that finding them in a log or file means something."""
+    return f"user{secrets.token_hex(6)}", f"pass{secrets.token_hex(6)}"
+
+
+def phone_setup_declined():
+    user, password = throwaway_account()
+    start_setup(f"b={on_watch(RELAY)}")
+    wait_for(r"^Sign in on watch$")
+    tap(wait_for(r"^Set up on phone$"))
+    url, sid, key = setup_code()
+    if scan_screen() != [url]:
+        raise Failure("the code on the screen cannot be scanned, or has another content than expected")
+    phone_result(phone(url, user, password), "delivered")
+    await_confirmation(user)
+    not_logged(sid, key, user, password)
+    answer(r"^Don.t sign in$")
+    wait_for(r"^Set up on phone$")
+    # The code is used up: sending again changes nothing.
+    phone_result(phone(url, user, password), "used")
+    absent(r"^Sign in\?$")
+    no_account()
+
+
+def phone_setup_wrong_key():
+    user, password = throwaway_account()
+    start_setup(f"b={on_watch(RELAY)}")
+    tap(wait_for(r"^Set up on phone$"))
+    url, sid, key = setup_code()
+    flipped = url[:-len(key)] + ("B" if key[0] == "A" else "A") + key[1:]
+    phone_result(phone(flipped, user, password), "delivered")
+    wait_for(r"^That did not work$")
+    tap(wait_for(r"^New code$"))
+    _, new_sid, new_key = setup_code(other_than=url)
+    if new_sid == sid or new_key == key:
+        raise Failure("the new code reuses the session id or the key")
+    no_account()
+
+
+def phone_setup_signs_in(relays=None):
+    start_setup(relays or f"b={on_watch(RELAY)}")
+    tap(wait_for(r"^Set up on phone$"))
+    url, sid, key = setup_code()
+    phone_result(phone(url, USER, PASSWORD), "delivered")
+    await_confirmation(USER)
+    answer(r"^Sign in$")
+    wait_for(r"Languages", timeout=120)
+    if not sync_outcome():
+        raise Failure(f"the sync after signing in failed; visible: {[n[0] for n in ui() if n[0]]}")
+    stored = dict(re.findall(r'<string name="([^"]*)">([^<]*)<', app_prefs("sync_auth")))
+    if (stored.get("user"), stored.get("endpoint")) != (USER, on_watch(ENDPOINT) + "/"):
+        raise Failure(f"the stored account has the entries {sorted(stored)} but not the user and server that were sent")
+    if [name for name, value in stored.items() if value == PASSWORD and name != "user"] or "password" in stored:
+        raise Failure("the password is stored")
+    not_logged(sid, key)
+
+
+def phone_setup_in_background():
+    # The message arrives while the app is not in front: the relay keeps it until the watch is back.
+    user, password = throwaway_account()
+    start_setup(f"b={on_watch(RELAY)}")
+    tap(wait_for(r"^Set up on phone$"))
+    url, sid, _ = setup_code()
+    marker = mark()
+    sh("input keyevent HOME")
+    activity_log(marker, ["stop"], "after the home key")
+    sending = phone(url, user, password)
+    end = time.time() + 20
+    while (state := relay_state(sid)) != "submitted":
+        if time.time() > end:
+            raise Failure(f"the relay has the session as {state!r} with the app in the background, want 'submitted'")
+        time.sleep(2.5)  # the relay answers 30 status requests a minute, and the phone's side asks too
+    sh(f"am start -W -n {PKG}/.MainActivity >/dev/null")
+    await_confirmation(user)
+    phone_result(sending, "delivered")
+    no_account()
+
+
+def phone_setup_process_restart():
+    # The secrets are only in memory: with the process gone, the code on a photo of the screen is worth nothing.
+    start_setup(f"b={on_watch(RELAY)}")
+    tap(wait_for(r"^Set up on phone$"))
+    url, _, _ = setup_code()
+    start()
+    wait_for(r"^Set up on phone$")
+    phone_result(phone(url, USER, PASSWORD), "undelivered")
+    wait_for(r"^Set up on phone$")
+    no_account()
+    # The system ends the process in the background and restores the screens afterwards: without the setup that was in
+    # memory this has to end on the start screen, not on a dead code or confirmation.
+    start_setup(f"b={on_watch(RELAY)}")
+    tap(wait_for(r"^Set up on phone$"))
+    setup_code()
+    old = sh(f"pidof {PKG}").split()
+    if len(old) != 1:
+        raise Failure(f"want one process of the app, pidof says {old!r}")
+    sh("input keyevent HOME")
+    end = time.time() + 30
+    while sh(f"pidof {PKG}; true").split():
+        if time.time() > end:
+            raise Failure("am kill did not end the app in the background")
+        sh(f"am kill {PKG}")  # does nothing until the system counts the app as a background process
+        time.sleep(1)
+    sh(f"am start -W -n {PKG}/.MainActivity >/dev/null")
+    wait_for(r"^Set up on phone$")
+    new = sh(f"pidof {PKG}").split()
+    if len(new) != 1 or new == old:
+        raise Failure(f"want one new process of the app, pidof says {new!r}, before {old!r}")
+    absent(r"^QR code for setting up on the phone$", desc=True)
+    absent(r"^(Sign in\?|Connecting.*)$")
+    no_account()
+
+
+def phone_setup_wrong_password():
+    user, password = throwaway_account()
+    start_setup(f"b={on_watch(RELAY)}")
+    tap(wait_for(r"^Set up on phone$"))
+    url, sid, key = setup_code()
+    phone_result(phone(url, user, password), "delivered")
+    await_confirmation(user)
+    answer(r"^Sign in$")
+    wait_for(r"^Wrong user name or password\.$", timeout=90)
+    shown = " ".join(" ".join(n[:2]) for n in ui())
+    if user in shown or password in shown:
+        raise Failure("the error page shows the user name or the password")
+    not_logged(sid, key, user, password)
+    if user in (prefs := app_prefs()) or password in prefs:
+        raise Failure("the refused account is in the stored preferences")
+    no_account()
+
+
+def phone_setup_without_relay():
+    # Nothing answers at all: no connection. Something answers, but is no relay (the sync server): not available.
+    start_setup("a=http://10.0.2.2:1")
+    tap(wait_for(r"^Set up on phone$"))
+    wait_for(r"^No connection$", timeout=40)
+    start_setup(f"a=http://10.0.2.2:1,b={on_watch(ENDPOINT)}")
+    tap(wait_for(r"^Set up on phone$"))
+    wait_for(r"^Not available right now\.$", timeout=40)
+    tap(scroll_to(r"^Sign in on watch$", band=(0.1, 0.95)))
+    type_into("Server URL (empty = AnkiWeb)", on_watch(ENDPOINT) + "/")
+    type_into("User", USER)
+    type_into("Password", PASSWORD, masked=True)
+    tap(scroll_to(r"^Sign in$"))
+    end = time.time() + 90
+    while 'name="endpoint"' not in app_prefs("sync_auth"):
+        if time.time() > end:
+            raise Failure(f"signing in on the watch did not work; visible: {[n[0] for n in ui() if n[0]]}")
+        time.sleep(1)
+
+
+def phone_setup_fallback_relay():
+    # The first relay is down: the code names the second one (setup_code checks r=b), and signing in works.
+    phone_setup_signs_in(f"a=http://10.0.2.2:1,b={on_watch(RELAY)}")
+
+
 def orientation_user_rotation():
     # Wear OS stores "crown on the left" as a user rotation of 180° with auto-rotate off. The app has to stand the
     # same way as the system then, with "Lock orientation" too (it used to pin the natural rotation: upside down).
@@ -1486,6 +1752,14 @@ step("background sync brings changes from elsewhere", background_sync)
 step("eye button shows and hides the password", password_eye)
 step("a failed sign-in shows and logs only its error class", failed_sign_in)
 step("a server cannot move the sync to another address", endpoint_switch_refused)
+step("phone setup: declining keeps the watch signed out", with_relay(phone_setup_declined))
+step("phone setup: a wrong key is refused, a new code is really new", with_relay(phone_setup_wrong_key))
+step("phone setup: signs in and syncs, leaves no secrets behind", with_relay(phone_setup_signs_in))
+step("phone setup: a message sent with the app in the background arrives", with_relay(phone_setup_in_background))
+step("phone setup: a restarted process forgets the code", with_relay(phone_setup_process_restart))
+step("phone setup: a wrong password shows and logs only its error class", with_relay(phone_setup_wrong_password))
+step("phone setup: without a relay the watch says so, signing in on it works", with_relay(phone_setup_without_relay))
+step("phone setup: the second relay steps in for the first", with_relay(phone_setup_fallback_relay))
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
 step("\"Show tips again\" brings the tips back", tips_shown_again)
