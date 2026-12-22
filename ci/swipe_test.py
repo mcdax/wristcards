@@ -169,13 +169,14 @@ class Evdev:
         w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size").splitlines()[-1]).groups())
         self.size = (w, h)
         self.tracking = 100
-        sh(f"rm -rf {self.DIR}; mkdir -p {self.DIR}")
         if sh(f"test -w {self.device} && echo writable || true").strip() != "writable":
             # Images without Google Play allow root; the shell user may not write to input devices everywhere.
             subprocess.run(["adb", "-s", SERIAL, "root"], check=True, capture_output=True, timeout=30)
             time.sleep(3)
             subprocess.run(["adb", "-s", SERIAL, "wait-for-device"], check=True, timeout=60)
             sh(f"test -w {self.device}")
+        # Only now: what an earlier run left there may belong to root, and `adb push` would leave its gestures in place.
+        sh(f"rm -rf {self.DIR} && mkdir -p {self.DIR}")
 
     def describe(self):
         x, y = self.ranges["ABS_MT_POSITION_X"], self.ranges["ABS_MT_POSITION_Y"]
