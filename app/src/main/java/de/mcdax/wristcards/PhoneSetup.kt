@@ -19,7 +19,7 @@ import java.security.SecureRandom
  * setup are only ever in its state, in memory: never in preferences, files, saved instance state or the log. If the
  * process dies they are gone, and a restored setup screen finds [SetupState.Idle] and goes back to the start.
  */
-internal class PhoneSetup private constructor(private val repo: AnkiRepository, private val store: RelayListStore) {
+internal class PhoneSetup private constructor(private val repo: AnkiRepository, private val store: EndpointListStore) {
     companion object {
         @Volatile private var instance: PhoneSetup? = null
 
@@ -27,10 +27,12 @@ internal class PhoneSetup private constructor(private val repo: AnkiRepository, 
         val config: SetupConfig?
             get() = SetupDebug.config ?: builtInConfig
 
-        private val builtInConfig = setupConfig(BuildConfig.SETUP_PAGE_ORIGIN, BuildConfig.SETUP_RELAY_A, BuildConfig.SETUP_RELAY_B)
+        private val builtInConfig = setupConfig(
+            BuildConfig.SETUP_PAGE_ORIGIN, BuildConfig.SETUP_PAGE_FALLBACK, BuildConfig.SETUP_RELAY_A, BuildConfig.SETUP_RELAY_B,
+        )
 
         fun get(context: Context): PhoneSetup = instance ?: synchronized(this) {
-            instance ?: PhoneSetup(AnkiRepository.get(context), RelayListStore(context.applicationContext)).also { instance = it }
+            instance ?: PhoneSetup(AnkiRepository.get(context), EndpointListStore(context.applicationContext)).also { instance = it }
         }
     }
 
@@ -90,6 +92,7 @@ internal class PhoneSetup private constructor(private val repo: AnkiRepository, 
             }
             is SetupEffect.StopTimers -> effect.timers.forEach { timers.remove(it)?.cancel() }
             is SetupEffect.FindRelays -> scope.launch { dispatch(findRelays(effect)) }
+            is SetupEffect.FindPage -> scope.launch { config?.let { dispatch(SetupEvent.PageFound(effect.tag, findPage(it))) } }
             is SetupEffect.SignIn -> scope.launch {
                 val result = repo.signIn(effect.url, effect.credentials.user, effect.credentials.password, SyncUrlMode.PHONE)
                 val error = if (result == SyncResult.Ok) null else (result as? SyncResult.Failed)?.error ?: SignInError.OTHER
@@ -99,26 +102,40 @@ internal class PhoneSetup private constructor(private val repo: AnkiRepository, 
     }
 
     private fun findRelays(effect: SetupEffect.FindRelays): SetupEvent.RelaysFound {
-        val builtIn = config?.relays.orEmpty()
+        val builtIn = config
         // Without a pinned key no list can be accepted, so nothing is fetched.
-        if (RELAY_LIST_KEYS.isEmpty()) return SetupEvent.RelaysFound(effect.tag, null, reached = false)
+        if (builtIn == null || ENDPOINT_LIST_KEYS.isEmpty()) return SetupEvent.RelaysFound(effect.tag, null, reached = false)
         if (effect.lookup == Lookup.STORED) return SetupEvent.RelaysFound(effect.tag, store.load(builtIn)?.relays, reached = false)
-        val answers = transport.fetch(RELAY_LIST_MIRRORS).filterNotNull()
+        val answers = transport.fetch(ENDPOINT_LIST_MIRRORS).filterNotNull()
         return SetupEvent.RelaysFound(effect.tag, store.accept(answers, builtIn)?.relays, reached = answers.isNotEmpty())
     }
+
+    /** Blocks for a few seconds at most; see [choosePage]. */
+    private fun findPage(config: SetupConfig): String = choosePage(
+        config.pages,
+        listed = {
+            if (ENDPOINT_LIST_KEYS.isEmpty()) emptyList() else {
+                (store.load(config) ?: store.accept(transport.fetch(ENDPOINT_LIST_MIRRORS).filterNotNull(), config))?.pages.orEmpty()
+            }
+        },
+        answering = { pages ->
+            val answers = transport.fetch(pages.map { it + PAGE_CHECK_PATH })
+            pages.filterIndexed { i, _ -> isSetupPageAnswer(answers[i]) }.toSet()
+        },
+    )
 }
 
-/** The last accepted relay list and the highest serial seen, which outlives the list. Nothing in here is secret. */
-internal class RelayListStore(context: Context) {
-    private val prefs = context.getSharedPreferences("setup_relays", Context.MODE_PRIVATE)
+/** The last accepted signed list and the highest serial seen, which outlives the list. Nothing in here is secret. */
+internal class EndpointListStore(context: Context) {
+    private val prefs = context.getSharedPreferences("setup_endpoints", Context.MODE_PRIVATE)
 
     /** The stored list while it is fresh; its signature is checked again every time. */
     @Synchronized
-    fun load(builtIn: List<Relay>): RelayList? {
+    fun load(builtIn: SetupConfig): EndpointList? {
         val now = System.currentTimeMillis()
-        if (!relayListFresh(prefs.getLong("fetched", 0), now)) return null
+        if (!endpointListFresh(prefs.getLong("fetched", 0), now)) return null
         val bytes = prefs.getString("list", null)?.let { Base64.decode(it, Base64.NO_WRAP) } ?: return null
-        return acceptRelayList(bytes, RELAY_LIST_KEYS, prefs.getLong("serial", 0), now / 1000, builtIn)
+        return acceptEndpointList(bytes, ENDPOINT_LIST_KEYS, prefs.getLong("serial", 0), now / 1000, builtIn)
     }
 
     /**
@@ -126,10 +143,10 @@ internal class RelayListStore(context: Context) {
      * the stored serial and saving are one step, so an older list never replaces a newer one.
      */
     @Synchronized
-    fun accept(answers: List<ByteArray>, builtIn: List<Relay>): RelayList? {
+    fun accept(answers: List<ByteArray>, builtIn: SetupConfig): EndpointList? {
         val now = System.currentTimeMillis()
         val (bytes, list) = answers
-            .mapNotNull { bytes -> acceptRelayList(bytes, RELAY_LIST_KEYS, prefs.getLong("serial", 0), now / 1000, builtIn)?.let { bytes to it } }
+            .mapNotNull { bytes -> acceptEndpointList(bytes, ENDPOINT_LIST_KEYS, prefs.getLong("serial", 0), now / 1000, builtIn)?.let { bytes to it } }
             .maxByOrNull { it.second.serial } ?: return null
         prefs.edit()
             .putString("list", Base64.encodeToString(bytes, Base64.NO_WRAP))

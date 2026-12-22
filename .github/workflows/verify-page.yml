@@ -1,6 +1,6 @@
 name: Verify setup page
 
-# Compares the live setup page with the repository, byte for byte (ci/setup_page_verify.sh): once a week and from the
+# Compares the live setup page and its fallback on the maintainer's server with the repository, byte for byte (ci/setup_page_verify.sh): once a week and from the
 # Actions tab. Read-only, no secrets. A failure means that the page serves something else than the commit it names,
 # or a commit that is not on main. The weekly run starts once the repository variable SETUP_PAGE_LIVE is "true".
 on:
@@ -24,3 +24,5 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: ci/setup_page_verify.sh
+      - run: ci/setup_page_verify.sh https://setup2.wristcards.mcdax.de
+        if: success() || failure()

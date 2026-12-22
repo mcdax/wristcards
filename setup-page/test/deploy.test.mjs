@@ -23,18 +23,18 @@ const run = (script, ...args) => new Promise((resolve) => {
 let headers;
 const server = createServer((request, response) => {
   const file = join(live, request.url === "/" ? "index.html" : request.url);
-  // Like Pages: without a 404.html, an unknown path answers with index.html.
+  // The worst case: an unknown path answers with index.html.
   response.writeHead(200, headers).end(readFileSync(existsSync(file) ? file : join(live, "index.html")));
 });
 let origin;
 let head;
 
 before(async () => {
-  for (const path of ["setup-page/public", "setup-page/deploy.sh", "setup-page/package.json", "ci/setup_page_verify.sh"]) {
+  for (const path of ["setup-page/public", "setup-page/deploy.sh", "setup-page/wrangler.jsonc", "setup-page/package.json", "ci/setup_page_verify.sh"]) {
     cpSync(join(ROOT, path), join(repo, path), { recursive: true });
   }
   mkdirSync(bin);
-  writeFileSync(join(bin, "npx"), '#!/bin/sh\necho "$@"\nrm -rf "$LIVE"\ncp -R "$5" "$LIVE"\n');
+  writeFileSync(join(bin, "npx"), '#!/bin/sh\necho "$@"\nrm -rf "$LIVE"\ncp -R "$(dirname "$5")/public" "$LIVE"\n');
   chmodSync(join(bin, "npx"), 0o755);
   git("init", "-q");
   head = commit();
@@ -51,7 +51,7 @@ beforeEach(async () => {
   headers = Object.fromEntries([...readFileSync(join(repo, "setup-page/public/_headers"), "utf8").matchAll(/^ {2}(\S+): (.*)$/gm)].map((m) => [m[1], m[2]]));
   const result = await run("setup-page/deploy.sh");
   assert.equal(result.code, 0, result.stderr);
-  assert.match(result.stdout, new RegExp(`^--no-install wrangler pages deploy \\S+ --project-name wristcards-setup --branch main --commit-hash ${head} `));
+  assert.match(result.stdout, new RegExp(`^--no-install wrangler deploy --config \\S+/wrangler.jsonc --message Setup page ${head}\n`));
 });
 
 const differs = async (reason, ...args) => {

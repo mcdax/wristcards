@@ -131,19 +131,17 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       # The checks from relay/README.md, "Check after the deploy". They fail the run if the relay does not answer
       # as expected.
-      # The page origin the checks send: the first entry of PAGE_ORIGINS in the deployed wrangler.jsonc (its
-      # comments are whole lines).
-      - name: Page origin
+      # The page origins the checks send: PAGE_ORIGINS in the deployed wrangler.jsonc (its comments are whole lines).
+      - name: Page origins
         run: |
-          page=$(node -e '
+          pages=$(node -e '
             const text = require("fs").readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "");
-            process.stdout.write(JSON.parse(text).vars.PAGE_ORIGINS.split(" ")[0]);')
-          [[ "$page" =~ ^https?://[^/[:space:]]+$ ]] || { echo "::error::Unexpected page origin: $page"; exit 1; }
-          echo "PAGE_ORIGIN=$page" >> "$GITHUB_ENV"
-          echo "Page origin: $page"
+            process.stdout.write(JSON.parse(text).vars.PAGE_ORIGINS);')
+          [[ "$pages" =~ ^https?://[^/[:space:]]+(\ https?://[^/[:space:]]+)*$ ]] || { echo "::error::Unexpected page origins: $pages"; exit 1; }
+          echo "PAGE_ORIGINS=$pages" >> "$GITHUB_ENV"
+          echo "Page origins: $pages"
       - name: Check routes
         run: |
-          page=$PAGE_ORIGIN
           sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
           fail=0
           # check <name> <expected code> <url> [curl args]: sets $headers and $body.
@@ -168,8 +166,10 @@ jobs:
           has_header cache-control no-store || { echo "::error::health: no Cache-Control: no-store"; fail=1; }
           check "status read from another origin" 403 "$RELAY_URL/v1/sessions/$sid" -H "Origin: https://evil.example"
           if grep -qi '^access-control-' <<< "$headers"; then echo "::error::other origin got CORS headers"; fail=1; fi
-          check "status read from the page origin" 404 "$RELAY_URL/v1/sessions/$sid" -H "Origin: $page"
-          has_header access-control-allow-origin "$page" || { echo "::error::page origin got no CORS header"; fail=1; }
+          for page in $PAGE_ORIGINS; do
+            check "status read from $page" 404 "$RELAY_URL/v1/sessions/$sid" -H "Origin: $page"
+            has_header access-control-allow-origin "$page" || { echo "::error::$page got no CORS header"; fail=1; }
+          done
           check "watch route without upgrade" 426 "$RELAY_URL/v1/sessions/$sid/watch?mode=resume"
           rm -f body.txt headers.txt
           echo "- Routes: $([ "$fail" = 0 ] && echo ok || echo failed)" >> "$GITHUB_STEP_SUMMARY"
@@ -183,7 +183,7 @@ jobs:
       # 503 means the binding is missing (REQUIRE_LIMITS).
       - name: Check rate limit
         run: |
-          page=$PAGE_ORIGIN
+          page=${PAGE_ORIGINS%% *}
           sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
           codes=$(for _ in $(seq 500); do
             code=$(curl -s --max-time 15 -o /dev/null -w '%{http_code}' "$RELAY_URL/v1/sessions/$sid" -H "Origin: $page") || true

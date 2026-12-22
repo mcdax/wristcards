@@ -18,7 +18,7 @@ The protocol is specified in [PROTOCOL.md](PROTOCOL.md); this file covers the co
 | `vectors-v1.txt` | Test vectors shared with the setup page and the app ([PROTOCOL.md](PROTOCOL.md#10-test-vectors)). |
 | `tools/make-vectors.mjs` | Generates and checks `vectors-v1.txt` (test-only crypto in both directions). |
 | `tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
-| `tools/sign-relays.sh`, `tools/verify-relays.sh` | Sign and check the list of relays ([MANIFEST.md](MANIFEST.md)). |
+| `tools/sign-endpoints.sh`, `tools/verify-endpoints.sh` | Sign and check the list of relays and pages ([MANIFEST.md](MANIFEST.md)). |
 | `selfhost/` | The same relay as a container, without Cloudflare: [selfhost/README.md](selfhost/README.md). |
 
 Plain JavaScript modules, no runtime dependencies. The development dependencies (`wrangler`, `vitest`,
@@ -83,13 +83,12 @@ would take over the custom domain.
    `https://relay01.wristcards.mcdax.de`, a custom domain of the Worker. The first deploy creates its DNS record
    and certificate; do not create a record for it by hand (an existing `CNAME` makes the deploy fail).
 3. A custom API token (My Profile → API Tokens → Create Token → Create Custom Token) with exactly these
-   permissions:
-   - Account · Workers · Admin for the first deploy, which creates the Worker; after it Editor is enough
+   permissions, which also cover the setup page ([setup-page/README.md](../setup-page/README.md#deploy)):
+   - Account · Workers · Admin for the first deploy of each, which creates the Worker; after it Editor is enough
    - Account · Account Settings · Read
    - Zone · Workers Routes · Edit (for the custom domain)
    - User · User Details · Read
    - User · Memberships · Read
-   - Account · Cloudflare Pages · Edit, for the setup page ([setup-page/README.md](../setup-page/README.md#deploy))
 
    Account Resources: include only this account. Zone Resources: include only the specific zone `mcdax.de`. Not the
    "Edit Cloudflare Workers" template: it also grants KV, R2 and Workers Tail, none of which the relay needs, and
@@ -115,7 +114,7 @@ All names are in `wrangler.jsonc`, and what is committed there is what gets depl
 |---|---|---|
 | `name` | `wristcards-setup` | Worker name, only visible in the account. A new name would be a second Worker. |
 | `routes[].pattern` | `relay01.wristcards.mcdax.de` | The relay URL's host, a custom domain. `workers_dev` is `false`, so there is no other address. |
-| `vars.PAGE_ORIGINS` | `https://setup.wristcards.mcdax.de` | Space-separated exact origins of the setup page. Never add previews or other copies of the page. |
+| `vars.PAGE_ORIGINS` | `https://setup.wristcards.mcdax.de https://setup2.wristcards.mcdax.de` | Space-separated exact origins: the setup page and its fallback, both compared with the repository every week. Never add previews or other copies. |
 | `vars.REQUIRE_LIMITS` | `1` | A missing rate-limit binding answers `503` (see "Limits"). |
 | `ratelimits[].namespace_id` | `6901`, `6902`, `6903` | Any integers unique within the account. |
 
@@ -146,8 +145,8 @@ matter: nothing is deployed without the approval.
 On the first deploy wrangler applies the Durable Object migration `v1` (a SQLite-backed class). Never edit or
 remove an applied migration; a new class or a rename needs a new migration tag.
 
-A self-hosted relay is not part of this workflow. When `src/` changes, build its image again from the merged commit
-([selfhost/README.md](selfhost/README.md)).
+A self-hosted relay is not part of this workflow. When `src/` or `PAGE_ORIGINS` changes, build its image again from
+the merged commit ([selfhost/README.md](selfhost/README.md)).
 
 ### Manual deploy
 
@@ -177,7 +176,7 @@ The deploy workflow runs these checks itself. By hand, from the `relay` director
 
 ```sh
 relay=https://relay01.wristcards.mcdax.de
-page=https://setup.wristcards.mcdax.de                                # the value of PAGE_ORIGINS
+page=https://setup.wristcards.mcdax.de                                # then the others of PAGE_ORIGINS
 sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')   # a random, valid session id
 curl -si "$relay/v1/health"                                           # 200, body "ok", Cache-Control: no-store
 curl -si "$relay/v1/sessions/$sid" -H "Origin: https://evil.example"  # 403, no CORS headers
