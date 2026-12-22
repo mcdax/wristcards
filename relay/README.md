@@ -60,23 +60,19 @@ runs the checks below against the deployed relay. The Cloudflare token is a secr
 `production` and reaches only the deploy step; no pull request job ever sees it (the `web` job in `tests.yml` has no
 token). Deploying from a local checkout stays possible as a fallback (see "Manual deploy").
 
-### Open: first run on the free plan (S1), before the page and the app use it
+### What the first run on the free plan showed
 
-The relay has not run on a real free account yet. The first deploy answers these questions. Nothing talks to
-the relay before the setup page and the app name its address, so that deploy can fail without harm:
+- The migration `v1` (SQLite-backed Durable Object), the `ratelimits` bindings and the custom domain deploy.
+- The rate limit acts, but late: see "Check after the deploy".
+- A WebSocket with the Hibernation API connects, answers protocol pings, stays open through an idle minute and
+  still delivers.
+- The alarm closes an idle session after its 600 s, and the relay has forgotten the session afterwards.
 
-- Does the SQLite-backed Durable Object migration `v1` deploy on the free plan?
-- Does the `ratelimits` binding deploy and limit there (the rate-limit check below gives at least one `429`)? If
-  not: a substitute that costs nothing (for example a small in-memory counter per address, in `allowed()` in
-  `src/index.js`), or the maintainer decides.
-- Does the WebSocket with the Hibernation API connect, stay idle for a minute and still deliver? Are protocol
-  pings answered?
-- Does the alarm fire, and does `deleteAll()` leave no alarm behind?
-- Are the custom domain, `preview_urls: false` and `observability.enabled: false` accepted, and is the API token
-  below enough?
-
-The deploy workflow checks the routes, the WebSocket and the rate limit; the idle connection and the alarm are
-checked by hand. Do not deploy a trial copy with `--name`: it would take over the custom domain.
+The deploy workflow checks the routes, the WebSocket and the rate limit. The idle connection and the expiry take
+longer and are checked by hand, after a change to the session object for example:
+`node selfhost/smoke.mjs https://relay01.wristcards.mcdax.de --idle 65 --expiry`. Leave a minute or two between two
+runs from one address, or the second one runs into the rate limit. Do not deploy a trial copy with `--name`: it
+would take over the custom domain.
 
 ### Once, before the first deploy
 
@@ -190,17 +186,18 @@ curl -si "$relay/v1/sessions/$sid/watch?mode=resume"                  # 426
 node tools/probe-watch.mjs "$relay"   # "ok: ready 600 …": a WebSocket like the watch's (then cancelled)
 ```
 
-The rate limits: 40 status reads from one address.
+The rate limits: up to 500 status reads from one address, until the first `429`.
 
 ```sh
-for i in $(seq 40); do
-  curl -s -o /dev/null -w '%{http_code}\n' "$relay/v1/sessions/$sid" -H "Origin: $page"
-done | sort | uniq -c   # mostly 404, and at least one 429
+for i in $(seq 500); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' "$relay/v1/sessions/$sid" -H "Origin: $page"); echo "$code"
+  if [ "$code" = 429 ]; then break; fi; sleep 0.2
+done | sort | uniq -c   # only 404 and one 429
 ```
 
-The limiter is approximate and counts per Cloudflare location, so the first `429` need not come right after the
-30th read, but at least one must come. No `429` at all: the binding does not limit (S1). `503` on every read: the
-binding is missing (`REQUIRE_LIMITS`).
+The limiter is approximate, counts per Cloudflare location and can take the better part of a minute to act, so the
+first `429` need not come right after the 30th read, but one must come. No `429` at all: the binding does not
+limit. `503` on every read: the binding is missing (`REQUIRE_LIMITS`).
 
 Then, once the app and the page exist, one setup end to end.
 
@@ -230,5 +227,4 @@ Then, once the app and the page exist, one setup end to end.
   written. A completed setup costs about 4 Worker requests, 4 object requests and 8–10 written rows, so the row
   limit allows roughly 10,000 setups a day (an estimate from the documented meters, not a measurement).
 
-Whether the rate-limit binding deploys and limits on the free plan is not documented; the first deploy (S1, see
-"Deploy") answers it.
+The rate-limit binding deploys and limits on the free plan, although the documentation does not say so.
