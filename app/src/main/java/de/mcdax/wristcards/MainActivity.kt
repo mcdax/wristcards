@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         val previewCard = debugIntent?.getLongExtra("card", 0L)?.takeIf { it != 0L }
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
-        // For screenshots: --ei barHeight 24, --es gradeButtons AGAIN,GOOD (or none) and --ez swipes false show the
+        // For screenshots: --ei barHeight 24, --ei tapExtra 12, --es gradeButtons AGAIN,GOOD (or none) and --ez swipes false show the
         // rating bar that way until the app is closed, without storing it (withDebugExtras).
         if (debugIntent != null) {
             SettingsStore.get(this).preview {
@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
                     height = debugIntent.getIntExtra("barHeight", 0).takeIf { dp -> dp > 0 },
                     buttons = debugIntent.getStringExtra("gradeButtons"),
                     swipes = if (debugIntent.hasExtra("swipes")) debugIntent.getBooleanExtra("swipes", true) else null,
+                    tapExtra = debugIntent.getIntExtra("tapExtra", -1).takeIf { dp -> dp >= 0 },
                 )
             }
         }

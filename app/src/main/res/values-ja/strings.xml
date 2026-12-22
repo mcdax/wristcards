@@ -43,6 +43,9 @@
     <string name="set_bar_height">ボタンの高さ</string>
     <string name="bar_lower">低く</string>
     <string name="bar_higher">高く</string>
+    <string name="set_tap_extra">タップ範囲</string>
+    <string name="tap_extra_smaller">狭く</string>
+    <string name="tap_extra_larger">広く</string>
     <string name="buttons_order_hint">左から並べたい順にオンにしてください。</string>
     <string name="buttons_position">%1$d番目</string>
     <string name="buttons_all_off">すべてオフ</string>

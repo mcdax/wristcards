@@ -19,13 +19,15 @@ class GradeBarTest {
     private val flatSizes = listOf(180f to 180f, 201f to 238f, 227f to 227f)
     private val heights = listOf(24, 35, 46)
 
-    private fun bar(width: Float, height: Float, round: Boolean, count: Int, thickness: Int) =
-        GradeBarGeometry(width, height, round, count, thickness.toFloat(), GRADE_TAP_DEPTH)
+    private val extras = listOf(0, 1, 12, 24)
+
+    private fun bar(width: Float, height: Float, round: Boolean, count: Int, thickness: Int, extra: Int = 0) =
+        GradeBarGeometry(width, height, round, count, thickness.toFloat(), extra.toFloat(), GRADE_NODE_DEPTH)
 
     /** Every bar worth checking. */
-    private fun bars(counts: IntRange = 1..4) = counts.flatMap { count ->
+    private fun bars(extra: Int = 0) = (1..4).flatMap { count ->
         heights.flatMap { h ->
-            roundSizes.map { bar(it, it, true, count, h) } + flatSizes.map { (w, ht) -> bar(w, ht, false, count, h) }
+            roundSizes.map { bar(it, it, true, count, h, extra) } + flatSizes.map { (w, ht) -> bar(w, ht, false, count, h, extra) }
         }
     }
 
@@ -62,7 +64,7 @@ class GradeBarTest {
     }
 
     @Test fun `along the round bar every tap hits exactly one button, in order from the left`() {
-        for (bar in bars().filter { it.round }) for (fromEdge in listOf(0f, 12f, 23f, 47f)) {
+        for (bar in bars(extra = 24).filter { it.round }) for (fromEdge in listOf(0f, 12f, 23f, 47f)) {
             var last = 0
             var angle = -61.9f
             while (angle < 62f) {
@@ -87,10 +89,11 @@ class GradeBarTest {
         }
     }
 
-    @Test fun `taps reach 48 dp inwards however thin the bar is, and no further`() {
-        for (bar in bars()) {
-            val inside = if (bar.round) bar.at(5f, 47.5f) else Offset(5f, bar.height - 47.5f)
-            val beyond = if (bar.round) bar.at(5f, 48.5f) else Offset(5f, bar.height - 48.5f)
+    @Test fun `taps reach as far beyond the drawn bar as set, and no further`() {
+        for (extra in extras) for (bar in bars(extra)) {
+            val end = bar.thickness + extra
+            val inside = if (bar.round) bar.at(5f, end - 0.5f) else Offset(5f, bar.height - end + 0.5f)
+            val beyond = if (bar.round) bar.at(5f, end + 0.5f) else Offset(5f, bar.height - end - 0.5f)
             assertTrue(bar.name, bar.hit(inside) != null)
             assertNull(bar.name, bar.hit(beyond))
         }
@@ -98,13 +101,13 @@ class GradeBarTest {
 
     /** The drawn bar takes a tap before the card, the room above it only a tap nothing on the card took. */
     @Test fun `only the drawn bar takes taps before the card does`() {
-        for (bar in bars()) {
+        for (bar in bars(extra = 24)) {
             fun point(fromEdge: Float) = if (bar.round) bar.at(5f, fromEdge) else Offset(5f, bar.height - fromEdge)
             for (fromEdge in listOf(0.5f, 12f, bar.thickness - 0.5f)) {
                 val p = point(fromEdge)
                 assertTrue("${bar.name} $fromEdge", bar.hit(p) != null && bar.drawnAt(p.x, p.y))
             }
-            for (fromEdge in listOf(bar.thickness + 0.5f, 47.5f)) {
+            for (fromEdge in listOf(bar.thickness + 0.5f, bar.thickness + 23.5f)) {
                 val p = point(fromEdge)
                 assertTrue("${bar.name} $fromEdge", bar.hit(p) != null && !bar.drawnAt(p.x, p.y))
             }
@@ -131,27 +134,27 @@ class GradeBarTest {
         assertNull(bar(192f, 192f, false, 0, 35).hit(96f, 190f))
     }
 
-    /**
-     * What a tap on the button's node hits: uiautomator and screen readers tap its middle, ci/screens.py the middle
-     * of the part between 15 and 85 % of the display's height.
-     */
-    @Test fun `tapping the described bounds hits the button, also when kept off the display's edges`() {
+    /** What a tap on the button's node hits: uiautomator, screen readers and ci/screens.py tap its middle. */
+    @Test fun `tapping the middle of the described bounds hits the button`() {
         for (bar in bars()) for (i in 0 until bar.count) {
             val node = bar.nodeBounds(i)
             assertTrue(node.left >= 0 && node.right <= bar.width + 0.01f && node.bottom <= bar.height + 0.01f)
             assertEquals(bar.name, i, bar.hit(node.center))
-            val top = maxOf(node.top, bar.height * 0.15f)
-            val bottom = minOf(node.bottom, bar.height * 0.85f)
-            if (top < bottom) assertEquals("${bar.name} button $i", i, bar.hit(node.center.x, (top + bottom) / 2))
+            // ci/screens.py taps the middle of a node down to this height.
+            assertTrue(bar.name, node.center.y <= bar.height * 0.95f)
         }
-        // The upright display where the last button could not be tapped before.
-        assertTrue(bar(201f, 238f, false, 4, 35).nodeBounds(3).top < 238f * 0.85f)
+    }
+
+    @Test fun `a larger tap area does not change what screen readers get`() {
+        for ((plain, larger) in bars().zip(bars(extra = 24))) for (i in 0 until plain.count) {
+            assertEquals(plain.name, plain.nodeBounds(i), larger.nodeBounds(i))
+        }
     }
 
     /** Also in whole pixels, as the nodes are placed: a tap on the middle of one must never rate with its neighbour. */
     @Test fun `the described bounds do not overlap and have their middle in their own drawn button`() {
         for (size in listOf(192f, 227f)) for (h in heights) for (count in 1..4) for (round in listOf(true, false)) for (density in listOf(1f, 1.5f, 2f)) {
-            val bar = GradeBarGeometry(size * density, size * density, round, count, h * density, GRADE_TAP_DEPTH * density)
+            val bar = GradeBarGeometry(size * density, size * density, round, count, h * density, 0f, GRADE_NODE_DEPTH * density)
             val nodes = (0 until count).map { bar.nodeBounds(it).roundToIntRect() }
             nodes.forEachIndexed { i, node ->
                 val name = "${bar.name} button $i: $node"

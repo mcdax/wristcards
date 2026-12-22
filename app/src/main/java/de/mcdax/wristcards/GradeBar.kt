@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -56,8 +57,8 @@ import kotlin.math.sin
 /** Half of the arc the rating bar takes on a round display, in degrees to each side of the lowest point. */
 internal const val GRADE_ARC_HALF = 62f
 
-/** Depth in dp from the edge of the display that takes taps, however thin the bar is drawn. */
-internal const val GRADE_TAP_DEPTH = 48f
+/** Depth in dp from the edge of the display that screen readers get for a button, however thin the bar is drawn. */
+internal const val GRADE_NODE_DEPTH = 48f
 
 /**
  * Outer radius of the arc as a fraction of the display's. Just inside the safety band of ci/round_test.py (0.99,
@@ -68,12 +69,16 @@ internal const val GRADE_ARC_REACH = 0.985f
 /** Free room between a label and the edges of its segment, in dp. */
 private const val LABEL_PADDING = 1.5f
 
-/** What the bar looks like, apart from the display's size: [count] buttons, [height] dp from the edge inwards. */
-internal data class GradeBarSpec(val count: Int, val height: Int, val round: Boolean)
+/**
+ * What the bar looks like, apart from the display's size: [count] buttons, [height] dp from the edge inwards, and
+ * [tapExtra] dp further inwards that take taps too.
+ */
+internal data class GradeBarSpec(val count: Int, val height: Int, val round: Boolean, val tapExtra: Int = 0)
 
 /** The bar on a display of [width] x [height] pixels. */
 internal fun Density.gradeBarGeometry(spec: GradeBarSpec, width: Float, height: Float) = GradeBarGeometry(
-    width, height, spec.round, spec.count, thickness = spec.height.dp.toPx(), tapDepth = GRADE_TAP_DEPTH.dp.toPx(),
+    width, height, spec.round, spec.count, thickness = spec.height.dp.toPx(), tapExtra = spec.tapExtra.dp.toPx(),
+    minNodeDepth = GRADE_NODE_DEPTH.dp.toPx(),
 )
 
 /**
@@ -88,17 +93,18 @@ internal class GradeBarGeometry(
     val round: Boolean,
     val count: Int,
     val thickness: Float,
-    tapDepth: Float,
+    tapExtra: Float,
+    minNodeDepth: Float,
 ) {
     private val radius = minOf(width, height) / 2
     private val cx = width / 2
     private val cy = height / 2
     val inner = radius - thickness
     val outer = radius * GRADE_ARC_REACH
-    private val depth = maxOf(thickness, tapDepth)
+    private val depth = thickness + tapExtra
 
-    /** Depth of [nodeBounds]: like the tap area, but with its middle still in the bar as drawn, however thin that is. */
-    private val nodeDepth = minOf(depth, thickness * 1.9f)
+    /** Depth of [nodeBounds]: its middle still lies in the bar as drawn, however thin that is. */
+    private val nodeDepth = minOf(maxOf(thickness, minNodeDepth), thickness * 1.9f)
 
     /** Angles of button [index]'s left and right side. */
     fun startAngle(index: Int) = -GRADE_ARC_HALF + index * 2 * GRADE_ARC_HALF / count
@@ -109,7 +115,7 @@ internal class GradeBarGeometry(
         return Offset(cx + r * sin(a), cy + r * cos(a))
     }
 
-    /** The button a tap at ([x], [y]) belongs to, or null. Reaches further inwards than the bar is drawn. */
+    /** The button a tap at ([x], [y]) belongs to, or null. Reaches as much further inwards than the bar as is set. */
     fun hit(x: Float, y: Float): Int? {
         if (count == 0) return null
         if (!round) {
@@ -188,16 +194,24 @@ internal class GradeBarGeometry(
     }
 
     /** Outline of button [index]. */
-    fun path(index: Int): Path = Path().apply {
+    fun path(index: Int): Path = piece(index, 0f, thickness)
+
+    /** Outline of the room further inwards that takes taps for button [index] as well; empty if there is none. */
+    fun tapExtraPath(index: Int): Path = if (depth > thickness) piece(index, thickness, depth) else Path()
+
+    /** Button [index]'s piece of the display between [from] and [to] inwards from the edge. */
+    private fun piece(index: Int, from: Float, to: Float): Path = Path().apply {
         if (!round) {
-            addRect(Rect(index * width / count, height - thickness, (index + 1) * width / count, height))
+            addRect(Rect(index * width / count, height - to, (index + 1) * width / count, height - from))
             return@apply
         }
+        val far = minOf(outer, radius - from)
+        val near = radius - to
         // Compose counts angles clockwise from the right, this class counter-clockwise from the bottom.
-        val from = 90 - startAngle(index)
+        val start = 90 - startAngle(index)
         val sweep = startAngle(index) - endAngle(index)
-        arcTo(Rect(Offset(cx, cy), outer), from, sweep, forceMoveTo = true)
-        arcTo(Rect(Offset(cx, cy), inner), from + sweep, -sweep, forceMoveTo = false)
+        arcTo(Rect(Offset(cx, cy), far), start, sweep, forceMoveTo = true)
+        arcTo(Rect(Offset(cx, cy), near), start + sweep, -sweep, forceMoveTo = false)
         close()
     }
 }
@@ -230,7 +244,7 @@ internal fun gradeBarTop(screenDp: Int, spec: GradeBarSpec): Float = when {
 @Composable
 @ReadOnlyComposable
 internal fun gradeBarSpec(settings: AppSettings) =
-    GradeBarSpec(settings.gradeButtons.size, settings.gradeBarHeight, LocalConfiguration.current.isScreenRound)
+    GradeBarSpec(settings.gradeButtons.size, settings.gradeBarHeight, LocalConfiguration.current.isScreenRound, settings.gradeTapExtra)
 
 /** [gradeBarTop] on this display. */
 @Composable
@@ -287,7 +301,8 @@ internal fun Modifier.gradeBarTaps(spec: GradeBarSpec, enabled: Boolean, pressed
 /**
  * The rating bar over the whole display: [buttons] from left to right, the word bold and the next interval below it.
  * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
- * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview.
+ * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
+ * otherwise invisible room above the bar that takes taps (for its setting).
  */
 @Composable
 internal fun GradeBar(
@@ -298,6 +313,7 @@ internal fun GradeBar(
     showIntervals: Boolean,
     pressed: MutableState<Int?>,
     enabled: Boolean = true,
+    showTapExtra: Boolean = false,
     onRate: ((Grade) -> Unit)? = null,
 ) {
     if (buttons.isEmpty()) return
@@ -353,6 +369,8 @@ internal fun GradeBar(
         modifier = Modifier.fillMaxSize().drawWithCache {
             val bar = gradeBarGeometry(spec, size.width, size.height)
             val paths = buttons.indices.map(bar::path)
+            val extraPaths = if (showTapExtra) buttons.indices.map(bar::tapExtraPath) else emptyList()
+            val outline = Stroke(1.dp.toPx())
             // Text is measured at full size, fitted by its line boxes and laid out again at the size that fits.
             val sizes = labels.map { lines ->
                 lines.map { Size(measurer.measure(it.text, it.style, maxLines = 1, softWrap = false).size.width.toFloat(), it.style.fontSize.toPx()) }
@@ -367,6 +385,11 @@ internal fun GradeBar(
                 }
             }
             onDrawBehind {
+                extraPaths.forEachIndexed { i, path ->
+                    val hue = hues[buttons[i].ordinal]
+                    drawPath(path, hue.copy(alpha = if (pressed.value == i) 0.35f else 0.12f))
+                    drawPath(path, hue.copy(alpha = 0.6f), style = outline)
+                }
                 paths.forEachIndexed { i, path ->
                     val ordinal = buttons[i].ordinal
                     // Disabled only for a moment while a rating is saved; dimming the words too would flicker.

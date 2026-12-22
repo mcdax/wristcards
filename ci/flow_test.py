@@ -743,12 +743,13 @@ def swipe_on_swipe_tip_grades_once():
         set_tips()
 
 
-def set_settings(entries=""):
-    """The app's settings: those of the other steps plus `entries` (XML). The app is stopped first."""
+def set_settings(entries="", note_seconds=30):
+    """The app's settings: those of the other steps plus `entries` (XML). The app is stopped first. The rating
+    page cannot show a note duration that it does not offer, like the 30 s here."""
     adb("shell", "cat > /data/local/tmp/flow-settings-rating.xml; chmod 644 /data/local/tmp/flow-settings-rating.xml",
         input_text="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
                    "<map><boolean name=\"cellularSync\" value=\"true\" />"
-                   "<int name=\"ratedNoteSeconds\" value=\"30\" />" + entries + "</map>")
+                   f"<int name=\"ratedNoteSeconds\" value=\"{note_seconds}\" />" + entries + "</map>")
     sh(f"am force-stop {PKG}")
     sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/flow-settings-rating.xml shared_prefs/settings.xml'")
 
@@ -803,7 +804,8 @@ def rating_nodes_apart():
 
 
 def image_above_thin_bar():
-    # The bar takes taps from further up than it is drawn. An image there still opens and nothing is graded.
+    # With a larger tap area the bar takes taps from further up than it is drawn. An image there still opens and
+    # nothing is graded.
     x, y = 268, 376  # 36 dp from the edge, in the middle of "Good"; the bar is drawn 24 dp high
     try:
         before, _ = device_revlog()
@@ -818,7 +820,8 @@ def image_above_thin_bar():
         adb("push", os.path.join(TMP, "device.anki2"), "/data/local/tmp/flow-collection.anki2")
         sh(f"chmod 644 /data/local/tmp/flow-collection.anki2; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal"
            f" files/collection.anki2-shm; cp /data/local/tmp/flow-collection.anki2 files/collection.anki2'")
-        set_settings('<string name="fontSize">LARGE</string><int name="gradeBarHeight" value="24" />')
+        set_settings('<string name="fontSize">LARGE</string><int name="gradeBarHeight" value="24" />'
+                     '<int name="gradeTapExtra" value="24" />')
         start("Physics")
         wait_for(r"inertia")
         sh("input tap 227 180")
@@ -868,10 +871,10 @@ def expect_stored(entry):
 
 
 def rating_bar_settings():
-    # Both pages show the bar itself and change it at once. The rows are tapped above the bar.
+    # The pages show the bar itself and change it at once. The rows are tapped above the bar.
     above_bar = (0.2, 0.62)
     try:
-        set_settings()
+        set_settings(note_seconds=5)
         open_settings(r"^Rating$")
         tap(scroll_to(r"^Answer buttons$"))
         wait_for(r"^Again, ")  # a button of the bar, not the row "Again"
@@ -893,6 +896,15 @@ def rating_bar_settings():
             tap(wait_for(r"^Lower$", desc=True))
         wait_for(r"^34 dp$")
         expect_stored('name="gradeBarHeight" value="34"')
+        sh("input keyevent BACK")
+        tap(scroll_to(r"^Tap area$"))
+        wait_for(r"^\+0 dp$")
+        for value in (1, 2):
+            tap(wait_for(r"^Larger$", desc=True))
+            wait_for(rf"^\+{value} dp$")
+        tap(wait_for(r"^Smaller$", desc=True))
+        wait_for(r"^\+1 dp$")
+        expect_stored('name="gradeTapExtra" value="1"')
     finally:
         set_settings()
 

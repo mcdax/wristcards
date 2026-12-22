@@ -43,6 +43,9 @@
     <string name="set_bar_height">버튼 높이</string>
     <string name="bar_lower">낮게</string>
     <string name="bar_higher">높게</string>
+    <string name="set_tap_extra">터치 영역</string>
+    <string name="tap_extra_smaller">좁게</string>
+    <string name="tap_extra_larger">넓게</string>
     <string name="buttons_order_hint">원하는 순서대로 켜세요. 왼쪽부터 놓입니다.</string>
     <string name="buttons_position">%1$d번째</string>
     <string name="buttons_all_off">모두 끄기</string>

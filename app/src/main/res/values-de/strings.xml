@@ -43,6 +43,9 @@
     <string name="set_bar_height">Knopfhöhe</string>
     <string name="bar_lower">Niedriger</string>
     <string name="bar_higher">Höher</string>
+    <string name="set_tap_extra">Tippfläche</string>
+    <string name="tap_extra_smaller">Kleiner</string>
+    <string name="tap_extra_larger">Größer</string>
     <string name="buttons_order_hint">In der gewünschten Reihenfolge einschalten, von links nach rechts.</string>
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">Alle aus</string>

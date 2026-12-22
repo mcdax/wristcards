@@ -45,6 +45,11 @@
     <string name="set_bar_height">Button height</string>
     <string name="bar_lower">Lower</string>
     <string name="bar_higher">Higher</string>
+    <!-- Setting: how far above the rating buttons a tap still counts for them -->
+    <string name="set_tap_extra">Tap area</string>
+    <string name="tap_extra_value" translatable="false">+%1$d dp</string>
+    <string name="tap_extra_smaller">Smaller</string>
+    <string name="tap_extra_larger">Larger</string>
     <!-- Next intervals of Again, Hard, Good, Easy in the preview of the rating buttons -->
     <string name="sample_intervals" translatable="false">&lt;1m &lt;6m &lt;10m 4d</string>
     <string name="bar_height_value" translatable="false">%1$d dp</string>

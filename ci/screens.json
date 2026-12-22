@@ -485,6 +485,29 @@
       "steps": []
     },
     {
+      "name": "tap area 0 dp",
+      "group": "settings",
+      "route": "settings/page/TAPAREA",
+      "expect": "^.0 dp$",
+      "steps": []
+    },
+    {
+      "name": "tap area 12 dp",
+      "group": "settings",
+      "route": "settings/page/TAPAREA",
+      "extras": "--ei tapExtra 12",
+      "expect": "^.12 dp$",
+      "steps": []
+    },
+    {
+      "name": "tap area 24 dp thick bar",
+      "group": "settings",
+      "route": "settings/page/TAPAREA",
+      "extras": "--ei barHeight 46 --ei tapExtra 24",
+      "expect": "^.24 dp$",
+      "steps": []
+    },
+    {
       "name": "sync settings",
       "group": "sync",
       "route": "settings/page/SYNC",

@@ -38,6 +38,10 @@ PREFS = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
          "<boolean name=\"syncOnDeckExit\" value=\"false\" /></map>")
 # The same with "Double tap" on, set to a grade no swipe gives.
 PREFS_DOUBLE_TAP = PREFS.replace("</map>", "<string name=\"doubleTap\">HARD</string></map>")
+# Both with a tap area that reaches 12 dp above the bar.
+TAP_EXTRA = "<int name=\"gradeTapExtra\" value=\"12\" /></map>"
+PREFS_TAP_EXTRA = PREFS.replace("</map>", TAP_EXTRA)
+PREFS_TAP_EXTRA_DOUBLE_TAP = PREFS_DOUBLE_TAP.replace("</map>", TAP_EXTRA)
 EXPECTED = {"back": "back", "good": "rate GOOD", "again": "rate AGAIN", "none": "none", "good+back": "rate GOOD+back",
             "reveal": "reveal", "hide": "hide", "hard": "rate HARD", "hard+reveal": "rate HARD+reveal",
             "button good": "button GOOD"}
@@ -250,7 +254,9 @@ SDK = int(sh("getprop ro.build.version.sdk").strip())
 # Android 11's `input` is a script that starts a Java VM (app_process) per call; from Android 12 on it is `cmd input`.
 SLOW_INPUT = "app_process" in sh("cat /system/bin/input 2>/dev/null || true")
 EVDEV = Evdev() if os.environ.get("GESTURES", "evdev" if SLOW_INPUT else "input") == "evdev" else None
-for prefs_file, prefs in (("settings.xml", PREFS), ("settings-doubletap.xml", PREFS_DOUBLE_TAP)):
+for prefs_file, prefs in (("settings.xml", PREFS), ("settings-doubletap.xml", PREFS_DOUBLE_TAP),
+                          ("settings-tapextra.xml", PREFS_TAP_EXTRA),
+                          ("settings-tapextra-doubletap.xml", PREFS_TAP_EXTRA_DOUBLE_TAP)):
     subprocess.run(["adb", "-s", SERIAL, "shell",
                     f"cat > /data/local/tmp/{prefs_file}; chmod 644 /data/local/tmp/{prefs_file}"],
                    input=prefs, text=True, timeout=20, check=True)
@@ -370,13 +376,14 @@ run("center, pause, edge", True, [swipe(200, 200, 440, 200, 80), pause(1.2), swi
 # The rating bar lies on the card: swipes and scrolls that start on it still belong to the card, and do not press it.
 run("swipe from the bar", True, [swipe(150, 420, 330, 420, 150)], "good")
 run("scroll from the bar", True, [swipe(200, 420, 208, 260, 300)], "none", deck="Physics", scrolls=40)
-# A tap on the drawn bar rates, and so does one in the invisible room just above it where the card has nothing to tap
-# (ci/flow_test.py taps an image there). Such a tap is never also the first half of a double tap.
+# A tap on the drawn bar rates, one just above it belongs to the card. With a larger tap area that one rates too where
+# the card has nothing to tap (ci/flow_test.py taps an image there), and is never the first half of a double tap.
 ABOVE_BAR = tap(266, 368)
 run("tap on the bar", True, [tap(278, 412)], "button good")
-run("tap just above the bar", True, [ABOVE_BAR], "button good")
-run("double tap just above the bar", True, [ABOVE_BAR, pause(0.1), ABOVE_BAR], "button good",
-    prefs_file="settings-doubletap.xml")
+run("tap just above the bar", True, [ABOVE_BAR], "none")
+run("tap in the larger tap area", True, [ABOVE_BAR], "button good", prefs_file="settings-tapextra.xml")
+run("double tap in the larger tap area", True, [ABOVE_BAR, pause(0.1), ABOVE_BAR], "button good",
+    prefs_file="settings-tapextra-doubletap.xml")
 # Double tap to rate. The trailing right swipe from the middle tells which side is shown: it rates an answer and
 # reveals a question.
 TWICE = [tap(227, 180), pause(0.1), tap(227, 180)]

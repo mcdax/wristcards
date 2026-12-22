@@ -27,6 +27,9 @@ enum class Grade { AGAIN, HARD, GOOD, EASY }
 /** Height of the rating bar in dp, see [AppSettings.gradeBarHeight]. */
 internal val GRADE_BAR_HEIGHTS = 24..46
 
+/** Room above the rating bar that takes taps for its buttons, in dp, see [AppSettings.gradeTapExtra]. */
+internal val GRADE_TAP_EXTRAS = 0..24
+
 enum class MediaMode { ALL, NONE }
 
 data class AppSettings(
@@ -49,6 +52,8 @@ data class AppSettings(
     val gradeButtons: List<Grade> = Grade.entries,
     // Height of the rating bar in dp, within GRADE_BAR_HEIGHTS
     val gradeBarHeight: Int = 35,
+    // How many dp above the bar as drawn taps still count for its buttons, within GRADE_TAP_EXTRAS
+    val gradeTapExtra: Int = 0,
     // Words (Again/Hard/Good/Easy) on the buttons; off = only times or symbols
     val showButtonLabels: Boolean = true,
     val showIntervals: Boolean = true,
@@ -136,6 +141,7 @@ class SettingsStore private constructor(context: Context) {
             .putString("doubleTap", s.doubleTap.name)
             .putString("gradeButtons", s.gradeButtons.joinToString(",") { it.name })
             .putInt("gradeBarHeight", s.gradeBarHeight)
+            .putInt("gradeTapExtra", s.gradeTapExtra)
             // Replaced by gradeButtons, see parseGradeButtons.
             .remove("twoButtons")
             .putBoolean("showButtonLabels", s.showButtonLabels)
@@ -193,6 +199,7 @@ private fun read(p: SharedPreferences): AppSettings {
         doubleTap = enum("doubleTap", d.doubleTap, SwipeAction.entries.toTypedArray()),
         gradeButtons = parseGradeButtons(p.getString("gradeButtons", null), twoButtons = p.getBoolean("twoButtons", false)),
         gradeBarHeight = p.getInt("gradeBarHeight", d.gradeBarHeight).coerceIn(GRADE_BAR_HEIGHTS),
+        gradeTapExtra = p.getInt("gradeTapExtra", d.gradeTapExtra).coerceIn(GRADE_TAP_EXTRAS),
         showButtonLabels = p.getBoolean("showButtonLabels", d.showButtonLabels),
         showIntervals = p.getBoolean("showIntervals", d.showIntervals),
         showScrollbar = p.getBoolean("showScrollbar", d.showScrollbar),
@@ -233,8 +240,8 @@ internal fun parseGradeButtons(stored: String?, twoButtons: Boolean = false): Li
 /** Takes [grade] out, or adds it as the last button: switching them on one after the other gives the order. */
 internal fun List<Grade>.toggle(grade: Grade): List<Grade> = if (grade in this) this - grade else this + grade
 
-/** The bar height [steps] dp up or down, kept within what the setting allows. */
-internal fun stepBarHeight(height: Int, steps: Int): Int = (height + steps).coerceIn(GRADE_BAR_HEIGHTS)
+/** [value] moved by [steps], kept within the [range] the setting allows. */
+internal fun stepWithin(range: IntRange, value: Int, steps: Int): Int = (value + steps).coerceIn(range)
 
 /**
  * Whole steps in [turned] pixels of crown movement at [perStep] pixels each, and the rest to carry over to the next
@@ -246,11 +253,12 @@ internal fun crownSteps(turned: Float, perStep: Float): Pair<Int, Float> {
 }
 
 /**
- * Settings of the debug extras for screenshots: [height] of the rating bar, [buttons] as stored (any other word, e.g.
+ * Settings of the debug extras for screenshots: [height] of the rating bar, [tapExtra] above it, [buttons] as stored (any other word, e.g.
  * "none", leaves no button), [swipes] false switches grading by swipe off. Null = as set.
  */
-internal fun AppSettings.withDebugExtras(height: Int?, buttons: String?, swipes: Boolean?): AppSettings = copy(
+internal fun AppSettings.withDebugExtras(height: Int?, buttons: String?, swipes: Boolean?, tapExtra: Int? = null): AppSettings = copy(
     gradeBarHeight = height?.coerceIn(GRADE_BAR_HEIGHTS) ?: gradeBarHeight,
+    gradeTapExtra = tapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: gradeTapExtra,
     gradeButtons = buttons?.let { parseGradeButtons(it) } ?: gradeButtons,
     swipeLeft = if (swipes == false) SwipeAction.NONE else swipeLeft,
     swipeRight = if (swipes == false) SwipeAction.NONE else swipeRight,

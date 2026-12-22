@@ -47,6 +47,8 @@ SCREENS = [
      "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Answer buttons$"]]},
     {"name": "settings button height",
      "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Button height$"]]},
+    {"name": "settings tap area", "extras": "--ei barHeight 46 --ei tapExtra 24",
+     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Tap area$"]]},
     {"name": "settings sound", "steps": TO_SETTINGS + [["tap_text", "^Sound$"]]},
     {"name": "settings sync", "steps": TO_SETTINGS + [["tap_text", "^Sync$"]]},
     {"name": "settings account", "steps": TO_SETTINGS + [["tap_text", "^Sync$"], ["tap_text", "^Server & account$"]]},

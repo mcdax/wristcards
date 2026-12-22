@@ -159,9 +159,12 @@ def tap_text(pattern, size):
         found, xml = settled_bounds(pattern)
         if found:
             x1, y1, x2, y2 = found
-            # Tap the part of the node that lies well inside the round display (a button at the bottom edge
-            # may be half outside); if none of it does, scroll and look again.
-            top, bottom = max(y1, int(height * 0.15)), min(y2, int(height * 0.85))
+            # Tap the middle of the node. The rating buttons reach down to the edge and take taps only where they are
+            # drawn, so their middle has to be hit exactly. If it is too close to the edge of the display (a list row
+            # may be half outside), tap the part well inside; if there is none, scroll and look again.
+            top, bottom = y1, y2
+            if not height * 0.05 <= (y1 + y2) / 2 <= height * 0.95:
+                top, bottom = max(y1, int(height * 0.15)), min(y2, int(height * 0.85))
             if top < bottom:
                 sh(f"input tap {(x1 + x2) // 2} {(top + bottom) // 2}")
                 return

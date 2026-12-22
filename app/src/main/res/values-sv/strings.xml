@@ -43,6 +43,9 @@
     <string name="set_bar_height">Knapphöjd</string>
     <string name="bar_lower">Lägre</string>
     <string name="bar_higher">Högre</string>
+    <string name="set_tap_extra">Tryckyta</string>
+    <string name="tap_extra_smaller">Mindre</string>
+    <string name="tap_extra_larger">Större</string>
     <string name="buttons_order_hint">Slå på dem i önskad ordning, från vänster till höger.</string>
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">Alla av</string>

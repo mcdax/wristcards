@@ -43,6 +43,9 @@
     <string name="set_bar_height">Wysokość przycisków</string>
     <string name="bar_lower">Niżej</string>
     <string name="bar_higher">Wyżej</string>
+    <string name="set_tap_extra">Obszar dotyku</string>
+    <string name="tap_extra_smaller">Mniejszy</string>
+    <string name="tap_extra_larger">Większy</string>
     <string name="buttons_order_hint">Włączaj w wybranej kolejności, od lewej do prawej.</string>
     <string name="buttons_position">Pozycja %1$d</string>
     <string name="buttons_all_off">Wyłącz wszystkie</string>

@@ -43,6 +43,9 @@
     <string name="set_bar_height">按鈕高度</string>
     <string name="bar_lower">降低</string>
     <string name="bar_higher">升高</string>
+    <string name="set_tap_extra">點按區域</string>
+    <string name="tap_extra_smaller">縮小</string>
+    <string name="tap_extra_larger">擴大</string>
     <string name="buttons_order_hint">依想要的順序開啟，由左至右排列。</string>
     <string name="buttons_position">位置 %1$d</string>
     <string name="buttons_all_off">全部關閉</string>

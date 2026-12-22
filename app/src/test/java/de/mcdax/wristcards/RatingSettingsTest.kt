@@ -12,6 +12,9 @@ class RatingSettingsTest {
         assertEquals(all, AppSettings().gradeButtons)
         assertEquals(35, AppSettings().gradeBarHeight)
         assertEquals(24..46, GRADE_BAR_HEIGHTS)
+        // Taps count exactly where the bar is drawn; the setting can only add to that.
+        assertEquals(0, AppSettings().gradeTapExtra)
+        assertEquals(0, GRADE_TAP_EXTRAS.first)
         assertEquals(SwipeAction.NONE, AppSettings().doubleTap)
     }
 
@@ -44,10 +47,12 @@ class RatingSettingsTest {
     }
 
     @Test fun `the height moves in single steps and stops at its limits`() {
-        assertEquals(36, stepBarHeight(35, 1))
-        assertEquals(34, stepBarHeight(35, -1))
-        assertEquals(24, stepBarHeight(24, -1))
-        assertEquals(46, stepBarHeight(45, 5))
+        assertEquals(36, stepWithin(GRADE_BAR_HEIGHTS, 35, 1))
+        assertEquals(34, stepWithin(GRADE_BAR_HEIGHTS, 35, -1))
+        assertEquals(24, stepWithin(GRADE_BAR_HEIGHTS, 24, -1))
+        assertEquals(46, stepWithin(GRADE_BAR_HEIGHTS, 45, 5))
+        assertEquals(0, stepWithin(GRADE_TAP_EXTRAS, 0, -1))
+        assertEquals(24, stepWithin(GRADE_TAP_EXTRAS, 23, 5))
     }
 
     @Test fun `fine crown movements add up to steps in both directions`() {
@@ -68,6 +73,8 @@ class RatingSettingsTest {
         val s = AppSettings(gradeButtons = listOf(Grade.GOOD))
         assertEquals(s, s.withDebugExtras(null, null, null))
         assertEquals(46, s.withDebugExtras(99, null, null).gradeBarHeight)
+        assertEquals(12, s.withDebugExtras(null, null, null, tapExtra = 12).gradeTapExtra)
+        assertEquals(24, s.withDebugExtras(null, null, null, tapExtra = 99).gradeTapExtra)
         assertEquals(emptyList<Grade>(), s.withDebugExtras(null, "none", null).gradeButtons)
         assertFalse(s.withDebugExtras(null, "none", false).canRate)
         assertTrue(s.withDebugExtras(null, "none", true).canRate)

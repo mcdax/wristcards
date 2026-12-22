@@ -43,6 +43,9 @@
     <string name="set_bar_height">Knophoogte</string>
     <string name="bar_lower">Lager</string>
     <string name="bar_higher">Hoger</string>
+    <string name="set_tap_extra">Tikgebied</string>
+    <string name="tap_extra_smaller">Kleiner</string>
+    <string name="tap_extra_larger">Groter</string>
     <string name="buttons_order_hint">Zet ze aan in de gewenste volgorde, van links naar rechts.</string>
     <string name="buttons_position">Positie %1$d</string>
     <string name="buttons_all_off">Alles uit</string>

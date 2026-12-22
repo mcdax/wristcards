@@ -1,5 +1,6 @@
 package de.mcdax.wristcards
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 
-// The two settings pages of the rating bar. Both show the real bar, in its real size and place, as a live preview.
+// The settings pages of the rating bar. All show the real bar, in its real size and place, as a live preview.
 
 /** Crown movement for one dp: a click of a watch bezel is about 64 dp, fine crowns report small fractions of it. */
 private val CROWN_STEP = 48.dp
@@ -117,9 +118,43 @@ internal fun GradeButtonsScreen() {
     }
 }
 
-/** Height of the rating bar: minus and plus or the crown, one dp at a time; the bar below follows at once. */
+/** Height of the rating bar; the bar below follows at once. */
 @Composable
-internal fun GradeBarHeightScreen() {
+internal fun GradeBarHeightScreen() = BarStepScreen(
+    title = R.string.set_bar_height,
+    value = R.string.bar_height_value,
+    less = R.string.bar_lower,
+    more = R.string.bar_higher,
+    range = GRADE_BAR_HEIGHTS,
+    get = { it.gradeBarHeight },
+    set = { s, v -> s.copy(gradeBarHeight = v) },
+)
+
+/** How far above the bar taps still count for its buttons. Only here that room is drawn, and it lights up when tapped. */
+@Composable
+internal fun GradeTapExtraScreen() = BarStepScreen(
+    title = R.string.set_tap_extra,
+    value = R.string.tap_extra_value,
+    less = R.string.tap_extra_smaller,
+    more = R.string.tap_extra_larger,
+    range = GRADE_TAP_EXTRAS,
+    get = { it.gradeTapExtra },
+    set = { s, v -> s.copy(gradeTapExtra = v) },
+    showTapExtra = true,
+)
+
+/** A size of the rating bar in dp: minus and plus or the crown, one dp at a time, above the bar itself. */
+@Composable
+private fun BarStepScreen(
+    @StringRes title: Int,
+    @StringRes value: Int,
+    @StringRes less: Int,
+    @StringRes more: Int,
+    range: IntRange,
+    get: (AppSettings) -> Int,
+    set: (AppSettings, Int) -> AppSettings,
+    showTapExtra: Boolean = false,
+) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
     val s by store.flow.collectAsState()
@@ -131,7 +166,7 @@ internal fun GradeBarHeightScreen() {
     LaunchedEffect(Unit) { focus.requestFocus() }
     val perStep = with(LocalDensity.current) { CROWN_STEP.toPx() }
     var turned by remember { mutableFloatStateOf(0f) }
-    fun step(steps: Int) = store.update { it.copy(gradeBarHeight = stepBarHeight(it.gradeBarHeight, steps)) }
+    fun step(steps: Int) = store.update { set(it, stepWithin(range, get(it), steps)) }
     Box(
         Modifier.fillMaxSize().background(c.background)
             .gradeBarTaps(spec, enabled = true, pressed) {}
@@ -145,7 +180,7 @@ internal fun GradeBarHeightScreen() {
             .focusable(),
     ) {
         BasicText(
-            stringResource(R.string.set_bar_height),
+            stringResource(title),
             style = MaterialTheme.typography.titleMedium.copy(color = c.text, textAlign = TextAlign.Center),
             maxLines = 1,
             softWrap = false,
@@ -160,18 +195,18 @@ internal fun GradeBarHeightScreen() {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.align(Alignment.Center).offset(y = (-8).dp),
         ) {
-            StepButton("−", stringResource(R.string.bar_lower), enabled = s.gradeBarHeight > GRADE_BAR_HEIGHTS.first) { step(-1) }
+            StepButton("−", stringResource(less), enabled = get(s) > range.first) { step(-1) }
             BasicText(
-                stringResource(R.string.bar_height_value, s.gradeBarHeight),
+                stringResource(value, get(s)),
                 style = MaterialTheme.typography.titleLarge.copy(color = c.text, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
                 maxLines = 1,
                 softWrap = false,
                 autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 20.sp, stepSize = 0.5.sp),
                 modifier = Modifier.width(62.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
-            StepButton("+", stringResource(R.string.bar_higher), enabled = s.gradeBarHeight < GRADE_BAR_HEIGHTS.last) { step(1) }
+            StepButton("+", stringResource(more), enabled = get(s) < range.last) { step(1) }
         }
-        PreviewBar(s, spec, pressed)
+        PreviewBar(s, spec, pressed, showTapExtra)
     }
 }
 
@@ -184,9 +219,9 @@ private fun StepButton(sign: String, description: String, enabled: Boolean, onCl
 
 /** The rating bar as on a card, with sample intervals. */
 @Composable
-private fun PreviewBar(s: AppSettings, spec: GradeBarSpec, pressed: MutableState<Int?>) {
+private fun PreviewBar(s: AppSettings, spec: GradeBarSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false) {
     GradeBar(
         s.gradeButtons, spec, stringResource(R.string.sample_intervals).split(' '),
-        showLabels = s.showButtonLabels, showIntervals = s.showIntervals, pressed = pressed,
+        showLabels = s.showButtonLabels, showIntervals = s.showIntervals, pressed = pressed, showTapExtra = showTapExtra,
     )
 }

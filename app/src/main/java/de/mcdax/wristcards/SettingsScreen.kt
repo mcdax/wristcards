@@ -79,6 +79,7 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
         when (page) {
             SettingsPage.BUTTONS -> GradeButtonsScreen()
             SettingsPage.HEIGHT -> GradeBarHeightScreen()
+            SettingsPage.TAPAREA -> GradeTapExtraScreen()
             else -> SettingsScreen(repo, page, onNavigate = { nav.navigate(it) })
         }
     }
@@ -156,9 +157,10 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     DECKS(R.string.group_decks, R.string.page_decks_summary),
     BUTTONS(R.string.set_buttons, R.string.page_rating_summary),
     HEIGHT(R.string.set_bar_height, R.string.page_rating_summary),
+    TAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
 }
 
-private val barPages = listOf(SettingsPage.BUTTONS, SettingsPage.HEIGHT)
+private val barPages = listOf(SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA)
 
 /** The pages reached from another submenu than the overview, with that submenu. */
 internal val settingsPageParents: Map<String, String> get() = barPages.associate { it.name to SettingsPage.RATING.name }
@@ -210,6 +212,11 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                         onNavigate("settings/page/${SettingsPage.HEIGHT.name}")
                     }
                 }
+                if (s.gradeButtons.isNotEmpty()) item {
+                    NavRow(R.string.set_tap_extra, stringResource(R.string.tap_extra_value, s.gradeTapExtra)) {
+                        onNavigate("settings/page/${SettingsPage.TAPAREA.name}")
+                    }
+                }
                 item { Toggle(R.string.set_button_labels, s.showButtonLabels) { v -> store.update { it.copy(showButtonLabels = v) } } }
                 item { Toggle(R.string.set_intervals, s.showIntervals) { v -> store.update { it.copy(showIntervals = v) } } }
                 item { ChoiceRow(ratedNoteChoice, s, onNavigate) }
@@ -222,7 +229,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
             }
 
             // Screens of their own, see settingsGraph.
-            SettingsPage.BUTTONS, SettingsPage.HEIGHT -> Unit
+            SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA -> Unit
 
             SettingsPage.SOUND -> {
                 item { ChoiceRow(audioOutputChoice, s, onNavigate) }

@@ -43,6 +43,9 @@
     <string name="set_bar_height">Висота кнопок</string>
     <string name="bar_lower">Нижче</string>
     <string name="bar_higher">Вище</string>
+    <string name="set_tap_extra">Область натискання</string>
+    <string name="tap_extra_smaller">Менше</string>
+    <string name="tap_extra_larger">Більше</string>
     <string name="buttons_order_hint">Вмикайте в потрібному порядку, зліва направо.</string>
     <string name="buttons_position">Позиція %1$d</string>
     <string name="buttons_all_off">Вимкнути всі</string>

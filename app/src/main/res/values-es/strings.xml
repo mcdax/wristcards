@@ -43,6 +43,9 @@
     <string name="set_bar_height">Altura de los botones</string>
     <string name="bar_lower">Más bajo</string>
     <string name="bar_higher">Más alto</string>
+    <string name="set_tap_extra">Zona táctil</string>
+    <string name="tap_extra_smaller">Más pequeña</string>
+    <string name="tap_extra_larger">Más grande</string>
     <string name="buttons_order_hint">Actívalos en el orden que quieras, de izquierda a derecha.</string>
     <string name="buttons_position">Posición %1$d</string>
     <string name="buttons_all_off">Desactivar todos</string>

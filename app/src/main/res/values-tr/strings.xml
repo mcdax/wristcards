@@ -43,6 +43,9 @@
     <string name="set_bar_height">Düğme yüksekliği</string>
     <string name="bar_lower">Daha alçak</string>
     <string name="bar_higher">Daha yüksek</string>
+    <string name="set_tap_extra">Dokunma alanı</string>
+    <string name="tap_extra_smaller">Daha küçük</string>
+    <string name="tap_extra_larger">Daha büyük</string>
     <string name="buttons_order_hint">İstediğiniz sırayla açın, soldan sağa dizilirler.</string>
     <string name="buttons_position">Konum %1$d</string>
     <string name="buttons_all_off">Tümünü kapat</string>
