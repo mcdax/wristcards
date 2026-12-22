@@ -1,0 +1,83 @@
+name: Deploy relay list
+
+# Uploads the signed relay list (docs/relays-v1.txt, relay/MANIFEST.md) to Cloudflare Pages, as the only file of a
+# project of its own. Only by hand and only from main. As in deploy-relay.yml, the Cloudflare token lives only in the
+# GitHub environment "production", whose required reviewer (the maintainer) approves every upload, and it reaches
+# exactly one step. The signing keys are never here: the list is signed before it is committed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-relays
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+  LIST_URL: ${{ vars.RELAY_LIST_URL }}
+
+jobs:
+  # Without the environment and without any secret: checks the list before anyone is asked to approve.
+  check:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Address of the list
+        run: |
+          if ! [[ "$LIST_URL" =~ ^https://[a-z0-9.-]+/relays-v1\.txt$ ]]; then
+            echo "::error::Set the repository variable RELAY_LIST_URL first (relay/MANIFEST.md)"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Signatures and expiry, against the keys in the app
+        run: relay/tools/verify-relays.sh docs/relays-v1.txt
+
+  deploy:
+    needs: check
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ vars.RELAY_LIST_URL }}
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # No token in this or any other step but "Deploy".
+      - name: Install (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Collect the one file
+        run: |
+          mkdir "$RUNNER_TEMP/list"
+          cp ../docs/relays-v1.txt "$RUNNER_TEMP/list/"
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: >-
+          npx --no-install wrangler pages deploy "$RUNNER_TEMP/list" --project-name wristcards-relays --branch main
+          --commit-hash "$GITHUB_SHA" --commit-message "Relay list $GITHUB_SHA"
+      - name: Compare the live list with the commit
+        run: |
+          for _ in $(seq 12); do
+            if curl -fsS --max-time 20 "$LIST_URL" -o "$RUNNER_TEMP/live" &&
+              cmp "$RUNNER_TEMP/live" ../docs/relays-v1.txt; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::$LIST_URL is not the list of this commit"
+          exit 1

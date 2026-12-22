@@ -92,6 +92,8 @@ The probe uses a Worker name of its own (for example `npx wrangler deploy --name
    - Account · Account Settings · Read
    - User · User Details · Read
    - User · Memberships · Read
+   - Account · Cloudflare Pages · Edit, for the setup page ([setup-page/README.md](../setup-page/README.md#deploy))
+     and the relay list ([MANIFEST.md](MANIFEST.md))
 
    Account Resources: include only the Wristcards account; no zone resources. Not the "Edit Cloudflare
    Workers" template: it also grants KV, R2, Workers Tail and routes on zones, none of which the relay needs. If

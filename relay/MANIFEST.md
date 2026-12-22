@@ -20,8 +20,16 @@ sig k1 <signature>
 - `sig <key id> <signature>`: ECDSA P-256 with SHA-256 (DER, base64) over every byte before the first `sig` line.
 - ASCII, LF line ends (also after the last line), at most 4096 bytes, nothing else in it.
 
-Published as the same file at `https://relays.wristcards.mcdax.de/relays-v1.txt` and, from `docs/relays-v1.txt`,
-at `https://mcdax.github.io/wristcards/relays-v1.txt`.
+Published from `docs/relays-v1.txt` as the same file at addresses that do not depend on each other:
+
+- Cloudflare Pages, the main address: a project of its own that contains nothing else. **Not set up yet**; its address
+  goes to the top of `RELAY_LIST_MIRRORS` in the app's `SetupRelays.kt` once the project exists.
+- `https://relays.wristcards.mcdax.de/relays-v1.txt`: the maintainer's server, the fallback
+- `https://mcdax.github.io/wristcards/relays-v1.txt`: GitHub Pages
+
+To set up the Cloudflare address, once: `npx wrangler pages project create wristcards-relays --production-branch main`,
+then set the repository variable `RELAY_LIST_URL` to `https://<project>.pages.dev/relays-v1.txt`. If the project gets
+another name, change it in `.github/workflows/deploy-relays.yml` too.
 
 ## Keys (once)
 
@@ -51,4 +59,7 @@ passwords: the setup page's address is built into the app, and the page only tal
    relay/tools/verify-relays.sh docs/relays-v1.txt    # against the keys in the app
    ```
 
-4. Merge it through a pull request (GitHub Pages then serves it), then copy the same file to the other address.
+4. Merge it through a pull request; GitHub Pages then serves it.
+5. For Cloudflare: Actions → **Deploy relay list** → Run workflow → branch `main`. The run checks the list, waits for
+   the maintainer's approval, uploads it and compares the live file.
+6. Copy the same file to the maintainer's server.
