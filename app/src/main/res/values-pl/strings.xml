@@ -186,7 +186,7 @@
     <string name="setup_expired">Kod wygasł</string>
     <string name="setup_new_code">Nowy kod</string>
     <string name="setup_offline">Brak połączenia</string>
-    <string name="setup_unavailable">Teraz niedostępne. Zaloguj się na zegarku.</string>
+    <string name="setup_unavailable">Teraz niedostępne.</string>
     <string name="setup_bad_message">Nie udało się</string>
     <string name="setup_bad_server">Adres serwera jest nieprawidłowy. Wyświetl nowy kod i sprawdź adres.</string>
     <string name="setup_update_app">Zaktualizuj Wristcards na zegarku</string>

@@ -180,7 +180,7 @@
     <string name="setup_expired">Kodun süresi doldu</string>
     <string name="setup_new_code">Yeni kod</string>
     <string name="setup_offline">Bağlantı yok</string>
-    <string name="setup_unavailable">Şu anda kullanılamıyor. Saatte giriş yapın.</string>
+    <string name="setup_unavailable">Şu anda kullanılamıyor.</string>
     <string name="setup_bad_message">Bu işe yaramadı</string>
     <string name="setup_bad_server">Sunucu adresi geçersiz. Yeni bir kod gösterip adresi kontrol edin.</string>
     <string name="setup_update_app">Saatteki Wristcards uygulamasını güncelleyin</string>

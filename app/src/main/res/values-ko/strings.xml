@@ -177,7 +177,7 @@
     <string name="setup_expired">코드가 만료되었습니다</string>
     <string name="setup_new_code">새 코드</string>
     <string name="setup_offline">연결 없음</string>
-    <string name="setup_unavailable">지금은 사용할 수 없습니다. 시계에서 로그인하세요.</string>
+    <string name="setup_unavailable">지금은 사용할 수 없습니다.</string>
     <string name="setup_bad_message">실패했습니다</string>
     <string name="setup_bad_server">서버 주소가 올바르지 않습니다. 새 코드를 표시하고 주소를 확인하세요.</string>
     <string name="setup_update_app">시계에서 Wristcards를 업데이트하세요</string>

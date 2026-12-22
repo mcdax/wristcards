@@ -182,7 +182,7 @@
     <string name="setup_expired">El código ha caducado</string>
     <string name="setup_new_code">Nuevo código</string>
     <string name="setup_offline">Sin conexión</string>
-    <string name="setup_unavailable">No disponible ahora. Inicia sesión en el reloj.</string>
+    <string name="setup_unavailable">No disponible ahora.</string>
     <string name="setup_bad_message">No ha funcionado</string>
     <string name="setup_bad_server">La dirección del servidor no es válida. Muestra un código nuevo y revisa la dirección.</string>
     <string name="setup_update_app">Actualiza Wristcards en el reloj</string>

@@ -347,7 +347,8 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
     private fun timer(model: SetupModel, timer: SetupTimer, now: Long): SetupStep {
         val s = model.state
         return when (timer) {
-            SetupTimer.ATTEMPT -> lost(model, now, answered = false)
+            // Already under way when `ready` stopped it: the connection is fine.
+            SetupTimer.ATTEMPT -> if (s is SetupState.Waiting && s.connected) SetupStep(model) else lost(model, now, answered = false)
             SetupTimer.CONNECTING -> if (s !is SetupState.Connecting) SetupStep(model) else {
                 end(model, SetupState.Problem(if (s.answered) SetupProblem.Unavailable else SetupProblem.Offline))
             }

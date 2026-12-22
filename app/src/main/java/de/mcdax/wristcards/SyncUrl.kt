@@ -41,7 +41,7 @@ enum class SyncUrlMode {
  */
 fun plainHttpAllowed(): Boolean = true
 
-/** Upper bound for an address, in UTF-8 bytes. */
+/** Upper bound for an address, in UTF-8 bytes, both as entered and normalised (which can be longer). */
 private const val MAX_URL_BYTES = 2048
 
 /**
@@ -98,6 +98,7 @@ fun checkSyncUrl(input: String, mode: SyncUrlMode): SyncUrlCheck {
     val normalPath = normalPath(path) ?: return SyncUrlCheck.Refused(UrlRefusal.PATH)
 
     val url = "$scheme://${userInfo?.let { "$it@" } ?: ""}$host${port?.let { ":$it" } ?: ""}$normalPath"
+    if (url.toByteArray(Charsets.UTF_8).size > MAX_URL_BYTES) return SyncUrlCheck.Refused(UrlRefusal.TOO_LONG)
     return SyncUrlCheck.Ok(url, encrypted = scheme == "https")
 }
 

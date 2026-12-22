@@ -180,7 +180,7 @@
     <string name="setup_expired">Koden har gått ut</string>
     <string name="setup_new_code">Ny kod</string>
     <string name="setup_offline">Ingen anslutning</string>
-    <string name="setup_unavailable">Inte tillgängligt just nu. Logga in på klockan.</string>
+    <string name="setup_unavailable">Inte tillgängligt just nu.</string>
     <string name="setup_bad_message">Det fungerade inte</string>
     <string name="setup_bad_server">Serveradressen är ogiltig. Visa en ny kod och kontrollera adressen.</string>
     <string name="setup_update_app">Uppdatera Wristcards på klockan</string>

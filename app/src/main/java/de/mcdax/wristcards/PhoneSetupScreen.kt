@@ -25,6 +25,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -248,7 +250,8 @@ private fun ConfirmPage(confirm: SetupState.Confirm, onDecline: () -> Unit, onAc
     val titleFocus = remember { FocusRequester() }
     // The title takes the focus, so a screen reader starts there; the crown still reaches the column around it.
     LaunchedEffect(confirm) { titleFocus.requestFocus() }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val title = stringResource(R.string.setup_confirm_title)
+    BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = title }) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
@@ -260,7 +263,7 @@ private fun ConfirmPage(confirm: SetupState.Confirm, onDecline: () -> Unit, onAc
                 .padding(horizontal = if (round) 24.dp else 12.dp, vertical = if (round) 22.dp else 12.dp),
         ) {
             Text(
-                stringResource(R.string.setup_confirm_title), color = c.text, fontSize = 15.sp * scale,
+                title, color = c.text, fontSize = 15.sp * scale,
                 fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
                 modifier = Modifier.focusRequester(titleFocus).focusable().semantics { heading() },
             )
@@ -311,12 +314,14 @@ private fun ProblemPage(problem: SetupProblem, onNewCode: () -> Unit, onSignInOn
         SetupProblem.Offline, SetupProblem.Unavailable, SetupProblem.UpdateApp -> R.string.retry
         else -> R.string.setup_new_code
     }
+    val firstLine = remember { mutableFloatStateOf(0f) }
     EdgeButtonPage(
-        stringResource(button), onNewCode,
+        stringResource(button), onNewCode, firstLineWidth = { firstLine.floatValue },
         below = { TextLink(stringResource(R.string.sign_in_on_watch), onSignInOnWatch) },
     ) {
         Text(
             stringResource(text), color = LocalAnkiColors.current.text, fontSize = 14.sp * pageTextScale(), textAlign = TextAlign.Center,
+            onTextLayout = { firstLine.floatValue = it.getLineRight(0) - it.getLineLeft(0) },
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }

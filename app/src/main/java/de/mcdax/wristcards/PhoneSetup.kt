@@ -113,6 +113,7 @@ internal class RelayListStore(context: Context) {
     private val prefs = context.getSharedPreferences("setup_relays", Context.MODE_PRIVATE)
 
     /** The stored list while it is fresh; its signature is checked again every time. */
+    @Synchronized
     fun load(builtIn: List<Relay>): RelayList? {
         val now = System.currentTimeMillis()
         if (!relayListFresh(prefs.getLong("fetched", 0), now)) return null
@@ -120,7 +121,11 @@ internal class RelayListStore(context: Context) {
         return acceptRelayList(bytes, RELAY_LIST_KEYS, prefs.getLong("serial", 0), now / 1000, builtIn)
     }
 
-    /** Stores and returns the newest valid list among [answers], or returns null. */
+    /**
+     * Stores and returns the newest valid list among [answers], or returns null. Lookups can overlap: comparing with
+     * the stored serial and saving are one step, so an older list never replaces a newer one.
+     */
+    @Synchronized
     fun accept(answers: List<ByteArray>, builtIn: List<Relay>): RelayList? {
         val now = System.currentTimeMillis()
         val (bytes, list) = answers

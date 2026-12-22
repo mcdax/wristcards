@@ -177,7 +177,7 @@
     <string name="setup_expired">コードの有効期限が切れました</string>
     <string name="setup_new_code">新しいコード</string>
     <string name="setup_offline">接続がありません</string>
-    <string name="setup_unavailable">現在利用できません。ウォッチでログインしてください。</string>
+    <string name="setup_unavailable">現在利用できません。</string>
     <string name="setup_bad_message">うまくいきませんでした</string>
     <string name="setup_bad_server">サーバーアドレスが無効です。新しいコードを表示してアドレスを確認してください。</string>
     <string name="setup_update_app">ウォッチの Wristcards を更新してください</string>

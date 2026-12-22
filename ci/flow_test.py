@@ -1380,6 +1380,29 @@ def phone_setup_process_restart():
     phone_result(phone(url, USER, PASSWORD), "undelivered")
     wait_for(r"^Set up on phone$")
     no_account()
+    # The system ends the process in the background and restores the screens afterwards: without the setup that was in
+    # memory this has to end on the start screen, not on a dead code or confirmation.
+    start_setup(f"b={on_watch(RELAY)}")
+    tap(wait_for(r"^Set up on phone$"))
+    setup_code()
+    old = sh(f"pidof {PKG}").split()
+    if len(old) != 1:
+        raise Failure(f"want one process of the app, pidof says {old!r}")
+    sh("input keyevent HOME")
+    end = time.time() + 30
+    while sh(f"pidof {PKG}; true").split():
+        if time.time() > end:
+            raise Failure("am kill did not end the app in the background")
+        sh(f"am kill {PKG}")  # does nothing until the system counts the app as a background process
+        time.sleep(1)
+    sh(f"am start -W -n {PKG}/.MainActivity >/dev/null")
+    wait_for(r"^Set up on phone$")
+    new = sh(f"pidof {PKG}").split()
+    if len(new) != 1 or new == old:
+        raise Failure(f"want one new process of the app, pidof says {new!r}, before {old!r}")
+    absent(r"^QR code for setting up on the phone$", desc=True)
+    absent(r"^(Sign in\?|Connecting.*)$")
+    no_account()
 
 
 def phone_setup_wrong_password():
@@ -1407,7 +1430,7 @@ def phone_setup_without_relay():
     wait_for(r"^No connection$", timeout=40)
     start_setup(f"a=http://10.0.2.2:1,b={on_watch(ENDPOINT)}")
     tap(wait_for(r"^Set up on phone$"))
-    wait_for(r"^Not available right now\. Sign in on the watch\.$", timeout=40)
+    wait_for(r"^Not available right now\.$", timeout=40)
     tap(scroll_to(r"^Sign in on watch$", band=(0.1, 0.95)))
     type_into("Server URL (empty = AnkiWeb)", on_watch(ENDPOINT) + "/")
     type_into("User", USER)

@@ -177,7 +177,7 @@
     <string name="setup_expired">QR 碼已過期</string>
     <string name="setup_new_code">新的 QR 碼</string>
     <string name="setup_offline">沒有網路連線</string>
-    <string name="setup_unavailable">目前無法使用。請在手錶上登入。</string>
+    <string name="setup_unavailable">目前無法使用。</string>
     <string name="setup_bad_message">操作未成功</string>
     <string name="setup_bad_server">伺服器位址無效。請顯示新的 QR 碼並檢查位址。</string>
     <string name="setup_update_app">請在手錶上更新 Wristcards</string>

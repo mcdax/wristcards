@@ -180,7 +180,7 @@
     <string name="setup_expired">Der Code ist abgelaufen</string>
     <string name="setup_new_code">Neuer Code</string>
     <string name="setup_offline">Keine Verbindung</string>
-    <string name="setup_unavailable">Gerade nicht verfügbar. Melde dich auf der Uhr an.</string>
+    <string name="setup_unavailable">Gerade nicht verfügbar.</string>
     <string name="setup_bad_message">Das hat nicht geklappt</string>
     <string name="setup_bad_server">Die Serveradresse ist ungültig. Neuen Code anzeigen und Adresse prüfen.</string>
     <string name="setup_update_app">Aktualisiere Wristcards auf der Uhr</string>

@@ -56,4 +56,16 @@ class EdgeButtonPageTest {
         // 13 below the undo button to the button's top, which lies 7 below the area.
         assertEquals(180 + 13 + 30 + 13 - 7, p.height)
     }
+
+    @Test fun `the first line starts where the round edge leaves room for it`() {
+        assertEquals(0, roundTop(200, 0f))
+        // 60 wide each way at 80 above the centre.
+        assertEquals(20, roundTop(200, 120f))
+        assertEquals(100, roundTop(200, 200f))
+        val p = placeBelow(200, 120, 30, 7, 13, minTop = 40)
+        assertEquals(40, p.contentTop)
+        assertEquals(40 + 120 + 13, p.belowTop)
+        assertEquals(40 + 120 + 13 + 30 + 13 - 7, p.height)
+        assertEquals("room enough", place(60), placeBelow(200, 60, 30, 7, 13, minTop = 40))
+    }
 }

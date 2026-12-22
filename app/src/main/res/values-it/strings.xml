@@ -182,7 +182,7 @@
     <string name="setup_expired">Il codice è scaduto</string>
     <string name="setup_new_code">Nuovo codice</string>
     <string name="setup_offline">Nessuna connessione</string>
-    <string name="setup_unavailable">Al momento non disponibile. Accedi dall\'orologio.</string>
+    <string name="setup_unavailable">Al momento non disponibile.</string>
     <string name="setup_bad_message">Non ha funzionato</string>
     <string name="setup_bad_server">L\'indirizzo del server non è valido. Mostra un nuovo codice e controlla l\'indirizzo.</string>
     <string name="setup_update_app">Aggiorna Wristcards sull\'orologio</string>

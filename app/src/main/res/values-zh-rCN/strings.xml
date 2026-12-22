@@ -177,7 +177,7 @@
     <string name="setup_expired">二维码已过期</string>
     <string name="setup_new_code">新的二维码</string>
     <string name="setup_offline">无网络连接</string>
-    <string name="setup_unavailable">暂时不可用。请在手表上登录。</string>
+    <string name="setup_unavailable">暂时不可用。</string>
     <string name="setup_bad_message">操作未成功</string>
     <string name="setup_bad_server">服务器地址无效。请显示新的二维码并检查地址。</string>
     <string name="setup_update_app">请在手表上更新 Wristcards</string>

@@ -52,6 +52,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 /**
  * Error with a short explanation; "Try again" is the Material 3 EdgeButton at the bottom edge, "Back" (optional)
@@ -105,12 +107,15 @@ private val BOTTOM_PILL_MARGIN = 8.dp
  * [below], if given, is a secondary action between the content and the button: the content stays centred and
  * [below] sits exactly midway between the content's last line and the button's top (on a round display the top of
  * the EdgeButton's shape), so it has as much room above as below; where that does not fit, see [placeBelow].
+ * [firstLineWidth] (px, read after the content is measured; used only with [below]) keeps the content's first line low
+ * enough on a round display that the edge does not cut it off.
  */
 @Composable
 internal fun EdgeButtonPage(
     buttonLabel: String,
     onButton: () -> Unit,
     below: (@Composable () -> Unit)? = null,
+    firstLineWidth: () -> Float = { 0f },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -122,6 +127,7 @@ internal fun EdgeButtonPage(
     val side = if (round) 20.dp else 12.dp
     val colors = ButtonDefaults.buttonColors()
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val pageWidthPx = constraints.maxWidth
         // Widest the pill's label can get: the page minus the pill's margins and padding.
         val pillLabelMaxWidth = maxWidth - BOTTOM_PILL_MARGIN * 2 - BOTTOM_PILL_PADDING * 2
         // Round: the EdgeButton's space is fixed and reserved by padding. Not round: the pill sits below the
@@ -163,8 +169,9 @@ internal fun EdgeButtonPage(
                         val loose = constraints.copy(minWidth = 0, minHeight = 0)
                         val block = measurables[0].measure(loose)
                         val chip = measurables[1].measure(loose)
+                        val minTop = if (round) (roundTop(pageWidthPx, firstLineWidth()) - 20.dp.roundToPx()).coerceAtLeast(0) else 0
                         // minHeight: the space above the button (heightIn above, minus the top padding).
-                        val place = placeBelow(constraints.minHeight, block.height, chip.height, buttonGapPx, minGapPx)
+                        val place = placeBelow(constraints.minHeight, block.height, chip.height, buttonGapPx, minGapPx, minTop)
                         val width = constraints.maxWidth
                         layout(width, maxOf(place.height, constraints.minHeight)) {
                             block.place((width - block.width) / 2, place.contentTop)
@@ -220,18 +227,25 @@ internal data class BelowPlacement(val contentTop: Int, val belowTop: Int, val h
  * is [buttonGap] above the top of the button. The content is centred in the area, as it is without the action, and
  * the action sits exactly midway between the content and the button's top. Where that leaves less than [minGap] on
  * either side of the action, the content moves up so both gaps are [minGap]; if even that does not fit, the content
- * starts at the top and the page scrolls ([BelowPlacement.height] is then larger than [area]).
+ * starts at [minTop] (never higher) and the page scrolls ([BelowPlacement.height] is then larger than [area]).
  */
-internal fun placeBelow(area: Int, content: Int, below: Int, buttonGap: Int, minGap: Int): BelowPlacement {
+internal fun placeBelow(area: Int, content: Int, below: Int, buttonGap: Int, minGap: Int, minTop: Int = 0): BelowPlacement {
     val span = area + buttonGap
     val centredTop = (area - content) / 2
     val centredGap = (span - centredTop - content - below) / 2
-    if (centredTop >= 0 && centredGap >= minGap) {
+    if (centredTop >= minTop && centredGap >= minGap) {
         return BelowPlacement(centredTop, centredTop + content + centredGap, area)
     }
     val raisedTop = span - content - below - 2 * minGap
-    if (raisedTop >= 0) return BelowPlacement(raisedTop, raisedTop + content + minGap, area)
-    return BelowPlacement(0, content + minGap, content + 2 * minGap + below - buttonGap)
+    if (raisedTop >= minTop) return BelowPlacement(raisedTop, raisedTop + content + minGap, area)
+    return BelowPlacement(minTop, minTop + content + minGap, minTop + content + 2 * minGap + below - buttonGap)
+}
+
+/** Distance from the top, in px, from which on a centred line [width] wide fits into a circle of [diameter]. */
+internal fun roundTop(diameter: Int, width: Float): Int {
+    val radius = diameter / 2f
+    val half = (width / 2).coerceAtMost(radius)
+    return ceil(radius - sqrt(radius * radius - half * half)).toInt()
 }
 
 /** Width the texts of the finished and error screens are made for; they keep their sizes there and below. */

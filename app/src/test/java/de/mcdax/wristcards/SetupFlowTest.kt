@@ -262,6 +262,18 @@ class SetupFlowTest {
     // ---- Late events ----
 
     @Test
+    fun `an attempt timer that fires just after ready does not end the connection`() {
+        val run = Run().waiting()
+        val before = run.model
+        run.send(SetupEvent.TimerFired(run.tag, SetupTimer.ATTEMPT))
+        assertSame(before, run.model)
+        assertTrue(run.effects.isEmpty())
+        // While reconnecting it still counts.
+        run.failed().send(SetupEvent.TimerFired(run.tag, SetupTimer.RECONNECT)).send(SetupEvent.TimerFired(run.tag, SetupTimer.ATTEMPT))
+        assertEquals(2_000L, run.effect<SetupEffect.StartTimer>().delayMs)
+    }
+
+    @Test
     fun `a connection that opens after leaving is cancelled`() {
         val run = Run().connecting()
         val old = run.tag
