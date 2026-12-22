@@ -1,0 +1,35 @@
+// Setup relay for Wristcards (see README.md). Deployed from main by the "Deploy relay" workflow after the
+// maintainer's approval (.github/workflows/deploy-relay.yml), or by hand with `npx wrangler deploy` as a fallback.
+// Names that depend on the Cloudflare account can be changed here or on the command line (README.md, "Deploy").
+// No account id and no secrets in this file.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Worker name: the relay URL becomes https://<name>.<workers.dev subdomain>.workers.dev
+  "name": "wristcards-setup",
+  "main": "src/index.js",
+  // From this date on deleteAll() also removes the alarm (asserted by test/expiry.test.js).
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Switches off Workers Logs for this Worker. It does not switch off every log the provider keeps.
+  "observability": { "enabled": false },
+  "durable_objects": {
+    "bindings": [{ "name": "SESSIONS", "class_name": "SetupSession" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SetupSession"] }],
+  // Per IP (CF-Connecting-IP; IPv6 per /64), per 60 s, approximate and per Cloudflare location. The namespace ids
+  // only have to be unique within the account. Needs wrangler >= 4.36.0.
+  "ratelimits": [
+    { "name": "LIMIT_WATCH", "namespace_id": "6901", "simple": { "limit": 12, "period": 60 } },
+    { "name": "LIMIT_POST", "namespace_id": "6902", "simple": { "limit": 12, "period": 60 } },
+    { "name": "LIMIT_STATUS", "namespace_id": "6903", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "vars": {
+    // Space-separated list of exact page origins allowed to post and read the status. Hash and branch aliases
+    // of the Pages project (<hash>.<project>.pages.dev) are deliberately not in it.
+    "PAGE_ORIGINS": "https://wristcards-setup.pages.dev",
+    // "1": a missing rate-limit binding is a deploy error, and every rate-limited request answers 503. A limiter
+    // that fails at run time still lets requests through. A self-hosted relay without the bindings leaves it out.
+    "REQUIRE_LIMITS": "1"
+  }
+}

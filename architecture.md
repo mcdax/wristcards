@@ -29,6 +29,20 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `FlatTransformation.kt`, `ScrollBar.kt` | Lists without edge effects and a straight scroll bar on displays that are not round. |
 | | `DueComplication.kt` | Watch-face complication (stored numbers, fresh while the app is running, at the next visible intraday count change, after 2 h or once the Anki day rolls over). |
 
+## Setup relay (`relay/`)
+
+Not part of the app: a Cloudflare Worker (plain JavaScript) for "Set up on phone" (issue #69). It passes one
+end-to-end encrypted sign-in from the setup page on the phone to the watch. Protocol:
+[relay/PROTOCOL.md](relay/PROTOCOL.md); code, tests and deployment: [relay/README.md](relay/README.md).
+
+| File | Purpose |
+|---|---|
+| `relay/src/index.js` | Front Worker: routing, validation, CORS, rate limits, token check, reading the POST body. |
+| `relay/src/session.js` | Durable Object `SetupSession`: one session, the watch's WebSocket, expiry. |
+| `relay/src/protocol.js` | Constants and small helpers (canonical base64url, session id from the token, capped body reader). |
+| `relay/vectors-v1.txt`, `relay/tools/make-vectors.mjs` | Test vectors shared by relay, page and app, and their generator. |
+| `relay/tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
+
 ## Rules
 
 The binding rules (core access, sync, rating, undo, masks, file access, swipe logic) are in
