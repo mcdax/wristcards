@@ -1,9 +1,10 @@
 // Checks on the deployed files themselves: headers, addresses, texts, form attributes, colours.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { RELAYS } from "../public/config.js";
 import { pickLocale, STRINGS } from "../public/strings.js";
+import { PAGE_ORIGIN } from "./watch.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const FILES = ["_headers", "app.js", "config.js", "icon.png", "index.html", "protocol.js", "setup.css", "strings.js"];
@@ -24,6 +25,29 @@ test("relay table: ids and plain https origins, at least one in use", () => {
     assert.match(rid, /^[a-z0-9]{1,4}$/);
     if (url !== null) assert.equal(url, new URL(url).origin.replace(/^http:/, "https:"));
   }
+});
+
+test("the page's address is the same everywhere", () => {
+  const { homepage } = JSON.parse(read("../package.json"));
+  assert.equal(homepage, PAGE_ORIGIN);
+  assert.equal(homepage, `https://${read("../deploy.sh").match(/^project=(\S+)$/m)[1]}.pages.dev`);
+  assert.ok(read("../../relay/wrangler.jsonc").match(/"PAGE_ORIGINS": "([^"]*)"/)[1].split(" ").includes(homepage));
+});
+
+test("the app's page address and relays are the page's", (t) => {
+  const app = Object.fromEntries([...read("../../gradle.properties").matchAll(/^wristcards\.(setup\w+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()]));
+  if (!("setupPageOrigin" in app)) return t.skip("the app has no setup addresses yet");
+  assert.equal(app.setupPageOrigin, PAGE_ORIGIN);
+  for (const [name, url] of Object.entries(app)) {
+    // An empty address: the app leaves the relay out.
+    if (name.startsWith("setupRelay") && url !== "") assert.equal(RELAYS[name.slice("setupRelay".length).toLowerCase()], url, name);
+  }
+});
+
+test("the page knows every relay of the signed list", (t) => {
+  const list = new URL("../../docs/relays-v1.txt", import.meta.url);
+  if (!existsSync(list)) return t.skip("no list published yet");
+  for (const [, rid, url] of readFileSync(list, "utf8").matchAll(/^relay (\S+) (\S+)$/gm)) assert.equal(RELAYS[rid], url, rid);
 });
 
 test("headers are exactly these, and connect-src is exactly the relay table", () => {
@@ -115,6 +139,14 @@ test("field texts are the app's own", () => {
       const value = xml.match(new RegExp(`name="${resource}">(.*?)</string>`))[1].replace(/\\(['"])/g, "$1");
       assert.equal(text[name], value, `${locale} ${name}`);
     }
+  }
+});
+
+test("the QR code hint quotes the app's button", (t) => {
+  if (!read(`${RES}values/strings.xml`).includes('name="setup_on_phone"')) return t.skip("the app has no such button yet");
+  for (const [locale, text] of Object.entries(STRINGS)) {
+    const button = read(`${RES}${folder(locale)}/strings.xml`).match(/name="setup_on_phone">(.*?)<\/string>/)[1].replace(/\\(['"])/g, "$1");
+    assert.ok(text.noCodeStep2.includes(button), `${locale}: ${button}`);
   }
 });
 
