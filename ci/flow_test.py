@@ -570,12 +570,6 @@ def password_eye():
                               f" want {text!r} and {eye_label!r}")
             time.sleep(1)
 
-    def keyboard(shown, timeout):
-        end = time.time() + timeout
-        while keyboard_shown() != shown and time.time() < end:
-            time.sleep(0.5)
-        return keyboard_shown() == shown
-
     open_settings(r"^Sync")
     tap(scroll_to(r"^Server & account$"))
     field, _ = expect("empty form", "", "Show password")
@@ -583,10 +577,7 @@ def password_eye():
     # The tap brings up the on-screen keyboard. It is closed before typing: `input text` types like a hardware
     # keyboard, and the Wear OS 7 keyboard keeps such keys in its own preview and drops them when it closes. With
     # the keyboard closed the keys go to the field, which keeps the focus.
-    if keyboard(True, 15):
-        sh("input keyevent BACK")
-        if not keyboard(False, 10):
-            raise Failure("the on-screen keyboard is still shown after the back key")
+    close_keyboard(appear=15)
     sh(f"input text {secret}")
     _, eye = expect("after typing", masked, "Show password")
     finger_tap(eye[1], eye[2] + 4)
@@ -597,17 +588,25 @@ def password_eye():
 
 def close_keyboard(appear=4):
     """Closes the on-screen keyboard if a tap brought it up, waiting up to `appear` seconds for it to come up;
-    the focused field keeps the focus (see password_eye). Some images bring up none: then it only waits."""
+    the focused field keeps the focus (see password_eye). Some images bring up none: then it only waits.
+    On slow emulators the first back key does not always close it, so it is sent again if the keyboard stays."""
     end = time.time() + appear
     while not (shown := keyboard_shown()) and time.time() < end:
         time.sleep(0.5)
-    if shown:
+    if not shown:
+        return
+    for sent in range(3):
+        if sent:
+            print(f"     the keyboard stayed after back key {sent}, sending another")
         sh("input keyevent BACK")
-        end = time.time() + 10
-        while keyboard_shown() and time.time() < end:
+        end = time.time() + 8
+        while keyboard_shown():
+            if time.time() > end:
+                break
             time.sleep(0.5)
-        if keyboard_shown():
-            raise Failure("the on-screen keyboard is still shown after the back key")
+        else:
+            return
+    raise Failure("the on-screen keyboard is still shown after three back keys")
 
 
 def form_field(label):
