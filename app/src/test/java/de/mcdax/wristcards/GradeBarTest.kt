@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.roundToIntRect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,7 @@ import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** The rating bar's geometry in dp: ring segments on round displays, a row at the bottom edge on others. */
 class GradeBarTest {
@@ -55,9 +57,18 @@ class GradeBarTest {
         for (size in roundSizes) for (h in heights) {
             val bar = bar(size, size, true, 4, h)
             assertEquals(size / 2 - h, bar.inner, 0.001f)
-            // Inside the safety band of ci round_test.py, but no visible gap to the edge.
-            assertTrue(bar.outer <= size / 2 * 0.99f && bar.outer >= size / 2 - 2.5f)
+            assertEquals("no gap to the edge", size / 2, bar.outer, 0.001f)
         }
+    }
+
+    @Test fun `labels keep a distance to the round edge although the buttons reach it`() {
+        val bar = bar(227f, 227f, true, 4, 35)
+        val dot = { fromEdge: Float -> Rect(Offset(113.5f + 20f, 0f), Size(0.1f, 0.1f)).let { box ->
+            val r = 113.5f - fromEdge
+            box.translate(0f, 113.5f + sqrt(r * r - 20f * 20f))
+        } }
+        assertTrue(bar.holds(2, dot(2f), 0f))
+        assertFalse(bar.holds(2, dot(1f), 0f))
     }
 
     @Test fun `a tap in the middle of a button hits it`() {

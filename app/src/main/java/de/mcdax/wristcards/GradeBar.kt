@@ -63,10 +63,11 @@ internal const val GRADE_ARC_HALF = 62f
 internal const val GRADE_NODE_DEPTH = 48f
 
 /**
- * Outer radius of the arc as a fraction of the display's. Just inside the safety band of ci/round_test.py (0.99,
- * for panels a little smaller than the display), with room for the smoothed edge.
+ * How far out labels and lines on the arc go, as a fraction of the display's radius. Just inside the safety band of
+ * ci/round_test.py (0.99, for panels a little smaller than the display), with room for the smoothed edge. Only the
+ * buttons' plain surface goes on to the edge.
  */
-internal const val GRADE_ARC_REACH = 0.985f
+internal const val GRADE_CONTENT_REACH = 0.985f
 
 /** Free room between a label and the edges of its segment, in dp. */
 private const val LABEL_PADDING = 1.5f
@@ -102,7 +103,8 @@ internal class GradeBarGeometry(
     private val cx = width / 2
     private val cy = height / 2
     val inner = radius - thickness
-    val outer = radius * GRADE_ARC_REACH
+    val outer = radius
+    private val contentOuter = radius * GRADE_CONTENT_REACH
     private val depth = thickness + tapExtra
 
     /** Depth of [nodeBounds]: its middle still lies in the bar as drawn, however thin that is. */
@@ -147,7 +149,7 @@ internal class GradeBarGeometry(
 
     /** Middle of button [index] as drawn; its label is centred here. */
     fun centre(index: Int): Offset =
-        if (round) polar((startAngle(index) + endAngle(index)) / 2, (inner + outer) / 2)
+        if (round) polar((startAngle(index) + endAngle(index)) / 2, (inner + contentOuter) / 2)
         else Offset((index + 0.5f) * width / count, height - thickness / 2)
 
     /**
@@ -180,7 +182,7 @@ internal class GradeBarGeometry(
         return listOf(box.topLeft, box.topRight, box.bottomLeft, box.bottomRight).all { corner ->
             val dx = corner.x - cx
             val dy = corner.y - cy
-            hypot(dx, dy) <= outer - padding &&
+            hypot(dx, dy) <= contentOuter - padding &&
                 dx * cos(start) - dy * sin(start) >= padding &&
                 dy * sin(end) - dx * cos(end) >= padding
         }
@@ -220,7 +222,7 @@ internal class GradeBarGeometry(
 
     /**
      * Outline of the room around the bar that takes taps for button [index] as well ([hit]); empty if there is none.
-     * On a round display it ends [inset] inside the bar's outer edge, so that a line along it stays on the display.
+     * On a round display it ends [inset] inside [GRADE_CONTENT_REACH], so that a line along it stays on the display.
      */
     fun tapExtraPath(index: Int, inset: Float): Path = Path().apply {
         if (tapExtra <= 0) return@apply
@@ -233,7 +235,7 @@ internal class GradeBarGeometry(
         val first = index == 0
         val last = index == count - 1
         val near = radius - depth
-        val rim = outer - inset
+        val rim = contentOuter - inset
         arc(near, if (first) beyond(start, near) else start, if (last) beyond(end, near) else end)
         if (last) arc(rim, beyond(end, rim), end)
         arc(inner, end, start)
