@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 const { subtle } = globalThis.crypto;
 const enc = new TextEncoder();
 
-export const PAGE_ORIGIN = "https://wristcards-setup.pages.dev";
+export const PAGE_ORIGIN = "https://setup.wristcards.mcdax.de";
 const PAYLOAD_SIZE = 4067;
 const ENVELOPE_SIZE = 4096;
 const LIMITS = { server: [0, 2048], user: [1, 256], password: [1, 1024] };
