@@ -106,6 +106,12 @@ def tap(node):
     sh(f"input tap {node[2][0]} {node[2][1]}")
 
 
+def finger_tap(node):
+    """A tap as a finger does it: it moves by a few pixels before it lifts. `input tap` never moves."""
+    x, y = node[2]
+    sh(f"input swipe {x} {y} {x + 3} {y + 2} 120")
+
+
 def scroll_to(pattern, desc=False, tree=False, band=(0.2, 0.8)):
     """Like wait_for, but scrolls the list until the node lies well inside the display, where a tap hits it
     (a row at the edge of the round display is shrunk and partly outside). With tree also returns the UI tree
@@ -233,14 +239,15 @@ def first_sync():
     wait_for(r"Synced", timeout=60)
 
 
-def set_tips(unseen=()):
+def set_tips(unseen=(), synced=False):
     """The app's UI hints with every intro tip seen except `unseen` (ci/tips.py); None: none seen, as after installing.
+    synced: a sync has worked, which the tip about the watch face waits for.
     The "Tap to show answer" counter starts at 0 either way. The app is stopped first, it would write its own back."""
     sh(f"am force-stop {PKG}")
     if unseen is None:
         sh(f"run-as {PKG} rm -f shared_prefs/ui_hints.xml")
         return
-    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen))
+    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen, synced=synced))
     sh(f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/flow-hints.xml shared_prefs/ui_hints.xml'")
 
 
@@ -1126,6 +1133,23 @@ def rating_bar_settings():
         set_settings()
 
 
+def complication_tip_button():
+    # "Got it" on the watch face tip closes it at the first touch, for good.
+    if "android.hardware.type.watch" not in sh("pm list features"):
+        raise Skip("the watch face tip is for Wear OS only")
+    try:
+        set_tips(unseen=("complication",), synced=True)
+        start()
+        tip_up(COMPLICATION_TIP)
+        finger_tap(wait_for(r"^Got it$"))
+        wait_for(r"Languages", timeout=5)
+        start()
+        wait_for(r"Languages")
+        absent(COMPLICATION_TIP, seconds=3)
+    finally:
+        set_tips()
+
+
 def tip_ringed():
     """Whether the tip on screen rings its target (TipOverlay tags itself tip_ringed / tip for the tests)."""
     ids = {n.get("resource-id", "") for n in ui_tree().iter("node")}
@@ -1194,8 +1218,9 @@ def skip_all_tips():
         tip_up(DECK_TIP)
         # On a small or upright display the button may sit below the tip's text: scroll the text to it.
         skip = next((n for n in ui() if re.search(r"^Skip all tips", n[0])), None) or scroll_to(r"^Skip all tips")
-        tap(skip)
+        finger_tap(skip)
         wait_for(r"Languages")
+        absent(DECK_TIP, seconds=1)
         start("Spanish")
         wait_for(r".")
         absent(BACK_TIP, seconds=2)
@@ -1773,6 +1798,7 @@ step("rating buttons and their height are changed in the settings", rating_bar_s
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("\"Skip all tips\" hides every tip, also after a restart", skip_all_tips)
+step("\"Got it\" on the watch face tip closes it", complication_tip_button)
 # Last: they turn the display.
 step("app stands like the system at 180°, also with the orientation lock", orientation_user_rotation)
 step("auto-rotate turns the app, the orientation lock stops it", orientation_auto_rotate)
