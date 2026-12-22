@@ -1,0 +1,17 @@
+{
+  "name": "wristcards-setup-page",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static phone page for \"Set up on phone\" of Wristcards for Anki",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "wrangler": "4.176.1"
+  }
+}
