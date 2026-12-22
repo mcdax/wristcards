@@ -1,0 +1,3 @@
+# The setup page sees passwords, and the relay passes them on encrypted: the maintainer reviews every change.
+/relay/ @mcdax
+/setup-page/ @mcdax

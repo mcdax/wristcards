@@ -5,12 +5,14 @@ title: Wristcards – Privacy policy
 # Privacy policy
 
 Wristcards for Anki ("the app") is a Wear OS app for studying Anki flashcards on a watch. This policy describes what
-happens with your data. Last updated: 1 December 2026.
+happens with your data. Last updated: 22 December 2026.
 
 ## Summary
 
-The developer of the app does not collect, receive or store any of your data. The app has no analytics, no
-advertising, no crash reporting and no tracking.
+The developer of the app does not collect any of your data and cannot read any of it. The app has no analytics, no
+advertising, no crash reporting and no tracking. If you set up the watch from your phone, your sign-in passes through
+a service of the developer, encrypted so that only your watch can read it; see
+[Setting up from the phone](#setting-up-from-the-phone).
 
 ## What the app stores on your watch
 
@@ -23,13 +25,36 @@ This data stays on the watch. It is excluded from Android backups. Uninstalling 
 
 ## What the app sends, and to whom
 
-The app only connects to the Anki server that you enter. It sends:
+The app connects to the Anki server that you enter. It sends:
 
 - your user name and password when you sign in,
 - your collection, media and reviews when it syncs.
 
-How that server handles your data is up to its operator; see its privacy policy. The app does not send data to the
-developer or to any other party.
+How that server handles your data is up to its operator; see its privacy policy. The app connects to other servers
+only while you use "Set up on phone".
+
+## Setting up from the phone
+
+App versions with "Set up on phone" let you type your sign-in on your phone instead of the watch. This is optional;
+signing in on the watch works without it.
+
+- **What is sent:** the server address, user name and password that you enter on the setup page. The page encrypts them
+  on your phone. The key is only in the QR code that your watch shows, and the page does not send it anywhere. The
+  services in between cannot read the message.
+- **Who is involved:** the setup page and the service that passes the message on are hosted by
+  [Cloudflare](https://www.cloudflare.com/privacypolicy/). If they are not available there, a server of the developer
+  can take over. If the service does not answer, the watch may also ask the developer's server and
+  [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for the current
+  list of such services; that request contains nothing about you. As with every connection, these servers see the IP
+  address of your watch or phone. The developer's server keeps no access log for this.
+- **How long:** only the watch that showed the code can fetch the message. The service deletes it from its active storage
+  when the watch has confirmed that it arrived or cancels the setup, and otherwise when the code expires, after at most
+  ten minutes.
+- **What may remain:** Cloudflare may keep backups for up to 30 days, and operational logs, which can include IP
+  addresses, under its own policy. Such a backup can contain the encrypted message, but not its key.
+- **On your phone:** the setup page stores nothing and uses no cookies. Your browser may offer to save the password;
+  that is up to you.
+- **On your watch:** the same as after signing in on the watch, see above.
 
 ## Google Play
 

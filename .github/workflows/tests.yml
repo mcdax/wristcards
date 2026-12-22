@@ -18,6 +18,7 @@ name: Tests
 # runs cannot write the cache).
 # Unit tests: the JVM tests (gradle testDebugUnitTest).
 # Lint: Android lint (gradle lintDebug); errors fail the run, above all calls to APIs newer than minSdk (NewApi).
+# Setup page (setup-page/, job web): its Node tests, and the page in Chromium, WebKit and Firefox against a local relay.
 # End-to-end tests: boots a Wear OS emulator, installs the debug build with the demo collection and drives the app
 # from outside via adb: gesture test (25 cases; the full grid is the JVM GesturesTest) and flow test
 # (sync with a real Anki sync server, rendering, rating, undo, conflict).
@@ -128,14 +129,15 @@ jobs:
             echo "Pull request from a fork: the tests run, but this run cannot set the commit status \`tests\`." \
               "A maintainer comments \`/test\` on the pull request after reading the changes." >> "$GITHUB_STEP_SUMMARY"
           fi
-      # Pushes that only change docs need no run; they get the required status right away.
+      # Pushes that only change docs need no run; they get the required status right away. The signed relay list lies
+      # in docs/ (GitHub Pages serves it), but watches read it: it is tested.
       - name: Docs only?
         id: docs
         if: github.event_name == 'pull_request'
         run: |
           files=$(gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[].filename')
           echo "$files"
-          if ! grep -qvE '(\.md$|^docs/|^LICENSE$)' <<< "$files"; then
+          if ! grep -qvE '(\.md$|^docs/|^LICENSE$)' <<< "$files" && ! grep -qxF docs/relays-v1.txt <<< "$files"; then
             if [ "${{ steps.commit.outputs.status }}" = true ]; then
               gh api "repos/${{ github.repository }}/statuses/${{ steps.commit.outputs.sha }}" -f state=success \
                 -f context=tests -f description="Docs only, no tests needed" -f target_url="$RUN_URL"
@@ -270,13 +272,13 @@ jobs:
             app/build/reports/lint-results-debug.html
           retention-days: 7
 
-  # Setup relay (relay/): Node only, no Android SDK. Runs the pull request's code with a read-only token, no secrets
+  # Setup relay (relay/) and setup page (setup-page/): Node only, no Android SDK. Runs the pull request's code with a read-only token, no secrets
   # and no Cloudflare token; it neither reads nor writes caches, and npm install scripts are not run.
   web:
     needs: start
     if: needs.start.outputs.sha != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     defaults:
@@ -304,6 +306,27 @@ jobs:
         run: npm run vectors:check
       - name: Relay tests
         run: npm test
+      # A list that expires soon or has expired only warns, so that a date does not fail unrelated pull requests.
+      - name: Signed relay list
+        run: if [ -f ../docs/relays-v1.txt ]; then tools/verify-relays.sh --allow-expired ../docs/relays-v1.txt; else echo "None published yet"; fi
+      - name: Setup page present
+        working-directory: .
+        run: test -f setup-page/package.json || { echo "::error::Branch predates setup-page/, update from main"; exit 1; }
+      - name: Setup page install (lockfile only, no install scripts)
+        working-directory: setup-page
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Setup page tests
+        working-directory: setup-page
+        run: npm test
+      - name: Browsers
+        working-directory: setup-page
+        run: npx playwright install --with-deps chromium webkit firefox
+      - name: Setup page in browsers
+        working-directory: setup-page
+        run: npm run test:browser
+      - name: Setup page container (image build, files and headers)
+        working-directory: setup-page
+        run: test/container.sh
       - name: Worker configuration (dry run, uploads nothing)
         run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/relay-dry-run"
       # The self-hosted relay (relay/selfhost/README.md), run as restricted as recommended there. The second container
@@ -530,17 +553,17 @@ jobs:
           if [ "${{ needs.unit.result }}" != success ] || [ "${{ needs.build.result }}" != success ]; then
             state=failure; text="Unit tests, lint or build failed, see run"
           elif [ "${{ needs.web.result }}" != success ]; then
-            # Before the push check below: broken relay tests must fail a push run too.
-            state=failure; text="Relay tests failed, see run"
+            # Before the push check below: broken relay or page tests must fail a push run too.
+            state=failure; text="Relay or setup page tests failed, see run"
           elif [ "${{ needs.start.outputs.emulators }}" != true ]; then
             # A push: the merge gate is the full emulator run.
-            state=pending; text="Unit tests, lint, build and relay tests passed; comment /test for the emulator tests"
+            state=pending; text="Unit tests, lint, build, relay and page tests passed; comment /test for the emulator tests"
           elif [ "${{ needs.emulator.result }}" != success ]; then
             state=failure; text="Emulator tests failed, see run"
           elif [ "${{ needs.start.outputs.partial }}" = true ]; then
             state=pending; text="Some emulator tests passed; comment /test for the full run before merging"
           else
-            state=success; text="Unit, lint, relay, gesture, flow and round display tests passed"
+            state=success; text="Unit, lint, relay, page, gesture, flow and round display tests passed"
           fi
           gh api "repos/${{ github.repository }}/statuses/${{ needs.start.outputs.sha }}" -f state="$state" -f context=tests \
             -f description="$text" -f target_url="$RUN_URL"

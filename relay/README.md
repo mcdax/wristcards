@@ -18,6 +18,7 @@ The protocol is specified in [PROTOCOL.md](PROTOCOL.md); this file covers the co
 | `vectors-v1.txt` | Test vectors shared with the setup page and the app ([PROTOCOL.md](PROTOCOL.md#10-test-vectors)). |
 | `tools/make-vectors.mjs` | Generates and checks `vectors-v1.txt` (test-only crypto in both directions). |
 | `tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
+| `tools/sign-relays.sh`, `tools/verify-relays.sh` | Sign and check the list of relays ([MANIFEST.md](MANIFEST.md)). |
 | `selfhost/` | The same relay as a container, without Cloudflare: [selfhost/README.md](selfhost/README.md). |
 
 Plain JavaScript modules, no runtime dependencies. The development dependencies (`wrangler`, `vitest`,
@@ -92,6 +93,7 @@ checked by hand. Do not deploy a trial copy with `--name`: it would take over th
    - Zone · Workers Routes · Edit (for the custom domain)
    - User · User Details · Read
    - User · Memberships · Read
+   - Account · Cloudflare Pages · Edit, for the setup page ([setup-page/README.md](../setup-page/README.md#deploy))
 
    Account Resources: include only this account. Zone Resources: include only the specific zone `mcdax.de`. Not the
    "Edit Cloudflare Workers" template: it also grants KV, R2 and Workers Tail, none of which the relay needs, and
