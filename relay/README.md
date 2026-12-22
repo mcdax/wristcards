@@ -88,7 +88,7 @@ checked by hand. Do not deploy a trial copy with `--name`: it would take over th
    and certificate; do not create a record for it by hand (an existing `CNAME` makes the deploy fail).
 3. A custom API token (My Profile → API Tokens → Create Token → Create Custom Token) with exactly these
    permissions:
-   - Account · Workers Scripts · Edit
+   - Account · Workers · Admin for the first deploy, which creates the Worker; after it Editor is enough
    - Account · Account Settings · Read
    - Zone · Workers Routes · Edit (for the custom domain)
    - User · User Details · Read
