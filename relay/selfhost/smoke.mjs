@@ -227,6 +227,8 @@ if (options.expiry) {
     const socket = await watch(s);
     const start = Date.now();
     // No request in between: only the object's alarm can close the socket.
+    // The close frame comes on time, but workerd keeps the connection for another 10 s after an alarm, and Node.js
+    // reports the close only when the connection has ended.
     assert.equal(await socket.closed(socket.seconds + 15), 4000);
     const lived = (Date.now() - start) / 1000;
     console.log(`  closed after ${lived.toFixed(1)} s, announced ${socket.seconds} s`);

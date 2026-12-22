@@ -25,6 +25,7 @@ services:
   relay:
     image: wristcards-relay
     restart: unless-stopped
+    init: true
     read_only: true
     tmpfs:
       - /sessions:size=64m,mode=0700,uid=65532,gid=65532
@@ -36,6 +37,8 @@ services:
 - It listens on port 8080 (plain HTTP) as user 65532. Do not publish the port; only the proxy should reach it.
 - **`/sessions` must be a tmpfs.** Sessions live there, in memory only, and a restart drops them. Without the mount
   the relay does not start. (workerd's own in-memory storage has no SQLite, which the relay needs.)
+- `init: true` lets the container stop at once. Without it workerd is process 1 and ignores the stop signal, and
+  Docker kills it after 10 seconds.
 - `PAGE_ORIGINS`: space-separated exact origins of the setup page. Default: the value in `../wrangler.jsonc`.
 - The health check asks `/v1/health`.
 
