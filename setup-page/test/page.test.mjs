@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { RELAYS } from "../public/config.js";
 import { pickLocale, STRINGS } from "../public/strings.js";
-import { PAGE_ORIGIN } from "./watch.mjs";
+import { FALLBACK_ORIGIN, PAGE_ORIGIN } from "./watch.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const FILES = ["_headers", "app.js", "config.js", "icon.png", "index.html", "protocol.js", "setup.css", "strings.js"];
@@ -30,7 +30,10 @@ test("relay table: ids and plain https origins, at least one in use", () => {
 test("the page's address is the same everywhere", () => {
   const { homepage } = JSON.parse(read("../package.json"));
   assert.equal(homepage, PAGE_ORIGIN);
-  assert.ok(read("../../relay/wrangler.jsonc").match(/"PAGE_ORIGINS": "([^"]*)"/)[1].split(" ").includes(homepage));
+  assert.equal(read("../wrangler.jsonc").match(/"pattern": "([^"]*)", "custom_domain": true/)[1], new URL(homepage).host);
+  // The relays accept exactly the page and its fallback on the maintainer's server.
+  assert.equal(read("../../relay/wrangler.jsonc").match(/"PAGE_ORIGINS": "([^"]*)"/)[1], `${homepage} ${FALLBACK_ORIGIN}`);
+  assert.ok(read("../../.github/workflows/verify-page.yml").includes(`setup_page_verify.sh ${FALLBACK_ORIGIN}\n`));
 });
 
 test("relay a is the address the Worker is deployed to", () => {
@@ -42,15 +45,18 @@ test("the app's page address and relays are the page's", (t) => {
   const app = Object.fromEntries([...read("../../gradle.properties").matchAll(/^wristcards\.(setup\w+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()]));
   if (!("setupPageOrigin" in app)) return t.skip("the app has no setup addresses yet");
   assert.equal(app.setupPageOrigin, PAGE_ORIGIN);
+  assert.equal(app.setupPageFallback, FALLBACK_ORIGIN);
   for (const [name, url] of Object.entries(app)) {
     // An empty address: the app leaves the relay out.
     if (name.startsWith("setupRelay") && url !== "") assert.equal(RELAYS[name.slice("setupRelay".length).toLowerCase()], url, name);
   }
 });
 
-test("the page knows every relay of the signed list", (t) => {
-  const list = new URL("../../docs/relays-v1.txt", import.meta.url);
+test("the page knows every relay of the signed list, and the relays every page", (t) => {
+  const list = new URL("../../docs/endpoints-v1.txt", import.meta.url);
   if (!existsSync(list)) return t.skip("no list published yet");
+  const origins = read("../../relay/wrangler.jsonc").match(/"PAGE_ORIGINS": "([^"]*)"/)[1].split(" ");
+  for (const [, origin] of readFileSync(list, "utf8").matchAll(/^page (\S+)$/gm)) assert.ok(origins.includes(origin), origin);
   for (const [, rid, url] of readFileSync(list, "utf8").matchAll(/^relay (\S+) (\S+)$/gm)) assert.equal(RELAYS[rid], url, rid);
 });
 

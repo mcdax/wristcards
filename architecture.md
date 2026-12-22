@@ -17,10 +17,10 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
 | | `SyncUrl.kt`, `SignInError.kt` | Sign-in: policy for the server address (`checkSyncUrl`, stricter for an address from the phone than for one typed on the watch, `plainHttpAllowed`), `endpointSwitchAllowed` (whether a new address the server names during sync is kept: only the same server or AnkiWeb's own hosts) and error classes instead of raw messages on screen and in the log. Pure functions, covered by the JVM tests. |
 | | `SetupProtocol.kt` | "Set up on phone" (issue #69): secrets, session id, content of the QR code, opening the message from the phone. Pure functions, covered by the JVM tests with `relay/vectors-v1.txt`. |
-| | `SetupRelays.kt` | Which relays there are: built in (`gradle.properties`; none = the feature is hidden) or from a signed list. Pure functions, covered by the JVM tests. |
+| | `SetupEndpoints.kt` | Which relays and setup pages there are: built in (`gradle.properties`; no relay = the feature is hidden) or from a signed list; which page goes into the code. Pure functions, covered by the JVM tests. |
 | | `RelayClient.kt` | WebSocket to the relay; the only place that uses OkHttp. |
 | State | `SetupFlow.kt` | "Set up on phone" as a pure state machine (state, event → state, effects), covered by the JVM tests. |
-| | `PhoneSetup.kt` | Carries out its effects in the process scope and keeps the last accepted relay list. The secrets stay in memory. |
+| | `PhoneSetup.kt` | Carries out its effects in the process scope and keeps the last accepted signed list. The secrets stay in memory. |
 | | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
 | UI | `MainActivity.kt` | Activity, touch interception for the right swipe (`dispatchTouchEvent`), constants of the swipe logic. |
 | | `Orientation.kt` | Orientation the activity requests, from "Lock orientation" and the system's auto-rotate. Pure function, covered by the JVM tests. |
@@ -55,7 +55,7 @@ end-to-end encrypted sign-in from the setup page on the phone to the watch. Prot
 | `relay/tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
 | `relay/selfhost/` | The same relay as a container on workerd, for the fallback relay: configuration, image, smoke test. |
 
-The signed list of relays (`docs/relays-v1.txt` once published), its keys and scripts:
+The signed list of relays and setup pages (`docs/endpoints-v1.txt` once published), its keys and scripts:
 [relay/MANIFEST.md](relay/MANIFEST.md).
 
 ## Setup page (`setup-page/`)
@@ -70,8 +70,8 @@ through the relay. No framework, no build step, nothing loaded from elsewhere. T
 | `setup-page/public/protocol.js` | The page's side of the protocol: parses the code, encrypts, sends, reads the status. No DOM. |
 | `setup-page/public/config.js`, `_headers` | Relay table, and the security headers that allow exactly those relays. |
 | `setup-page/public/strings.js` | Texts in the app's languages; field names and button names are the app's. |
-| `setup-page/deploy.sh`, `ci/setup_page_verify.sh` | Upload to Cloudflare Pages with the commit in `version.txt`; comparison of the live page with that commit. |
-| `setup-page/Dockerfile`, `nginx.conf` | Container with the same page, the standby for Cloudflare Pages. |
+| `setup-page/deploy.sh`, `ci/setup_page_verify.sh` | Upload to Cloudflare (`wrangler.jsonc`) with the commit in `version.txt`; comparison of the live page with that commit. |
+| `setup-page/Dockerfile`, `nginx.conf` | Container with the same page, the fallback on the maintainer's server. |
 | `ci/setup_send.mjs` | Sends a sign-in like the page, for the emulator test. |
 
 ## Rules

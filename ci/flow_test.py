@@ -11,6 +11,7 @@ on phone" fail. They also need Node (ci/setup_send.mjs plays the phone) and the 
 Checks use the UI tree (uiautomator dump), never screenshots: shown texts and image descriptions. The one exception is
 the QR code of "Set up on phone", which is scanned from a screenshot.
 """
+import http.server
 import io
 import json
 import os
@@ -22,6 +23,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -1377,15 +1379,15 @@ def activity_log(marker, want, when, timeout=15):
         time.sleep(0.5)
 
 
-def start_setup(relays):
-    """Starts the app signed out, with these relays instead of the built-in ones (debug builds only)."""
+def start_setup(relays, pages=None):
+    """Starts the app signed out, with these relays (and setup pages) instead of the built-in ones (debug builds only)."""
     sh(f"am force-stop {PKG}")
     adb("shell", "cat > /data/local/tmp/flow-signed-out.xml; chmod 644 /data/local/tmp/flow-signed-out.xml",
         input_text="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
                    "<map><boolean name=\"signedOut\" value=\"true\" /></map>")
     sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/flow-signed-out.xml shared_prefs/sync_auth.xml'")
     sh("logcat -c")
-    sh(f"am start -W -n {PKG}/.MainActivity --es relays '{relays}' >/dev/null")
+    sh(f"am start -W -n {PKG}/.MainActivity --es relays '{relays}'" + (f" --es setupPage '{pages}'" if pages else "") + " >/dev/null")
     wait_for(r"^Set up on phone$")
 
 
@@ -1406,14 +1408,14 @@ def on_watch(url):
     return f"http://10.0.2.2:{urllib.parse.urlsplit(url).port}"
 
 
-def setup_code(rid="b", other_than=None):
+def setup_code(rid="b", other_than=None, page=PAGE):
     """Waits for the code and returns (its text, session id, key). The text comes from a file only debug builds write."""
     wait_for(r"^QR code for setting up on the phone$", timeout=40, desc=True)
     wait_for(r"^Waiting for your phone")
     end = time.time() + 15
     while True:
         text = adb("exec-out", f"run-as {PKG} sh -c 'cat files/setup-code.txt 2>/dev/null; true'")
-        code = re.fullmatch(rf"{re.escape(PAGE)}/#r={rid}&id=([A-Za-z0-9_-]{{22}})&key=([A-Za-z0-9_-]{{43}})", text)
+        code = re.fullmatch(rf"{re.escape(page)}/#r={rid}&id=([A-Za-z0-9_-]{{22}})&key=([A-Za-z0-9_-]{{43}})", text)
         if code and text != other_than:
             return text, code.group(1), code.group(2)
         if time.time() > end:
@@ -1631,6 +1633,37 @@ def phone_setup_fallback_relay():
     phone_setup_signs_in(f"a=http://10.0.2.2:1,b={on_watch(RELAY)}")
 
 
+def phone_setup_fallback_page():
+    # The first setup page is down, the second one shows something else, the third one is the page: the code leads there.
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(self.server.answer)
+
+        def log_message(self, *args):
+            pass
+
+    asked, servers = [], []
+    try:
+        for content in (b"<html>", b"0123456789" * 4 + b"\n"):
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+            server.answer = content
+            servers.append(server)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        wrong, right = (f"http://10.0.2.2:{s.server_address[1]}" for s in servers)
+        start_setup(f"b={on_watch(RELAY)}", f"http://10.0.2.2:1,{wrong},{right}")
+        tap(wait_for(r"^Set up on phone$"))
+        setup_code(page=right)
+        if asked != ["/version.txt"] * 2:
+            raise Failure(f"the pages were asked for {asked}")
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
+
+
 def orientation_user_rotation():
     # Wear OS stores "crown on the left" as a user rotation of 180° with auto-rotate off. The app has to stand the
     # same way as the system then, with "Lock orientation" too (it used to pin the natural rotation: upside down).
@@ -1760,6 +1793,7 @@ step("phone setup: a restarted process forgets the code", with_relay(phone_setup
 step("phone setup: a wrong password shows and logs only its error class", with_relay(phone_setup_wrong_password))
 step("phone setup: without a relay the watch says so, signing in on it works", with_relay(phone_setup_without_relay))
 step("phone setup: the second relay steps in for the first", with_relay(phone_setup_fallback_relay))
+step("phone setup: the code leads to a setup page that answers", with_relay(phone_setup_fallback_page))
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
 step("\"Show tips again\" brings the tips back", tips_shown_again)

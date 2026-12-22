@@ -12,10 +12,11 @@ import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
-class SetupRelaysTest {
+class SetupEndpointsTest {
     private val a = Relay("a", "https://a.example")
     private val b = Relay("b", "https://b.example")
-    private val page = "https://page.example"
+    private val page = "https://setup.page.example"
+    private val page2 = "https://setup2.page.example"
 
     // Made for this run only.
     private val active = newKeys()
@@ -28,13 +29,14 @@ class SetupRelaysTest {
         initSign(pair.private); update(body.toByteArray()); Base64.getEncoder().encodeToString(sign())
     }
 
-    private fun body(serial: Long = 3, expires: Long = 2000, vararg relays: String = arrayOf("a https://a.example", "c https://c.example")) =
-        "wristcards-relays 1\nserial $serial\nexpires $expires\n" + relays.joinToString("") { "relay $it\n" }
+    private fun body(
+        serial: Long = 3, expires: Long = 2000, relays: Array<String> = arrayOf("a https://a.example", "c https://c.example"), pages: List<String> = emptyList(),
+    ) = "wristcards-endpoints 1\nserial $serial\nexpires $expires\n" + relays.joinToString("") { "relay $it\n" } + pages.joinToString("") { "page $it\n" }
 
     private fun signed(body: String, id: String = "k1", pair: KeyPair = active) = body + "sig $id ${sign(body, pair)}\n"
 
     private fun accept(text: String, highest: Long = 0, now: Long = 1000, builtIn: List<Relay> = listOf(a, b), with: Map<String, String> = keys) =
-        acceptRelayList(text.toByteArray(), with, highest, now, builtIn)
+        acceptEndpointList(text.toByteArray(), with, highest, now, SetupConfig(builtIn, listOf(page, page2)))
 
     @Test
     fun `relay addresses`() {
@@ -49,32 +51,36 @@ class SetupRelaysTest {
 
     @Test
     fun `the committed configuration is usable`() {
-        val config = setupConfig(BuildConfig.SETUP_PAGE_ORIGIN, BuildConfig.SETUP_RELAY_A, BuildConfig.SETUP_RELAY_B)
+        val config = setupConfig(
+            BuildConfig.SETUP_PAGE_ORIGIN, BuildConfig.SETUP_PAGE_FALLBACK, BuildConfig.SETUP_RELAY_A, BuildConfig.SETUP_RELAY_B,
+        )
         assertNotNull(config)
         assertTrue(Relay("b", BuildConfig.SETUP_RELAY_B) in config!!.relays)
+        assertEquals(listOf(BuildConfig.SETUP_PAGE_ORIGIN, BuildConfig.SETUP_PAGE_FALLBACK), config.pages)
         if (BuildConfig.SETUP_RELAY_A.isNotEmpty()) assertEquals(Relay("a", BuildConfig.SETUP_RELAY_A), config.relays.first())
     }
 
     @Test
     fun `relay a comes first, one of the two is enough, none hides the feature`() {
-        assertEquals(listOf(a, b), setupConfig(page, a.url, b.url)?.relays)
-        assertEquals(listOf(b), setupConfig(page, "", b.url)?.relays)
-        assertEquals(listOf(a), setupConfig(page, a.url, "")?.relays)
-        assertNull(setupConfig(page, "", ""))
-        assertNull(setupConfig("", a.url, b.url))
-        assertNull(setupConfig("http://page.example", a.url, b.url))
+        assertEquals(listOf(a, b), setupConfig(page, page2, a.url, b.url)?.relays)
+        assertEquals(listOf(b), setupConfig(page, page2, "", b.url)?.relays)
+        assertEquals(listOf(a), setupConfig(page, page2, a.url, "")?.relays)
+        assertNull(setupConfig(page, page2, "", ""))
+        assertNull("without the main page", setupConfig("", page2, a.url, b.url))
+        assertNull(setupConfig("http://setup.page.example", page2, a.url, b.url))
+        assertEquals("the fallback page is optional", listOf(page), setupConfig(page, "", a.url, b.url)?.pages)
     }
 
     @Test
     fun `no key is pinned yet, so no list is accepted`() {
         // Change this together with the keys: exactly the production keys, never a test key.
-        assertEquals(emptyMap<String, String>(), RELAY_LIST_KEYS)
-        assertNull(accept(signed(body()), with = RELAY_LIST_KEYS))
+        assertEquals(emptyMap<String, String>(), ENDPOINT_LIST_KEYS)
+        assertNull(accept(signed(body()), with = ENDPOINT_LIST_KEYS))
     }
 
     @Test
     fun `a list signed by the active or the reserve key is accepted`() {
-        val expected = RelayList(3, 2000, listOf(a, Relay("c", "https://c.example")))
+        val expected = EndpointList(3, 2000, listOf(a, Relay("c", "https://c.example")), emptyList())
         assertEquals(expected, accept(signed(body())))
         assertEquals(expected, accept(signed(body(), "k2", reserve)))
         // One good signature is enough.
@@ -95,7 +101,7 @@ class SetupRelaysTest {
     @Test
     fun `broken formats are refused although signed`() {
         fun refused(body: String) = assertNull(body, accept(signed(body)))
-        refused(body().replace("relays 1", "relays 2"))
+        refused(body().replace("endpoints 1", "endpoints 2"))
         refused(body().replace("serial 3", "serial 03"))
         refused(body().replace("\n", "\r\n"))
         refused(body() + "note x\n")
@@ -104,6 +110,11 @@ class SetupRelaysTest {
         refused(body(relays = arrayOf("toolong https://a.example")))
         refused(body(relays = arrayOf("a https://a.example", "a https://c.example")))
         refused(body(relays = Array(9) { "r$it https://r$it.example" }))
+        refused(body(pages = listOf("http://setup3.page.example")))
+        refused(body(pages = listOf("$page2/")))
+        refused(body(pages = listOf(page2, page2)))
+        refused(body(pages = List(5) { "https://setup$it.page.example" }))
+        refused(body(pages = listOf(page2)) + "relay d https://d.example\n")
         assertNull("no newline at the end", accept(signed(body()).dropLast(1)))
         assertNull("too long", accept(signed(body()) + "sig k9 ${"A".repeat(5000)}\n"))
     }
@@ -127,11 +138,42 @@ class SetupRelaysTest {
     }
 
     @Test
+    fun `a list can only name pages next to the built-in one`() {
+        val good = "https://setup3.page.example"
+        val listed = listOf("https://evil.example", good, "https://x.setup.page.example", "https://page.example", "https://setuppage.example", "$good:8443")
+        assertEquals(listOf(good), accept(signed(body(pages = listed.take(4))))?.pages)
+        assertEquals(listOf(good), listed.filter { allowedListedPage(it, page) })
+        assertFalse("no domain of its own to stay in", allowedListedPage("https://evil.example", "https://page.example"))
+    }
+
+    @Test
+    fun `the first page that answers is used, the built-in one first`() {
+        val listed = "https://setup3.page.example"
+        fun choose(vararg up: String, list: List<String> = listOf(listed), builtIn: List<String> = listOf(page, page2)) =
+            choosePage(builtIn, { list }, { asked -> asked.filter { it in up }.toSet() })
+        assertEquals(page, choose(page, page2, listed))
+        assertEquals("the list before the last resort", listed, choose(page2, listed))
+        assertEquals(page2, choose(page2))
+        assertEquals("without a list", page2, choose(page2, listed, list = emptyList()))
+        assertEquals("nothing answers", page, choose())
+        assertEquals("nothing to choose from", page, choose(list = emptyList(), builtIn = listOf(page)))
+        assertEquals("no list is fetched while the page is up", page, choosePage(listOf(page, page2), { error("fetched") }, { it.toSet() }))
+    }
+
+    @Test
+    fun `only a commit counts as an answer of the page`() {
+        val commit = "0123456789abcdef".repeat(3).take(40)
+        for (ok in listOf(commit, "$commit\n")) assertTrue(isSetupPageAnswer(ok.toByteArray()))
+        for (bad in listOf("", "<html>", commit.dropLast(1), commit + "0", "$commit\n\n", commit.uppercase())) assertFalse(bad, isSetupPageAnswer(bad.toByteArray()))
+        assertFalse(isSetupPageAnswer(null))
+    }
+
+    @Test
     fun `a stored list is used for three days`() {
         val day = 24L * 60 * 60 * 1000
-        assertTrue(relayListFresh(10 * day, 10 * day))
-        assertTrue(relayListFresh(10 * day, 13 * day - 1))
-        assertFalse(relayListFresh(10 * day, 13 * day))
-        assertFalse("clock set back", relayListFresh(10 * day, 10 * day - 1))
+        assertTrue(endpointListFresh(10 * day, 10 * day))
+        assertTrue(endpointListFresh(10 * day, 13 * day - 1))
+        assertFalse(endpointListFresh(10 * day, 13 * day))
+        assertFalse("clock set back", endpointListFresh(10 * day, 10 * day - 1))
     }
 }

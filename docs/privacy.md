@@ -43,7 +43,7 @@ signing in on the watch works without it.
   services in between cannot read the message.
 - **Who is involved:** the setup page and the service that passes the message on are hosted by
   [Cloudflare](https://www.cloudflare.com/privacypolicy/). If they are not available there, a server of the developer
-  can take over. If the service does not answer, the watch may also ask the developer's server and
+  can take over; the watch checks which of them answer. If one of them does not answer, the watch may also ask the developer's server and
   [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for the current
   list of such services; that request contains nothing about you. As with every connection, these servers see the IP
   address of your watch or phone. The developer's server keeps no access log for this.

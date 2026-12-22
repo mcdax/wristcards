@@ -75,8 +75,10 @@ class SetupProtocolTest {
 
     @Test
     fun `the url stays short enough for a 41 module code`() {
-        val url = setupUrl(BuildConfig.SETUP_PAGE_ORIGIN, "zzzz", newSetupSession(SecureRandom()))
-        assertTrue("${url.length}", url.length <= 134)
+        for (page in listOf(BuildConfig.SETUP_PAGE_ORIGIN, BuildConfig.SETUP_PAGE_FALLBACK)) {
+            val url = setupUrl(page, "zzzz", newSetupSession(SecureRandom()))
+            assertTrue("${url.length}", url.length <= 134)
+        }
     }
 
     @Test
@@ -109,8 +111,8 @@ class SetupProtocolTest {
         val tag = SetupTag(1, 1)
         val texts = listOf<Any>(
             session, credentials, EnvelopeResult.Ok(credentials),
-            SetupState.Connecting(session, 0, listOf(relay), setOf(relay), null, null, fetched = false, answered = false),
-            SetupState.Waiting(session, relay, 0, connected = true, retries = 0),
+            SetupState.Connecting(session, 0, listOf(relay), setOf(relay), null, null, fetched = false, answered = false, page = null),
+            SetupState.Waiting(session, relay, 0, connected = true, retries = 0, page = null),
             SetupState.Confirm(credentials, credentials.server, true, 0),
             SetupModel(SetupState.Confirm(credentials, credentials.server, true, 0)),
             SetupEffect.Connect(tag, relay, session, WatchMode.CREATE), SetupEffect.SignIn(tag, credentials, credentials.server),

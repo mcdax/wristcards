@@ -40,6 +40,7 @@ android {
         // "Set up on phone": page and relays, see gradle.properties.
         fun setupProperty(name: String) = "\"${providers.gradleProperty("wristcards.$name").getOrElse("").trim()}\""
         buildConfigField("String", "SETUP_PAGE_ORIGIN", setupProperty("setupPageOrigin"))
+        buildConfigField("String", "SETUP_PAGE_FALLBACK", setupProperty("setupPageFallback"))
         buildConfigField("String", "SETUP_RELAY_A", setupProperty("setupRelayA"))
         buildConfigField("String", "SETUP_RELAY_B", setupProperty("setupRelayB"))
     }

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Checks a signed relay list (relay/MANIFEST.md) as strictly as the app does. Needs only bash and openssl.
+# Checks a signed list of relays and pages (relay/MANIFEST.md) as strictly as the app does. Needs only bash and openssl.
 #
-#   verify-relays.sh [--allow-expired] <list> [<key id>=<public key, DER in base64> ...]
+#   verify-endpoints.sh [--allow-expired] <list> [<key id>=<public key, DER in base64> ...]
 #
-# Without keys it takes the ones pinned in the app (RELAY_LIST_KEYS in SetupRelays.kt). Every signature must be
+# Without keys it takes the ones pinned in the app (ENDPOINT_LIST_KEYS in SetupEndpoints.kt). Every signature must be
 # valid, so a list that passes is accepted whichever of the keys an app knows. --allow-expired only warns about
 # an expired list: for CI, where a date must not fail unrelated pull requests.
 set -euo pipefail
@@ -20,11 +20,15 @@ list=$1; shift
 
 keys=$(for key in "$@"; do echo "$key"; done)
 if [ -z "$keys" ]; then
-  app="$(dirname "$0")/../../app/src/main/java/de/mcdax/wristcards/SetupRelays.kt"
+  app="$(dirname "$0")/../../app/src/main/java/de/mcdax/wristcards/SetupEndpoints.kt"
   [ -f "$app" ] || fail "no keys given and no $app"
   keys=$(sed -nE 's/^ *"([a-z0-9]+)" to "([A-Za-z0-9+\/=]+)",?$/\1=\2/p' "$app")
-  [ -n "$keys" ] || fail "no keys given and none pinned in SetupRelays.kt"
+  [ -n "$keys" ] || fail "no keys given and none pinned in SetupEndpoints.kt"
 fi
+
+# The app only takes pages next to its own one, i.e. right below the same domain.
+own=$(sed -nE 's#^wristcards\.setupPageOrigin=https://[^.]+\.(.+)$#\1#p' "$(dirname "$0")/../../gradle.properties")
+[ -n "$own" ] || fail "no setupPageOrigin in gradle.properties"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -35,24 +39,29 @@ trap 'rm -rf "$tmp"' EXIT
 
 url='^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)(:([1-9][0-9]{0,4}))?$'
 number='^[1-9][0-9]{0,17}$'
-n=0; relays=0; signatures=0; ids=" "; serial=; expires=
+n=0; relays=0; pages=" "; signatures=0; ids=" "; serial=; expires=
 while IFS= read -r line; do
   n=$((n + 1))
   if [ $n -eq 1 ]; then
-    [ "$line" = "wristcards-relays 1" ] || fail "line 1 must be: wristcards-relays 1"
+    [ "$line" = "wristcards-endpoints 1" ] || fail "line 1 must be: wristcards-endpoints 1"
   elif [ $n -eq 2 ]; then
     serial=${line#serial }
     [ "$line" = "serial $serial" ] && [[ "$serial" =~ $number ]] || fail "line 2 must be: serial <number>"
   elif [ $n -eq 3 ]; then
     expires=${line#expires }
     [ "$line" = "expires $expires" ] && [[ "$expires" =~ $number ]] || fail "line 3 must be: expires <Unix seconds>"
-  elif [ $signatures -eq 0 ] && [[ "$line" =~ ^relay\ ([a-z0-9]{1,4})\ ([^ ]+)$ ]]; then
+  elif [ $signatures -eq 0 ] && [ "$pages" = " " ] && [[ "$line" =~ ^relay\ ([a-z0-9]{1,4})\ ([^ ]+)$ ]]; then
     rid=${BASH_REMATCH[1]}; address=${BASH_REMATCH[2]}
     [[ "$address" =~ $url ]] && [ ${#BASH_REMATCH[1]} -le 253 ] && [ "${BASH_REMATCH[6]:-1}" -le 65535 ] ||
       fail "line $n: not a plain https address: $address"
     case "$ids" in *" $rid "*) fail "line $n: relay id $rid twice" ;; esac
     ids="$ids$rid "
     relays=$((relays + 1))
+  elif [ $signatures -eq 0 ] && [ $relays -gt 0 ] && [[ "$line" =~ ^page\ ([^ ]+)$ ]]; then
+    address=${BASH_REMATCH[1]}
+    [[ "$address" =~ $url ]] && [ "$address" = "https://${BASH_REMATCH[1]%%.*}.$own" ] || fail "line $n: not a page address the app accepts (https://<name>.$own): $address"
+    case "$pages" in *" $address "*) fail "line $n: page $address twice" ;; esac
+    pages="$pages$address "
   elif [ $relays -gt 0 ] && [[ "$line" =~ ^sig\ ([a-z0-9]+)\ ([A-Za-z0-9+/]+=*)$ ]]; then
     id=${BASH_REMATCH[1]}; signature=${BASH_REMATCH[2]}
     [ $signatures -gt 0 ] || head -n $((n - 1)) "$list" > "$tmp/body"
@@ -70,13 +79,14 @@ while IFS= read -r line; do
   fi
 done < "$list"
 [ $relays -ge 1 ] && [ $relays -le 8 ] || fail "1 to 8 relays are allowed, found $relays"
+[ "$(wc -w <<< "$pages")" -le 4 ] || fail "at most 4 pages are allowed"
 [ $signatures -ge 1 ] || fail "not signed"
 
 left=$((expires - $(date +%s)))
 if [ $left -le 0 ]; then
   $allow_expired || fail "expired"
-  warn "The relay list has expired, watches ignore it. Sign a new one: relay/MANIFEST.md"
+  warn "The list has expired, watches ignore it. Sign a new one: relay/MANIFEST.md"
 elif [ $left -lt $((60 * 86400)) ]; then
-  warn "The relay list expires in $((left / 86400)) days. Sign a new one: relay/MANIFEST.md"
+  warn "The list expires in $((left / 86400)) days. Sign a new one: relay/MANIFEST.md"
 fi
-echo "ok: serial $serial, relays:$ids(signatures: $signatures, days left: $((left / 86400)))"
+echo "ok: serial $serial, relays:$ids(pages: $(wc -w <<< "$pages" | tr -d ' '), signatures: $signatures, days left: $((left / 86400)))"

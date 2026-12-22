@@ -125,9 +125,9 @@ internal fun PhoneSetupScreen(nav: NavController) {
         when (state) {
             SetupState.Idle, SetupState.Done -> {}
             is SetupState.Connecting -> CentredNote(stringResource(R.string.setup_connecting))
-            is SetupState.Waiting -> {
+            is SetupState.Waiting -> if (state.page == null) CentredNote(stringResource(R.string.setup_connecting)) else {
                 KeepScreenOn(state.session)
-                val url = remember(state.session) { setupUrl(config?.pageOrigin.orEmpty(), state.relay.rid, state.session) }
+                val url = remember(state.session, state.page) { setupUrl(state.page, state.relay.rid, state.session) }
                 DisposableEffect(url) {
                     SetupDebug.codeShown(context, url)
                     onDispose { SetupDebug.codeShown(context, null) }

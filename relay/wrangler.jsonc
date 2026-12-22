@@ -28,9 +28,9 @@
     { "name": "LIMIT_STATUS", "namespace_id": "6903", "simple": { "limit": 30, "period": 60 } }
   ],
   "vars": {
-    // Space-separated list of exact page origins allowed to post and read the status. The setup page is not
-    // hosted at Cloudflare.
-    "PAGE_ORIGINS": "https://setup.wristcards.mcdax.de",
+    // Space-separated list of exact page origins allowed to post and read the status: the setup page, and the same
+    // page on the maintainer's server (setup-page/README.md, "Fallback").
+    "PAGE_ORIGINS": "https://setup.wristcards.mcdax.de https://setup2.wristcards.mcdax.de",
     // "1": a missing rate-limit binding is a deploy error, and every rate-limited request answers 503. A limiter
     // that fails at run time still lets requests through. A self-hosted relay without the bindings leaves it out.
     "REQUIRE_LIMITS": "1"

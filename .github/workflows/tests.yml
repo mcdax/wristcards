@@ -129,7 +129,7 @@ jobs:
             echo "Pull request from a fork: the tests run, but this run cannot set the commit status \`tests\`." \
               "A maintainer comments \`/test\` on the pull request after reading the changes." >> "$GITHUB_STEP_SUMMARY"
           fi
-      # Pushes that only change docs need no run; they get the required status right away. The signed relay list lies
+      # Pushes that only change docs need no run; they get the required status right away. The signed list of relays lies
       # in docs/ (GitHub Pages serves it), but watches read it: it is tested.
       - name: Docs only?
         id: docs
@@ -137,7 +137,7 @@ jobs:
         run: |
           files=$(gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[].filename')
           echo "$files"
-          if ! grep -qvE '(\.md$|^docs/|^LICENSE$)' <<< "$files" && ! grep -qxF docs/relays-v1.txt <<< "$files"; then
+          if ! grep -qvE '(\.md$|^docs/|^LICENSE$)' <<< "$files" && ! grep -qxF docs/endpoints-v1.txt <<< "$files"; then
             if [ "${{ steps.commit.outputs.status }}" = true ]; then
               gh api "repos/${{ github.repository }}/statuses/${{ steps.commit.outputs.sha }}" -f state=success \
                 -f context=tests -f description="Docs only, no tests needed" -f target_url="$RUN_URL"
@@ -307,8 +307,8 @@ jobs:
       - name: Relay tests
         run: npm test
       # A list that expires soon or has expired only warns, so that a date does not fail unrelated pull requests.
-      - name: Signed relay list
-        run: if [ -f ../docs/relays-v1.txt ]; then tools/verify-relays.sh --allow-expired ../docs/relays-v1.txt; else echo "None published yet"; fi
+      - name: Signed list of relays and pages
+        run: if [ -f ../docs/endpoints-v1.txt ]; then tools/verify-endpoints.sh --allow-expired ../docs/endpoints-v1.txt; else echo "None published yet"; fi
       - name: Setup page present
         working-directory: .
         run: test -f setup-page/package.json || { echo "::error::Branch predates setup-page/, update from main"; exit 1; }

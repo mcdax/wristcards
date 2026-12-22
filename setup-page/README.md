@@ -30,41 +30,37 @@ npx playwright install chromium webkit firefox            # once
 npm run test:browser                                      # against a local relay
 ```
 
-`npm test` also covers `ci/setup_send.mjs`, the deploy and verify scripts and the relay list scripts
+`npm test` also covers `ci/setup_send.mjs`, the deploy and verify scripts and the scripts for the signed list
 ([relay/MANIFEST.md](../relay/MANIFEST.md)). The browser tests load the files of `public/` unchanged, with their
 headers; only the requests to the relay's address are answered by a local relay.
 
 ## Deploy
 
-The page is served by Cloudflare Pages at `https://setup.wristcards.mcdax.de`. Actions → **Deploy setup page** → Run
-workflow → branch `main`. The run tests the commit, waits for the maintainer's approval, uploads it and compares the
-live page with it.
+Cloudflare serves the page at `https://setup.wristcards.mcdax.de`, as static files without any code of ours
+([wrangler.jsonc](wrangler.jsonc)). Actions → **Deploy setup page** → Run workflow → branch `main`. The run tests the
+commit, waits for the maintainer's approval, uploads it and compares the live page with it.
 
-Once, before the first deploy:
+The account, the zone and the token of the GitHub environment `production` are the relay's
+([relay/README.md](../relay/README.md#once-before-the-first-deploy)). The first deploy creates the DNS record and the
+certificate, and replaces an existing record of that name. Afterwards set the repository variable `SETUP_PAGE_LIVE` to
+`true`: the workflow "Verify setup page" then compares the live page and its fallback with the repository every week.
+Leave Web Analytics and everything else that changes pages off for the zone.
 
-1. In the Cloudflare account of the relay, create a Pages project for direct upload with the name `wristcards-setup`
-   and the production branch `main`: `npx wrangler pages project create wristcards-setup --production-branch main`.
-   If the name is taken, choose another one here and in `deploy.sh`.
-2. Leave Web Analytics off for the project: it would add a script to the page.
-3. In the project, under Custom domains, add `setup.wristcards.mcdax.de`. Then, and not before, point the domain's
-   `CNAME` record to the project's `pages.dev` address. The domain does not have to be managed by Cloudflare.
-4. The token of the GitHub environment `production` ([relay/README.md](../relay/README.md#once-before-the-first-deploy))
-   also needs Account · Cloudflare Pages · Edit.
-5. After the first deploy, set the repository variable `SETUP_PAGE_LIVE` to `true`. The workflow "Verify setup page"
-   then compares the live page with the repository every week.
-
-The address is part of the app, the relay's `PAGE_ORIGINS` and `package.json`. It cannot change for app versions that
-are already installed. The project's `pages.dev` address shows the same page, but the relay does not accept it.
+The address is part of the app, the relays' `PAGE_ORIGINS` and `package.json`. It cannot change for app versions that
+are already installed.
 
 By hand, only if GitHub Actions is not available, from a clean checkout of a commit on `main`: `npm ci
 --ignore-scripts`, the tests, then `./deploy.sh` with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` set for this
 command only, then `../ci/setup_page_verify.sh`.
 
-## Standby
+## Fallback
 
-The same page as a container ([Dockerfile](Dockerfile)), for the case that Cloudflare Pages is not available: nginx
-with the files of `public/`, the headers of `public/_headers` and `version.txt`, which names the commit. It is built
-directly from a commit on `main`:
+The same page on the maintainer's server, `https://setup2.wristcards.mcdax.de`. Before the watch shows its code, it asks
+`https://setup.wristcards.mcdax.de/version.txt`. If that does not answer with a commit, the code leads to another page
+that does: one of the signed list ([relay/MANIFEST.md](../relay/MANIFEST.md)), or this one, which is also built in.
+
+It is a container ([Dockerfile](Dockerfile)): nginx with the files of `public/`, the headers of `public/_headers` and
+`version.txt`, which names the commit. It is built directly from a commit on `main`:
 
 ```yaml
 services:
@@ -84,9 +80,7 @@ services:
 - It listens on port 8080 (plain HTTP) as user 101. A reverse proxy terminates TLS for the page's address.
 - The proxy must not add, change or repeat any of the headers, must not insert anything into the page, and should not
   keep an access log.
-- To update, set both places to the new commit and build again. Keep it at the commit that Pages serves.
-- To switch over, point the DNS record of the page's address to the standby, and back afterwards. Cloudflare deactivates
-  the custom domain in the meantime, so the way back can cause errors until it is active again. Not for short outages.
+- To update, set both places to the new commit and build again. Keep it at the commit that Cloudflare serves.
 
 `test/container.sh` builds the image and checks files, headers and types; the `web` job runs it on every pull request.
 
@@ -99,4 +93,5 @@ runs on, and it cannot find additional files.
 ## Roll back
 
 Revert the change on `main` and deploy again. If that takes too long, the Cloudflare dashboard can switch back to an
-earlier deployment (Pages project → Deployments → Rollback); its `version.txt` still names the right commit.
+earlier version (Workers & Pages → `wristcards-setup-page` → Deployments → Rollback); its `version.txt` still
+names the right commit.
