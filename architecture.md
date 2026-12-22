@@ -44,6 +44,7 @@ end-to-end encrypted sign-in from the setup page on the phone to the watch. Prot
 | `relay/src/protocol.js` | Constants and small helpers (canonical base64url, session id from the token, capped body reader). |
 | `relay/vectors-v1.txt`, `relay/tools/make-vectors.mjs` | Test vectors shared by relay, page and app, and their generator. |
 | `relay/tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
+| `relay/selfhost/` | The same relay as a container on workerd, for the fallback relay: configuration, image, smoke test. |
 
 ## Rules
 
