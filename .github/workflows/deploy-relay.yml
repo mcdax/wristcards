@@ -82,7 +82,7 @@ jobs:
     needs: test
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment:
       name: production
       url: ${{ needs.test.outputs.relay_url }}
@@ -156,8 +156,9 @@ jobs:
             if [ "$code" = "$want" ]; then echo "ok: $name ($code)"; else echo "::error::$name: $code, expected $want"; fail=1; fi
           }
           has_header() { grep -qi "^$1: $2\$" <<< "$headers"; }
-          # A first deploy can take a moment until the new host name and its certificate work.
-          for try in $(seq 48); do
+          # A first deploy can take a moment until the new host name and its certificate work: the name may have been
+          # looked up before its record existed, and a resolver keeps that answer (a wildcard's) for 5 minutes or more.
+          for try in $(seq 120); do
             code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$RELAY_URL/v1/health") || code=000
             [ "$code" = 200 ] && break
             echo "health: $code, waiting ($try)"; sleep 5
@@ -177,20 +178,24 @@ jobs:
         run: |
           node tools/probe-watch.mjs "$RELAY_URL"
           echo "- WebSocket: ok" >> "$GITHUB_STEP_SUMMARY"
-      # 40 status reads from this runner: the limit is 30 per minute, approximate and per location, so at least one
-      # must answer 429. 503 means the binding is missing (REQUIRE_LIMITS).
+      # Status reads from this runner until one answers 429, at most 500: the limit is 30 per minute, approximate and
+      # per location, and it can take the better part of a minute to act (seen: the first 429 after 146 reads in 45 s).
+      # 503 means the binding is missing (REQUIRE_LIMITS).
       - name: Check rate limit
         run: |
           page=$PAGE_ORIGIN
           sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
-          codes=$(for _ in $(seq 40); do
-            curl -s --max-time 15 -o /dev/null -w '%{http_code}\n' "$RELAY_URL/v1/sessions/$sid" -H "Origin: $page" || true
+          codes=$(for _ in $(seq 500); do
+            code=$(curl -s --max-time 15 -o /dev/null -w '%{http_code}' "$RELAY_URL/v1/sessions/$sid" -H "Origin: $page") || true
+            echo "$code"
+            if [ "$code" = 429 ]; then break; fi
+            sleep 0.2
           done | sort | uniq -c)
           echo "$codes"
           if grep -qvE '^ *[0-9]+ (404|429)$' <<< "$codes"; then
             echo "::error::Status reads answered other than 404 or 429 (503: rate-limit binding missing)"; exit 1
           fi
           if ! grep -qE ' 429$' <<< "$codes"; then
-            echo "::error::No 429 in 40 status reads: the rate-limit binding does not limit"; exit 1
+            echo "::error::No 429 in 500 status reads: the rate-limit binding does not limit"; exit 1
           fi
           echo "- Rate limit: ok ($(awk '{printf "%s%s × %s", (NR > 1 ? ", " : ""), $1, $2}' <<< "$codes"))" >> "$GITHUB_STEP_SUMMARY"
