@@ -1048,13 +1048,20 @@ def image_above_thin_bar():
 
 def no_buttons():
     # No buttons at all: the answer comes without them. ci/swipe_test.py has the double tap that grades it.
+    # Which card is up depends on how long the steps before took: a card graded there is due again after minutes.
+    db = device_db()
+    answers = {front: re.sub(r"<[^>]+>", "", back)
+               for front, back in (row[0].split("\x1f")[:2] for row in db.execute(
+                   "select distinct n.flds from notes n join cards c on c.nid = n.id join decks d on d.id = c.did"
+                   " where hex(d.name) like '%' || hex('Spanish')"))}
+    db.close()
     try:
         set_settings('<string name="gradeButtons"></string><string name="doubleTap">GOOD</string>'
                      '<string name="swipeLeft">NONE</string><string name="swipeRight">NONE</string>')
         start("Spanish")
-        wait_for(r"^the apple")
+        question = wait_for("^(" + "|".join(map(re.escape, answers)) + ")$")[0]
         sh("input tap 227 180")
-        wait_for(r"^la manzana")
+        wait_for("^" + re.escape(answers[question]))
         absent(r"^(Again|Hard|Good|Easy)", seconds=3)
     finally:
         set_settings()
