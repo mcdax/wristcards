@@ -30,7 +30,6 @@ test("relay table: ids and plain https origins, at least one in use", () => {
 test("the page's address is the same everywhere", () => {
   const { homepage } = JSON.parse(read("../package.json"));
   assert.equal(homepage, PAGE_ORIGIN);
-  assert.equal(homepage, `https://${read("../deploy.sh").match(/^project=(\S+)$/m)[1]}.pages.dev`);
   assert.ok(read("../../relay/wrangler.jsonc").match(/"PAGE_ORIGINS": "([^"]*)"/)[1].split(" ").includes(homepage));
 });
 

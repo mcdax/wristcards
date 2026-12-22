@@ -323,6 +323,9 @@ jobs:
       - name: Setup page in browsers
         working-directory: setup-page
         run: npm run test:browser
+      - name: Setup page container (image build, files and headers)
+        working-directory: setup-page
+        run: test/container.sh
       - name: Worker configuration (dry run, uploads nothing)
         run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/relay-dry-run"
 
