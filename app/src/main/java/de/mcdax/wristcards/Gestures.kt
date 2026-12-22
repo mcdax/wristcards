@@ -70,6 +70,37 @@ internal object Gestures {
         else -> Left.NONE
     }
 
+    /** A finished tap on the card: when the finger went down and up (uptime in ms) and where. */
+    data class Tap(val down: Long, val up: Long, val x: Float, val y: Float)
+
+    /**
+     * Whether [second] completes a double tap that began with [first] (the tap just before it, null if there was none
+     * or something else came between). Both taps must belong to the answer now shown: the tap that revealed it, at
+     * [shownAt], does not count, nor does anything within [RATE_LOCK_MS] after the last rating at [ratedAt].
+     */
+    fun isDoubleTap(first: Tap?, second: Tap, shownAt: Long, ratedAt: Long, maxDistance: Float): Boolean {
+        if (first == null) return false
+        val dx = second.x - first.x
+        val dy = second.y - first.y
+        return first.down > shownAt &&
+            first.down - ratedAt >= RATE_LOCK_MS &&
+            first.up - first.down <= TAP_MAX_MS && second.up - second.down <= TAP_MAX_MS &&
+            second.down - first.up in DOUBLE_TAP_GAP_MS &&
+            dx * dx + dy * dy <= maxDistance * maxDistance
+    }
+
+    /**
+     * Whether a tap on the question may reveal the answer. With grading by [doubleTap] a third, stray tap would
+     * reveal the next card unread, so taps shortly after a rating are ignored then (as for swipes).
+     */
+    fun tapReveals(doubleTap: Boolean, sinceRatingMs: Long): Boolean = !doubleTap || sinceRatingMs >= RATE_LOCK_MS
+
+    /** A longer press is no tap. */
+    private const val TAP_MAX_MS = 400L
+
+    /** Pause between the two taps; Android's own limits. Shorter ones are a bouncing contact. */
+    private val DOUBLE_TAP_GAP_MS = 40L..300L
+
     /**
      * The system sometimes cancels a fast back swipe; it still counts if it went far enough and the
      * finger was not pulled back noticeably.

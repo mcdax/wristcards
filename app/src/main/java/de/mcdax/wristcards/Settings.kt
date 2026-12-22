@@ -18,8 +18,17 @@ enum class AudioMode { AUTO, ON_TAP }
 /** BLUETOOTH means: prefer headphones, use the watch speaker without connected headphones. */
 enum class AudioOutput { NEVER, BLUETOOTH_ONLY, ALWAYS }
 
-/** What a swipe across the revealed card does. */
+/** What a swipe across or a double tap on the revealed card does. */
 enum class SwipeAction { NONE, AGAIN, HARD, GOOD, EASY }
+
+/** The four ratings, in Anki's order: the ordinal is the index ReviewSession.rate and the intervals use. */
+enum class Grade { AGAIN, HARD, GOOD, EASY }
+
+/** Height of the rating bar in dp, see [AppSettings.gradeBarHeight]. */
+internal val GRADE_BAR_HEIGHTS = 24..46
+
+/** Room above the rating bar that takes taps for its buttons, in dp, see [AppSettings.gradeTapExtra]. */
+internal val GRADE_TAP_EXTRAS = 0..24
 
 enum class MediaMode { ALL, NONE }
 
@@ -37,7 +46,14 @@ data class AppSettings(
     // Short overlay after every rating, with undo
     // Seconds the rating toast with undo stays visible; 0 = off.
     val ratedNoteSeconds: Int = 3,
-    val twoButtons: Boolean = false,
+    // Rating a double tap on the answer gives; NONE = taps are not watched at all
+    val doubleTap: SwipeAction = SwipeAction.NONE,
+    // Rating buttons from left to right, each at most once; empty = no rating bar
+    val gradeButtons: List<Grade> = Grade.entries,
+    // Height of the rating bar in dp, within GRADE_BAR_HEIGHTS
+    val gradeBarHeight: Int = 35,
+    // How many dp around the bar as drawn taps still count for its buttons, within GRADE_TAP_EXTRAS
+    val gradeTapExtra: Int = 0,
     // Words (Again/Hard/Good/Easy) on the buttons; off = only times or symbols
     val showButtonLabels: Boolean = true,
     val showIntervals: Boolean = true,
@@ -71,6 +87,8 @@ data class AppSettings(
 ) {
     val manualSyncOnly: Boolean get() = !syncOnOpen && !syncOnDeckExit && !backgroundSync
     val swipeToRate: Boolean get() = swipeLeft != SwipeAction.NONE || swipeRight != SwipeAction.NONE
+    /** Whether anything on the answer side gives a rating (TalkBack always can, see ReviewScreen). */
+    val canRate: Boolean get() = gradeButtons.isNotEmpty() || swipeToRate || doubleTap != SwipeAction.NONE
 
     fun isCollapsed(deckId: Long) = collapseSubdecks != (deckId in toggledDecks)
 }
@@ -103,6 +121,11 @@ class SettingsStore private constructor(context: Context) {
         state.value = next
     }
 
+    /** Changes the settings only until the app is closed, without storing them: for the debug extras (MainActivity). */
+    fun preview(change: (AppSettings) -> AppSettings) {
+        state.value = change(state.value)
+    }
+
     private fun write(s: AppSettings) {
         fun Set<Long>.str() = mapTo(HashSet()) { it.toString() }
         prefs.edit()
@@ -115,7 +138,12 @@ class SettingsStore private constructor(context: Context) {
             .putString("swipeLeft", s.swipeLeft.name)
             .putString("swipeRight", s.swipeRight.name)
             .putInt("ratedNoteSeconds", s.ratedNoteSeconds)
-            .putBoolean("twoButtons", s.twoButtons)
+            .putString("doubleTap", s.doubleTap.name)
+            .putString("gradeButtons", s.gradeButtons.joinToString(",") { it.name })
+            .putInt("gradeBarHeight", s.gradeBarHeight)
+            .putInt("gradeTapExtra", s.gradeTapExtra)
+            // Replaced by gradeButtons, see parseGradeButtons.
+            .remove("twoButtons")
             .putBoolean("showButtonLabels", s.showButtonLabels)
             .putBoolean("showIntervals", s.showIntervals)
             .putBoolean("showScrollbar", s.showScrollbar)
@@ -168,7 +196,10 @@ private fun read(p: SharedPreferences): AppSettings {
         // Older switch "swipeFeedback" = false meant no toast.
         ratedNoteSeconds = if (!p.contains("ratedNoteSeconds") && !p.getBoolean("swipeFeedback", true)) 0
             else p.getInt("ratedNoteSeconds", d.ratedNoteSeconds),
-        twoButtons = p.getBoolean("twoButtons", d.twoButtons),
+        doubleTap = enum("doubleTap", d.doubleTap, SwipeAction.entries.toTypedArray()),
+        gradeButtons = parseGradeButtons(p.getString("gradeButtons", null), twoButtons = p.getBoolean("twoButtons", false)),
+        gradeBarHeight = p.getInt("gradeBarHeight", d.gradeBarHeight).coerceIn(GRADE_BAR_HEIGHTS),
+        gradeTapExtra = p.getInt("gradeTapExtra", d.gradeTapExtra).coerceIn(GRADE_TAP_EXTRAS),
         showButtonLabels = p.getBoolean("showButtonLabels", d.showButtonLabels),
         showIntervals = p.getBoolean("showIntervals", d.showIntervals),
         showScrollbar = p.getBoolean("showScrollbar", d.showScrollbar),
@@ -195,3 +226,40 @@ private fun read(p: SharedPreferences): AppSettings {
 
 /** Adds [id] or removes it. */
 fun Set<Long>.toggle(id: Long): Set<Long> = if (id in this) this - id else this + id
+
+/**
+ * The rating buttons from their stored form ("AGAIN,GOOD"). Unknown and repeated names are ignored; an empty text is
+ * the choice "no buttons". Nothing stored yet (null): the earlier switch [twoButtons] meant Again and Good.
+ */
+internal fun parseGradeButtons(stored: String?, twoButtons: Boolean = false): List<Grade> = when {
+    stored != null -> stored.split(',').mapNotNull { name -> Grade.entries.firstOrNull { it.name == name.trim() } }.distinct()
+    twoButtons -> listOf(Grade.AGAIN, Grade.GOOD)
+    else -> Grade.entries
+}
+
+/** Takes [grade] out, or adds it as the last button: switching them on one after the other gives the order. */
+internal fun List<Grade>.toggle(grade: Grade): List<Grade> = if (grade in this) this - grade else this + grade
+
+/** [value] moved by [steps], kept within the [range] the setting allows. */
+internal fun stepWithin(range: IntRange, value: Int, steps: Int): Int = (value + steps).coerceIn(range)
+
+/**
+ * Whole steps in [turned] pixels of crown movement at [perStep] pixels each, and the rest to carry over to the next
+ * event (fine crowns report many small movements).
+ */
+internal fun crownSteps(turned: Float, perStep: Float): Pair<Int, Float> {
+    val steps = (turned / perStep).toInt()
+    return steps to turned - steps * perStep
+}
+
+/**
+ * Settings of the debug extras for screenshots: [height] of the rating bar, [tapExtra] around it, [buttons] as stored (any other word, e.g.
+ * "none", leaves no button), [swipes] false switches grading by swipe off. Null = as set.
+ */
+internal fun AppSettings.withDebugExtras(height: Int?, buttons: String?, swipes: Boolean?, tapExtra: Int? = null): AppSettings = copy(
+    gradeBarHeight = height?.coerceIn(GRADE_BAR_HEIGHTS) ?: gradeBarHeight,
+    gradeTapExtra = tapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: gradeTapExtra,
+    gradeButtons = buttons?.let { parseGradeButtons(it) } ?: gradeButtons,
+    swipeLeft = if (swipes == false) SwipeAction.NONE else swipeLeft,
+    swipeRight = if (swipes == false) SwipeAction.NONE else swipeRight,
+)

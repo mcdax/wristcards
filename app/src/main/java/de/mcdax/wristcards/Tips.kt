@@ -19,6 +19,8 @@ internal enum class Tip(val key: String) {
     BACK("back"),
     /** Answer side with a zoomable image: tap it to enlarge, then the crown zooms. */
     ZOOM("zoom"),
+    /** Answer side after the swipe tip: the rating buttons can be set up under Settings › Rating. */
+    BUTTONS("buttons"),
     /** Deck list on Wear OS, after the first successful sync: the watch-face complication. */
     COMPLICATION("complication"),
 }
@@ -66,12 +68,14 @@ internal object Tips {
 
     /**
      * Tip for the answer side. [left] and [right] are the swipe actions (Settings › Rating); the swipe tip is
-     * skipped when both are off. [zoomableImage]: a zoomable image is in view.
+     * skipped when both are off. [zoomableImage]: a zoomable image is in view. [hasButtons]: there are rating buttons.
      */
-    fun answer(seen: Set<Tip>, left: SwipeAction, right: SwipeAction, zoomableImage: Boolean, tipInVisit: Boolean): Tip? = when {
+    fun answer(seen: Set<Tip>, left: SwipeAction, right: SwipeAction, zoomableImage: Boolean, hasButtons: Boolean, tipInVisit: Boolean): Tip? = when {
         tipInVisit -> null
         Tip.SWIPE !in seen && (left != SwipeAction.NONE || right != SwipeAction.NONE) -> Tip.SWIPE
+        // Images are rarer than buttons: their tip first.
         Tip.ZOOM !in seen && zoomableImage -> Tip.ZOOM
+        Tip.BUTTONS !in seen && hasButtons -> Tip.BUTTONS
         else -> null
     }
 

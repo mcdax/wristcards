@@ -805,6 +805,7 @@ def absent(pattern, seconds=3, desc=False):
 DECK_TIP = r"^Tap a deck to study"
 SWIPE_TIP = r"^Swipe to grade"
 BACK_TIP = r"^Swipe from the left edge"
+BUTTONS_TIP = r"^Customize these buttons"
 COMPLICATION_TIP = r"^Due cards on your watch face"
 EXIT_TOAST = r"^Go back once more to exit"
 
@@ -871,6 +872,18 @@ def tip_tap_stays_on_tip():
         count, _ = device_revlog()
         if count != before:
             raise Failure(f"the tap on the tip graded: the review log went from {before} to {count} entries")
+        # Same on the tip about these buttons, which keeps them in view.
+        set_tips(unseen=("buttons",))
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        tip_up(BUTTONS_TIP)
+        tap(good)
+        wait_for(r"^Again")
+        absent(BUTTONS_TIP, seconds=1)
+        count, _ = device_revlog()
+        if count != before:
+            raise Failure(f"the tap on the tip about the buttons graded: {before} to {count} entries")
         # Same on the question side: a tap on the back tip neither reveals the answer nor goes back.
         set_tips(unseen=("back",))
         start("Spanish")
@@ -940,6 +953,177 @@ def swipe_on_swipe_tip_grades_once():
                           f" want exactly one more, graded Good (3)")
     finally:
         set_tips()
+
+
+def set_settings(entries="", note_seconds=30):
+    """The app's settings: those of the other steps plus `entries` (XML). The app is stopped first. The rating
+    page cannot show a note duration that it does not offer, like the 30 s here."""
+    adb("shell", "cat > /data/local/tmp/flow-settings-rating.xml; chmod 644 /data/local/tmp/flow-settings-rating.xml",
+        input_text="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+                   "<map><boolean name=\"cellularSync\" value=\"true\" />"
+                   f"<int name=\"ratedNoteSeconds\" value=\"{note_seconds}\" />" + entries + "</map>")
+    sh(f"am force-stop {PKG}")
+    sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/flow-settings-rating.xml shared_prefs/settings.xml'")
+
+
+def expect_one_more(before, ease):
+    count, last = device_revlog()
+    if (count, last) != (before + 1, ease):
+        raise Failure(f"review log went from {before} to {count} entries (last ease {last});"
+                      f" want exactly one more with ease {ease}")
+
+
+def chosen_buttons():
+    # Only the chosen ratings are there, in the chosen order, and a tap gives the rating that is written there.
+    try:
+        before, _ = device_revlog()
+        set_settings('<string name="gradeButtons">EASY,AGAIN</string>')
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        again = wait_for(r"^Again")
+        easy = wait_for(r"^Easy")
+        if easy[2][0] >= again[2][0]:
+            raise Failure(f"Easy is at x={easy[2][0]}, Again at x={again[2][0]}; want Easy on the left")
+        others = [n[0] for n in ui() if re.search(r"^(Hard|Good)", n[0])]
+        if others:
+            raise Failure(f"buttons shown that were not chosen: {others}")
+        tap(again)
+        wait_for(r"^Undo$", timeout=5, desc=True)
+        expect_one_more(before, 1)
+    finally:
+        set_settings()
+
+
+def rating_nodes_apart():
+    # Screen readers find a button by its rectangle. On the arc of the thinnest bar the rectangles come closest.
+    try:
+        set_settings('<int name="gradeBarHeight" value="24" />')
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        found = [(n.get("text"), tuple(map(int, re.findall(r"\d+", n.get("bounds")))))
+                 for n in ui_tree().iter("node") if re.search(r"^(Again|Hard|Good|Easy)", n.get("text", ""))]
+        if len(found) != 4:
+            raise Failure(f"want four rating buttons, got {found}")
+        for i, (name, a) in enumerate(found):
+            for other, b in found[i + 1:]:
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    raise Failure(f"{name} {a} overlaps {other} {b}")
+    finally:
+        set_settings()
+
+
+def image_above_thin_bar():
+    # With a larger tap area the bar takes taps from further up than it is drawn. An image there still opens and
+    # nothing is graded.
+    x, y = 268, 364  # over "Good", in the room above the bar, which is drawn 24 dp high
+    try:
+        before, _ = device_revlog()
+        # The answer is too short to reach the bar: more lines above the image, in the app's collection only.
+        db = device_db()
+        changed = db.execute("update notes set flds = replace(flds, '≈', 'one<br>two<br>three<br>≈')"
+                             " where flds like 'Speed of light%'").rowcount
+        db.commit()
+        db.close()
+        if changed != 1:
+            raise Failure(f"{changed} notes about the speed of light, want 1")
+        adb("push", os.path.join(TMP, "device.anki2"), "/data/local/tmp/flow-collection.anki2")
+        sh(f"chmod 644 /data/local/tmp/flow-collection.anki2; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal"
+           f" files/collection.anki2-shm; cp /data/local/tmp/flow-collection.anki2 files/collection.anki2'")
+        set_settings('<string name="fontSize">LARGE</string><int name="gradeBarHeight" value="24" />'
+                     '<int name="gradeTapExtra" value="24" />')
+        start("Physics")
+        wait_for(r"inertia")
+        sh("input tap 227 180")
+        tap(wait_for(r"^Good"))
+        expect_one_more(before, 3)
+        start("Physics")
+        wait_for(r"^Speed of light")  # the next card has an image on its answer
+        sh("input tap 227 180")
+        wait_for(r"^Image$", desc=True)
+        bounds = [tuple(map(int, re.findall(r"\d+", n.get("bounds")))) for n in ui_tree().iter("node")
+                  if n.get("content-desc") == "Image"][0]
+        # The UI tree shows a low image as 48 dp high; this one is drawn 40 dp high in the middle of that.
+        if not (bounds[0] < x < bounds[2] and bounds[1] + 8 < y < bounds[3] - 8):
+            raise Failure(f"the image {bounds} does not reach the tap at {x},{y}; the step proves nothing")
+        sh(f"input tap {x} {y}")
+        wait_for(r"^✕$", timeout=5)  # the enlarged image
+        count, _ = device_revlog()
+        if count != before + 1:
+            raise Failure(f"the tap on the image graded: {count} reviews, want {before + 1}")
+    finally:
+        set_settings()
+
+
+def no_buttons():
+    # No buttons at all: the answer comes without them. ci/swipe_test.py has the double tap that grades it.
+    # Which card is up depends on how long the steps before took: a card graded there is due again after minutes.
+    db = device_db()
+    answers = {front: re.sub(r"<[^>]+>", "", back)
+               for front, back in (row[0].split("\x1f")[:2] for row in db.execute(
+                   "select distinct n.flds from notes n join cards c on c.nid = n.id join decks d on d.id = c.did"
+                   " where hex(d.name) like '%' || hex('Spanish')"))}
+    db.close()
+    try:
+        set_settings('<string name="gradeButtons"></string><string name="doubleTap">GOOD</string>'
+                     '<string name="swipeLeft">NONE</string><string name="swipeRight">NONE</string>')
+        start("Spanish")
+        question = wait_for("^(" + "|".join(map(re.escape, answers)) + ")$")[0]
+        sh("input tap 227 180")
+        wait_for("^" + re.escape(answers[question]))
+        absent(r"^(Again|Hard|Good|Easy)", seconds=3)
+    finally:
+        set_settings()
+
+
+def expect_stored(entry):
+    """Waits until `entry` (a piece of the XML) is in the app's stored settings."""
+    end = time.time() + 10
+    while entry not in (stored := sh(f"run-as {PKG} cat shared_prefs/settings.xml")):
+        if time.time() > end:
+            raise Failure(f"{entry!r} is not stored; settings: {stored}")
+        time.sleep(1)
+
+
+def rating_bar_settings():
+    # The pages show the bar itself and change it at once. The rows are tapped above the bar.
+    above_bar = (0.2, 0.62)
+    try:
+        set_settings(note_seconds=5)
+        open_settings(r"^Rating$")
+        tap(scroll_to(r"^Answer buttons$"))
+        wait_for(r"^Again, ")  # a button of the bar, not the row "Again"
+        tap(scroll_to(r"^All off$", band=above_bar))
+        absent(r"^(Again|Hard|Good|Easy), ", seconds=1)
+        for name in ("Good", "Again"):
+            tap(scroll_to(f"^{name}$", band=above_bar))
+            wait_for(f"^{name}, ")
+        good, again = wait_for(r"^Good, "), wait_for(r"^Again, ")
+        if good[2][0] >= again[2][0]:
+            raise Failure("the button switched on first is not the left one")
+        expect_stored('<string name="gradeButtons">GOOD,AGAIN</string>')
+        sh("input keyevent BACK")
+        tap(scroll_to(r"^Button height$"))
+        wait_for(r"^35 dp$")
+        tap(wait_for(r"^Higher$", desc=True))
+        wait_for(r"^36 dp$")
+        for _ in range(2):
+            tap(wait_for(r"^Lower$", desc=True))
+        wait_for(r"^34 dp$")
+        expect_stored('name="gradeBarHeight" value="34"')
+        sh("input keyevent BACK")
+        tap(scroll_to(r"^Tap area$"))
+        wait_for(r"^\+0 dp$")
+        for value in (1, 2):
+            tap(wait_for(r"^Larger$", desc=True))
+            wait_for(rf"^\+{value} dp$")
+        tap(wait_for(r"^Smaller$", desc=True))
+        wait_for(r"^\+1 dp$")
+        expect_stored('name="gradeTapExtra" value="1"')
+    finally:
+        set_settings()
 
 
 def tip_ringed():
@@ -1581,6 +1765,11 @@ step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on
 step("\"Show tips again\" brings the tips back", tips_shown_again)
 step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)
+step("only the chosen rating buttons, in the chosen order", chosen_buttons)
+step("rating buttons do not overlap for screen readers", rating_nodes_apart)
+step("an image right above the thin rating bar opens and grades nothing", image_above_thin_bar)
+step("without buttons the answer comes without them", no_buttons)
+step("rating buttons and their height are changed in the settings", rating_bar_settings)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("\"Skip all tips\" hides every tip, also after a restart", skip_all_tips)

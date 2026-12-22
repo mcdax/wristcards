@@ -14,7 +14,7 @@ Pick the cheapest test that would fail without the change:
 
 - If a change fits more than one row, use the first row that fits.
 - Move logic out of composables and classes with Android dependencies into plain functions so it can be unit
-  tested (see `Gestures.kt`, `gradeButtonWidth`, `centeredContent`, `showsRevealHint`).
+  tested (see `Gestures.kt`, `gradeBarTop`, `centeredContent`, `showsRevealHint`).
 - Bug fixes: first a test that reproduces the bug, then the fix.
 - Changes to docs, comments or CI only need no new test. Say so in the pull request.
 - Never weaken or delete a test to make a change pass. If a test is wrong, say why in the pull request.

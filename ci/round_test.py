@@ -10,6 +10,8 @@ configurations, scrolls it from top to bottom in small steps and checks every fr
 whole square, so any pixel outside the display circle that is not background is content a real round watch cuts
 off. A frame fails if such pixels lie outside the circle shrunk by MARGIN (a small safety band for watches
 whose panel is a little smaller relative to the layout than the emulator's).
+Exception: the rating bar's plain surface may run through that band up to the edge of the display (surface());
+labels and lines on it may not, and nothing may be drawn beyond the edge.
 Only the band of rows within BAND of the radius around the centre counts: at the top and bottom, list content
 scrolls in and out through the edge, which every scrolling list does and the review accepts. What Play
 rejected were items cut off at the sides (an item at about half the radius above the centre poking out right).
@@ -49,11 +51,19 @@ SCREENS = [
     {"name": "settings cards", "steps": TO_SETTINGS + [["tap_text", "^Cards$"]]},
     {"name": "settings text size", "steps": TO_SETTINGS + [["tap_text", "^Cards$"], ["tap_text", "^Card text size$"]]},
     {"name": "settings rating", "steps": TO_SETTINGS + [["tap_text", "^Rating$"]]},
+    {"name": "settings rating buttons",
+     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Answer buttons$"]]},
+    {"name": "settings button height",
+     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Button height$"]]},
+    {"name": "settings tap area", "extras": "--ei barHeight 46 --ei tapExtra 24",
+     "steps": TO_SETTINGS + [["tap_text", "^Rating$"], ["tap_text", "^Tap area$"]]},
     {"name": "settings sound", "steps": TO_SETTINGS + [["tap_text", "^Sound$"]]},
     {"name": "settings sync", "steps": TO_SETTINGS + [["tap_text", "^Sync$"]]},
     {"name": "settings account", "steps": TO_SETTINGS + [["tap_text", "^Sync$"], ["tap_text", "^Server & account$"]]},
     {"name": "settings deck list", "steps": TO_SETTINGS + [["tap_text", "^Deck list$"]]},
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
+    {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
+    {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
     # Intro tips (ci/tips.py): text, arrows and rings must stay inside the display too.
     # "shows": the tip's first line, so a screen without its tip fails instead of passing as an empty check.
     {"name": "tip deck list", "tips": ["decks"], "hints_seen": True, "steps": [], "shows": r"^Tap a deck to study"},
@@ -67,13 +77,17 @@ SCREENS = [
     {"name": "tip zoom", "deck": "Physics", "tips": ["zoom"], "hints_seen": True,
      "steps": [["tap", 0.5, 0.4], ["tap_text", "^Good"], ["sleep", 1.0], ["tap", 0.5, 0.4]],
      "shows": r"^Tap image to enlarge"},
+    {"name": "tip buttons", "deck": "Spanish", "tips": ["buttons"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]],
+     "shows": r"^Customize these buttons"},
     {"name": "tip complication", "tips": ["complication"], "hints_seen": True, "steps": [],
      "shows": r"^Due cards on your watch face"},
 ]
 MARGIN = 0.01        # fraction of the radius
 BAND = 0.6           # rows checked: |y - centre| <= BAND * radius
 TOLERANCE = 28       # max channel difference that still counts as background (JPEG-free PNG, so only AA noise)
+BAR_HALF_ANGLE = 63  # the rating bar's reach to each side of the lowest point (GRADE_ARC_HALF), and its smoothed end
 MIN_PIXELS = 4       # fewer offending pixels are rounding noise of an edge that just touches the band
+SURFACE_AT = 0.98    # where surface() looks for the colour, fraction of the radius: outside the labels' reach
 STEP = 0.25          # scroll step, fraction of the display
 MAX_FRAMES = 30
 
@@ -85,8 +99,21 @@ def background(img):
     return max(set(corners), key=corners.count)
 
 
+def surface(px, x, y, cx, cy, radius, bg):
+    """Whether the pixel, in the band along the display's edge, only continues the rating bar's plain surface: within
+    the bar's angle, not beyond the edge, and no colour that is not also there further in at the same angle (or
+    between that and the background: the smoothed edge). A letter or line that reaches into the band fails this."""
+    dx, dy = x - cx, y - cy
+    d = math.hypot(dx, dy)
+    if d > radius + 1 or abs(math.degrees(math.atan2(dx, dy))) > BAR_HALF_ANGLE:
+        return False
+    f = SURFACE_AT * radius / d
+    inner = px[round(cx + dx * f), round(cy + dy * f)]
+    return all(min(a, b) - TOLERANCE <= c <= max(a, b) + TOLERANCE for c, a, b in zip(px[x, y], inner, bg))
+
+
 def outside(img):
-    """Pixels outside the (shrunk) display circle that differ from the background."""
+    """Pixels outside the (shrunk) display circle that differ from the background, except surface()."""
     img = img.convert("RGB")
     w, h = img.size
     cx, cy, r = (w - 1) / 2, (h - 1) / 2, min(w, h) / 2 * (1 - MARGIN)
@@ -101,7 +128,8 @@ def outside(img):
         xs = [x for x in range(w) if abs(x - cx) > half]
         for x in xs:
             p = px[x, y]
-            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > TOLERANCE:
+            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > TOLERANCE \
+                    and not surface(px, x, y, cx, cy, min(w, h) / 2, bg):
                 bad.append((x, y))
     return bad
 

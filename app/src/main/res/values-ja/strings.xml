@@ -25,6 +25,7 @@
     <string name="set_vibrate_done">デッキ完了時に振動</string>
     <string name="set_swipe_left">左スワイプ</string>
     <string name="set_swipe_right">右スワイプ</string>
+    <string name="set_double_tap">ダブルタップ</string>
     <string name="set_swipe_hint">スワイプは答え面で評価します。左端からスワイプで戻ります。</string>
     <string name="opt_again">もう一度</string>
     <string name="opt_hard">難しい</string>
@@ -40,6 +41,16 @@
     <string name="rated_good">普通</string>
     <string name="rated_easy">簡単</string>
     <string name="set_buttons">回答ボタン</string>
+    <string name="set_bar_height">ボタンの高さ</string>
+    <string name="bar_lower">低く</string>
+    <string name="bar_higher">高く</string>
+    <string name="set_tap_extra">タップ範囲</string>
+    <string name="tap_extra_smaller">狭く</string>
+    <string name="tap_extra_larger">広く</string>
+    <string name="buttons_order_hint">左から並べたい順にオンにしてください。</string>
+    <string name="buttons_position">%1$d番目</string>
+    <string name="buttons_all_off">すべてオフ</string>
+    <string name="cannot_rate">この設定では評価できません。ボタンがなく、スワイプでもダブルタップでも評価されません。</string>
     <string name="set_intervals">間隔を表示</string>
     <string name="set_keep_screen_on">画面を点灯したままにする</string>
     <string name="set_lock_orientation">画面の向きを固定</string>
@@ -73,8 +84,6 @@
     <string name="opt_never">しない</string>
     <string name="opt_bt_only">Bluetoothのみ</string>
     <string name="opt_always">常に（Bluetoothがなければスピーカー）</string>
-    <string name="opt_four_buttons">4段階</string>
-    <string name="opt_two_buttons">もう一度 / 普通</string>
     <string name="opt_all">すべて</string>
     <string name="opt_none">なし</string>
     <string name="field_server">サーバーURL（空 = AnkiWeb）</string>
@@ -158,6 +167,8 @@
     <string name="tip_back_body">または戻るボタンを押す</string>
     <string name="tip_zoom_title">画像をタップで拡大</string>
     <string name="tip_zoom_body">リューズを回してズーム</string>
+    <string name="tip_buttons_title">ボタンはカスタマイズできます</string>
+    <string name="tip_buttons_body">種類、順序、高さ、すべてオフ</string>
     <string name="tip_complication_title">文字盤に期限のカードを表示</string>
     <string name="tip_complication_body">文字盤を長押し › 編集 › Wristcards</string>
     <string name="tip_got_it">OK</string>

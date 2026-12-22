@@ -62,29 +62,41 @@ class TipsTest {
     // --- Answer side ---
 
     @Test fun `the swipe tip comes on the first answer`() {
-        assertEquals(Tip.SWIPE, Tips.answer(none, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = false, tipInVisit = false))
+        assertEquals(Tip.SWIPE, Tips.answer(none, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = false, hasButtons = true, tipInVisit = false))
     }
 
     @Test fun `the swipe tip shows with only one swipe direction set`() {
-        assertEquals(Tip.SWIPE, Tips.answer(none, SwipeAction.NONE, SwipeAction.EASY, zoomableImage = false, tipInVisit = false))
-        assertEquals(Tip.SWIPE, Tips.answer(none, SwipeAction.HARD, SwipeAction.NONE, zoomableImage = false, tipInVisit = false))
+        assertEquals(Tip.SWIPE, Tips.answer(none, SwipeAction.NONE, SwipeAction.EASY, zoomableImage = false, hasButtons = true, tipInVisit = false))
+        assertEquals(Tip.SWIPE, Tips.answer(none, SwipeAction.HARD, SwipeAction.NONE, zoomableImage = false, hasButtons = true, tipInVisit = false))
     }
 
     @Test fun `the swipe tip is skipped when both swipes are off`() {
-        assertNull(Tips.answer(none, SwipeAction.NONE, SwipeAction.NONE, zoomableImage = false, tipInVisit = false))
-        assertEquals(Tip.ZOOM, Tips.answer(none, SwipeAction.NONE, SwipeAction.NONE, zoomableImage = true, tipInVisit = false))
+        assertEquals(Tip.BUTTONS, Tips.answer(none, SwipeAction.NONE, SwipeAction.NONE, zoomableImage = false, hasButtons = true, tipInVisit = false))
+        assertEquals(Tip.ZOOM, Tips.answer(none, SwipeAction.NONE, SwipeAction.NONE, zoomableImage = true, hasButtons = true, tipInVisit = false))
     }
 
     @Test fun `the zoom tip waits for the next image while the swipe tip is due`() {
-        assertEquals(Tip.SWIPE, Tips.answer(none, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, tipInVisit = false))
+        assertEquals(Tip.SWIPE, Tips.answer(none, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, hasButtons = true, tipInVisit = false))
         // The swipe tip was shown on this answer: the zoom tip does not follow on the same side.
-        assertNull(Tips.answer(setOf(Tip.SWIPE), SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, tipInVisit = true))
+        assertNull(Tips.answer(setOf(Tip.SWIPE), SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, hasButtons = true, tipInVisit = true))
         // Next answer with an image.
-        assertEquals(Tip.ZOOM, Tips.answer(setOf(Tip.SWIPE), SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, tipInVisit = false))
+        assertEquals(Tip.ZOOM, Tips.answer(setOf(Tip.SWIPE), SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, hasButtons = true, tipInVisit = false))
     }
 
     @Test fun `the zoom tip needs an image`() {
-        assertNull(Tips.answer(setOf(Tip.SWIPE), SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = false, tipInVisit = false))
+        assertNull(Tips.answer(seenAllBut(Tip.ZOOM), SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = false, hasButtons = true, tipInVisit = false))
+    }
+
+    @Test fun `the tip about the buttons comes on an answer after the swipe tip and lets an image go first`() {
+        fun tip(seen: Set<Tip>, image: Boolean = false, buttons: Boolean = true, inVisit: Boolean = false) =
+            Tips.answer(seen, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = image, hasButtons = buttons, tipInVisit = inVisit)
+        assertNull(tip(setOf(Tip.SWIPE), inVisit = true))
+        assertEquals(Tip.BUTTONS, tip(setOf(Tip.SWIPE)))
+        assertEquals(Tip.ZOOM, tip(setOf(Tip.SWIPE), image = true))
+        assertEquals(Tip.BUTTONS, tip(setOf(Tip.SWIPE, Tip.ZOOM), image = true))
+        // Switched off already: nothing to point at, and the user knows where.
+        assertNull(tip(setOf(Tip.SWIPE), buttons = false))
+        assertNull(tip(seenAllBut()))
     }
 
     // --- Skip all, reset, storage ---
@@ -94,7 +106,7 @@ class TipsTest {
         assertEquals(Tip.entries.toSet(), seen)
         assertNull(Tips.deckList(seen, hasDeck = true, watch = true, syncedOnce = true, tipInVisit = false))
         assertNull(Tips.question(seen, undoShown = true, tipInVisit = false))
-        assertNull(Tips.answer(seen, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, tipInVisit = false))
+        assertNull(Tips.answer(seen, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, hasButtons = true, tipInVisit = false))
     }
 
     @Test fun `after a reset the first tip shows again`() {
@@ -110,7 +122,7 @@ class TipsTest {
 
     @Test fun `stored keys stay what they were`() {
         // Renaming a key would show the tip again to everyone who has seen it.
-        assertEquals(listOf("decks", "swipe", "undo", "back", "zoom", "complication"), Tip.entries.map { it.key })
+        assertEquals(listOf("decks", "swipe", "undo", "back", "zoom", "buttons", "complication"), Tip.entries.map { it.key })
     }
 
     @Test fun `a new tip in a later release still shows for users who skipped all`() {
@@ -128,7 +140,7 @@ class TipsTest {
         assertTrue(Tips.performs(Tip.BACK, TipGesture.BACK))
         assertFalse(Tips.performs(Tip.BACK, TipGesture.RATE))
         assertFalse(Tips.performs(Tip.BACK, TipGesture.OTHER))
-        for (tip in listOf(Tip.DECKS, Tip.UNDO, Tip.ZOOM, Tip.COMPLICATION)) {
+        for (tip in listOf(Tip.DECKS, Tip.UNDO, Tip.ZOOM, Tip.BUTTONS, Tip.COMPLICATION)) {
             for (g in TipGesture.entries) assertFalse("$tip $g", Tips.performs(tip, g))
         }
     }

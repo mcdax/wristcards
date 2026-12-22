@@ -25,6 +25,7 @@
     <string name="set_vibrate_done">Wibracja po ukończeniu talii</string>
     <string name="set_swipe_left">Przesuń w lewo</string>
     <string name="set_swipe_right">Przesuń w prawo</string>
+    <string name="set_double_tap">Podwójne dotknięcie</string>
     <string name="set_swipe_hint">Przesunięcie ocenia na stronie odpowiedzi. Przesuń od lewej krawędzi, aby wrócić.</string>
     <string name="opt_again">Ponownie</string>
     <string name="opt_hard">Trudne</string>
@@ -40,6 +41,16 @@
     <string name="rated_good">Dobre</string>
     <string name="rated_easy">Łatwe</string>
     <string name="set_buttons">Przyciski odpowiedzi</string>
+    <string name="set_bar_height">Wysokość przycisków</string>
+    <string name="bar_lower">Niżej</string>
+    <string name="bar_higher">Wyżej</string>
+    <string name="set_tap_extra">Obszar dotyku</string>
+    <string name="tap_extra_smaller">Mniejszy</string>
+    <string name="tap_extra_larger">Większy</string>
+    <string name="buttons_order_hint">Włączaj w wybranej kolejności, od lewej do prawej.</string>
+    <string name="buttons_position">Pozycja %1$d</string>
+    <string name="buttons_all_off">Wyłącz wszystkie</string>
+    <string name="cannot_rate">Tak nie da się oceniać: nie ma przycisków, a przesunięcie i podwójne dotknięcie nie oceniają.</string>
     <string name="set_intervals">Pokaż interwały</string>
     <string name="set_keep_screen_on">Nie wygaszaj ekranu</string>
     <string name="set_lock_orientation">Zablokuj orientację</string>
@@ -76,8 +87,6 @@
     <string name="opt_never">Nigdy</string>
     <string name="opt_bt_only">Tylko Bluetooth</string>
     <string name="opt_always">Zawsze (głośnik bez Bluetooth)</string>
-    <string name="opt_four_buttons">4 oceny</string>
-    <string name="opt_two_buttons">Ponownie / Dobre</string>
     <string name="opt_all">Wszystko</string>
     <string name="opt_none">Brak</string>
     <string name="field_server">URL serwera (puste = AnkiWeb)</string>
@@ -167,6 +176,8 @@
     <string name="tip_back_body">lub naciśnij przycisk Wstecz</string>
     <string name="tip_zoom_title">Dotknij obrazu, aby go powiększyć</string>
     <string name="tip_zoom_body">potem obróć koronkę, aby przybliżyć</string>
+    <string name="tip_buttons_title">Dostosuj te przyciski</string>
+    <string name="tip_buttons_body">Wybór, kolejność, wysokość lub brak</string>
     <string name="tip_complication_title">Karty do powtórki na tarczy zegarka</string>
     <string name="tip_complication_body">Przytrzymaj tarczę › Edytuj › Wristcards</string>
     <string name="tip_got_it">Rozumiem</string>

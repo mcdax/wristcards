@@ -25,6 +25,7 @@
     <string name="set_vibrate_done">덱 완료 시 진동</string>
     <string name="set_swipe_left">왼쪽으로 스와이프</string>
     <string name="set_swipe_right">오른쪽으로 스와이프</string>
+    <string name="set_double_tap">두 번 탭</string>
     <string name="set_swipe_hint">스와이프는 답 화면에서 평가합니다. 왼쪽 가장자리에서 스와이프하면 뒤로 갑니다.</string>
     <string name="opt_again">다시</string>
     <string name="opt_hard">어려움</string>
@@ -40,6 +41,16 @@
     <string name="rated_good">좋음</string>
     <string name="rated_easy">쉬움</string>
     <string name="set_buttons">답변 버튼</string>
+    <string name="set_bar_height">버튼 높이</string>
+    <string name="bar_lower">낮게</string>
+    <string name="bar_higher">높게</string>
+    <string name="set_tap_extra">터치 영역</string>
+    <string name="tap_extra_smaller">좁게</string>
+    <string name="tap_extra_larger">넓게</string>
+    <string name="buttons_order_hint">원하는 순서대로 켜세요. 왼쪽부터 놓입니다.</string>
+    <string name="buttons_position">%1$d번째</string>
+    <string name="buttons_all_off">모두 끄기</string>
+    <string name="cannot_rate">이 설정으로는 평가할 수 없습니다. 버튼이 없고 스와이프나 두 번 탭으로도 평가되지 않습니다.</string>
     <string name="set_intervals">간격 표시</string>
     <string name="set_keep_screen_on">화면 켜 두기</string>
     <string name="set_lock_orientation">화면 방향 고정</string>
@@ -73,8 +84,6 @@
     <string name="opt_never">안 함</string>
     <string name="opt_bt_only">Bluetooth만</string>
     <string name="opt_always">항상(Bluetooth 없으면 스피커)</string>
-    <string name="opt_four_buttons">4단계</string>
-    <string name="opt_two_buttons">다시 / 좋음</string>
     <string name="opt_all">전체</string>
     <string name="opt_none">없음</string>
     <string name="field_server">서버 URL(비우면 AnkiWeb)</string>
@@ -158,6 +167,8 @@
     <string name="tip_back_body">또는 뒤로 버튼을 누르세요</string>
     <string name="tip_zoom_title">이미지를 탭하여 확대</string>
     <string name="tip_zoom_body">그다음 크라운을 돌려 확대/축소</string>
+    <string name="tip_buttons_title">버튼을 원하는 대로 바꾸세요</string>
+    <string name="tip_buttons_body">종류, 순서, 높이, 모두 끄기</string>
     <string name="tip_complication_title">시계 화면에 복습할 카드 표시</string>
     <string name="tip_complication_body">시계 화면 길게 누르기 › 편집 › Wristcards</string>
     <string name="tip_got_it">확인</string>

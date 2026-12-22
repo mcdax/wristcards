@@ -447,6 +447,148 @@
       ]
     },
     {
+      "name": "rating settings",
+      "group": "settings",
+      "route": "settings/page/RATING",
+      "expect": "^Answer buttons$",
+      "steps": []
+    },
+    {
+      "name": "rating buttons",
+      "group": "settings",
+      "route": "settings/page/BUTTONS",
+      "expect": "^Switch them on",
+      "steps": []
+    },
+    {
+      "name": "rating buttons scrolled",
+      "group": "settings",
+      "route": "settings/page/BUTTONS",
+      "expect": "^Easy, 4d$",
+      "steps": [
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ]
+      ]
+    },
+    {
+      "name": "rating buttons reordered",
+      "group": "settings",
+      "route": "settings/page/BUTTONS",
+      "extras": "--es gradeButtons GOOD,AGAIN",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ]
+      ]
+    },
+    {
+      "name": "rating buttons off",
+      "group": "settings",
+      "route": "settings/page/BUTTONS",
+      "extras": "--es gradeButtons none --ez swipes false",
+      "expect": "^You can.t rate like this",
+      "steps": [
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ],
+        [
+          "swipe",
+          0.5,
+          0.6,
+          0.5,
+          0.2,
+          1500
+        ]
+      ]
+    },
+    {
+      "name": "button height 24 dp",
+      "group": "settings",
+      "route": "settings/page/HEIGHT",
+      "extras": "--ei barHeight 24",
+      "expect": "^24 dp$",
+      "steps": []
+    },
+    {
+      "name": "button height 35 dp",
+      "group": "settings",
+      "route": "settings/page/HEIGHT",
+      "expect": "^35 dp$",
+      "steps": []
+    },
+    {
+      "name": "button height 46 dp",
+      "group": "settings",
+      "route": "settings/page/HEIGHT",
+      "extras": "--ei barHeight 46",
+      "expect": "^46 dp$",
+      "steps": []
+    },
+    {
+      "name": "tap area 0 dp",
+      "group": "settings",
+      "route": "settings/page/TAPAREA",
+      "expect": "^.0 dp$",
+      "steps": []
+    },
+    {
+      "name": "tap area 12 dp",
+      "group": "settings",
+      "route": "settings/page/TAPAREA",
+      "extras": "--ei tapExtra 12",
+      "expect": "^.12 dp$",
+      "steps": []
+    },
+    {
+      "name": "tap area 24 dp thick bar",
+      "group": "settings",
+      "route": "settings/page/TAPAREA",
+      "extras": "--ei barHeight 46 --ei tapExtra 24",
+      "expect": "^.24 dp$",
+      "steps": []
+    },
+    {
       "name": "sync settings",
       "group": "sync",
       "route": "settings/page/SYNC",
@@ -633,6 +775,101 @@
       "group": "study",
       "deck": "Capitals",
       "hints_seen": true,
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer bar 24 dp",
+      "group": "study",
+      "deck": "Physics",
+      "extras": "--ei barHeight 24",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer bar 35 dp",
+      "group": "study",
+      "deck": "Physics",
+      "extras": "--ei barHeight 35",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer bar 46 dp",
+      "group": "study",
+      "deck": "Physics",
+      "extras": "--ei barHeight 46",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer 3 buttons",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "extras": "--es gradeButtons AGAIN,GOOD,EASY",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer 2 buttons",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "extras": "--es gradeButtons AGAIN,GOOD",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer 1 button",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "extras": "--es gradeButtons GOOD",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer no buttons",
+      "group": "study",
+      "deck": "Physics",
+      "hints_seen": true,
+      "extras": "--es gradeButtons none",
       "steps": [
         [
           "tap",
@@ -897,6 +1134,26 @@
           "sleep",
           1.0
         ],
+        [
+          "tap",
+          0.5,
+          0.4
+        ],
+        [
+          "sleep",
+          1.5
+        ]
+      ]
+    },
+    {
+      "name": "tip buttons",
+      "group": "tips",
+      "deck": "Spanish",
+      "tips": [
+        "buttons"
+      ],
+      "hints_seen": true,
+      "steps": [
         [
           "tap",
           0.5,

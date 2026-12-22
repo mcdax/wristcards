@@ -25,6 +25,7 @@
     <string name="set_vibrate_done">牌组完成时振动</string>
     <string name="set_swipe_left">向左滑动</string>
     <string name="set_swipe_right">向右滑动</string>
+    <string name="set_double_tap">双击</string>
     <string name="set_swipe_hint">在答案面滑动即可评分。从左边缘滑动可返回。</string>
     <string name="opt_again">重来</string>
     <string name="opt_hard">困难</string>
@@ -40,6 +41,16 @@
     <string name="rated_good">良好</string>
     <string name="rated_easy">简单</string>
     <string name="set_buttons">答案按钮</string>
+    <string name="set_bar_height">按钮高度</string>
+    <string name="bar_lower">降低</string>
+    <string name="bar_higher">升高</string>
+    <string name="set_tap_extra">点按区域</string>
+    <string name="tap_extra_smaller">缩小</string>
+    <string name="tap_extra_larger">扩大</string>
+    <string name="buttons_order_hint">按想要的顺序依次打开，从左到右排列。</string>
+    <string name="buttons_position">位置 %1$d</string>
+    <string name="buttons_all_off">全部关闭</string>
+    <string name="cannot_rate">这样无法评分：没有按钮，滑动和双击也不会评分。</string>
     <string name="set_intervals">显示间隔</string>
     <string name="set_keep_screen_on">保持屏幕常亮</string>
     <string name="set_lock_orientation">锁定屏幕方向</string>
@@ -73,8 +84,6 @@
     <string name="opt_never">从不</string>
     <string name="opt_bt_only">仅蓝牙</string>
     <string name="opt_always">始终（无蓝牙时用扬声器）</string>
-    <string name="opt_four_buttons">4 档</string>
-    <string name="opt_two_buttons">重来 / 良好</string>
     <string name="opt_all">全部</string>
     <string name="opt_none">无</string>
     <string name="field_server">服务器地址（留空 = AnkiWeb）</string>
@@ -158,6 +167,8 @@
     <string name="tip_back_body">或按返回键</string>
     <string name="tip_zoom_title">点按图片放大</string>
     <string name="tip_zoom_body">然后转动表冠缩放</string>
+    <string name="tip_buttons_title">可自定义这些按钮</string>
+    <string name="tip_buttons_body">种类、顺序、高度，或全部关闭</string>
     <string name="tip_complication_title">在表盘上显示待复习卡片</string>
     <string name="tip_complication_body">长按表盘 › 编辑 › Wristcards</string>
     <string name="tip_got_it">知道了</string>
