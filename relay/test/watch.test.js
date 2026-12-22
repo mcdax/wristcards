@@ -74,7 +74,7 @@ describe("watch authentication", () => {
 
   it("refuses a request with an Origin header (browsers always send one)", async () => {
     const s = await newSession();
-    const { res } = await watch(s, "create", { Origin: "https://wristcards-setup.pages.dev" });
+    const { res } = await watch(s, "create", { Origin: "https://setup.wristcards.mcdax.de" });
     expect(res.status).toBe(403);
   });
 });

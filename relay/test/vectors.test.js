@@ -41,7 +41,7 @@ describe("shared vectors", () => {
     expect(encodeB64url(fromHex(v.token))).toBe(v.token_text);
     expect(encodeB64url(fromHex(v.key))).toBe(v.key_text);
     expect(toHex(/** @type {Uint8Array} */ (decodeB64urlExact(v.token_text, 43)))).toBe(v.token);
-    expect(v.url).toBe(`https://wristcards-setup.pages.dev/#r=${v.rid}&id=${v.sid_text}&key=${v.key_text}`);
+    expect(v.url).toBe(`https://setup.wristcards.mcdax.de/#r=${v.rid}&id=${v.sid_text}&key=${v.key_text}`);
     expect(fromHex(v.envelope)).toHaveLength(4096);
   });
 

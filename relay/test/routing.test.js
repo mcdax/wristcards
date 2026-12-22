@@ -186,12 +186,12 @@ describe("CORS and origins", () => {
     const foreign = [
       null,
       "https://evil.example",
-      "http://wristcards-setup.pages.dev",
-      "https://wristcards-setup.pages.dev:443",
-      "https://wristcards-setup.pages.dev.evil.example",
-      // A hash or branch alias of the Pages project: an old or preview deployment must not reach this relay.
-      "https://0123abcd.wristcards-setup.pages.dev",
-      "https://main.wristcards-setup.pages.dev",
+      "http://setup.wristcards.mcdax.de",
+      "https://setup.wristcards.mcdax.de:443",
+      "https://setup.wristcards.mcdax.de.evil.example",
+      // A host below the page's: an old or preview copy of the page must not reach this relay.
+      "https://0123abcd.setup.wristcards.mcdax.de",
+      "https://main.setup.wristcards.mcdax.de",
       "null",
     ];
     for (const origin of foreign) {

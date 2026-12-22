@@ -75,8 +75,7 @@ before the setup page (PR 2) and the app (PR 3) build on this relay. It answers:
 
 The probe uses a Worker name of its own (for example `npx wrangler deploy --name wristcards-s1`, removed with
 `npx wrangler delete --name wristcards-s1`), so that it never touches the real relay. It runs by hand (see
-"Manual deploy"), not through the deploy workflow, which only deploys the committed name. The questions about
-Cloudflare Pages belong to PR 2.
+"Manual deploy"), not through the deploy workflow, which only deploys the committed name.
 
 ### Once, before the first deploy
 
@@ -116,13 +115,12 @@ All account-dependent names are in `wrangler.jsonc`, and what is committed there
 | Setting | Value | Notes |
 |---|---|---|
 | `name` | `wristcards-setup` | Worker name, part of the relay URL. **Placeholder** until the account exists. |
-| `vars.PAGE_ORIGINS` | `https://wristcards-setup.pages.dev` | Space-separated exact origins of the setup page. **Placeholder** until the Pages project exists (its name is the host). Never add `*.pages.dev` aliases. |
+| `vars.PAGE_ORIGINS` | `https://setup.wristcards.mcdax.de` | Space-separated exact origins of the setup page. Never add previews or other copies of the page. |
 | `vars.REQUIRE_LIMITS` | `1` | A missing rate-limit binding answers `503` (see "Limits"). |
 | `ratelimits[].namespace_id` | `6901`, `6902`, `6903` | Any integers unique within the account. |
 
-The two placeholders become final when the maintainer has created the account and the Pages project (S1 and PR 2). If a
-name differs, change `wrangler.jsonc` in a pull request before the first deploy; the app and the page carry the
-relay URL and the page origin as well. Never override them at deploy time with `--name` or `--var`: the next
+The placeholder becomes final when the maintainer has created the account (S1). If the name differs, change
+`wrangler.jsonc` in a pull request before the first deploy; the app and the page carry the relay URL as well. Never override them at deploy time with `--name` or `--var`: the next
 deploy from `main` would silently put the committed values back.
 
 A relay that moves to another URL gets a **new relay id** in the app and the page; the URL of an existing relay id
@@ -180,7 +178,7 @@ The deploy workflow runs these checks itself. By hand, from the `relay` director
 
 ```sh
 relay=https://wristcards-setup.<subdomain>.workers.dev
-page=https://wristcards-setup.pages.dev                               # the value of PAGE_ORIGINS
+page=https://setup.wristcards.mcdax.de                                # the value of PAGE_ORIGINS
 sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')   # a random, valid session id
 curl -si "$relay/v1/health"                                           # 200, body "ok", Cache-Control: no-store
 curl -si "$relay/v1/sessions/$sid" -H "Origin: https://evil.example"  # 403, no CORS headers
