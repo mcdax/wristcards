@@ -39,9 +39,9 @@ private val RELAY_ID = Regex("^[a-z0-9]{1,4}$")
 // ---- Signed relay list ----
 
 /**
- * Where the signed list is published. The same file on each; it is public and signed, so any host will do. All are
- * asked at once, and the newest valid answer counts. The main address, on Cloudflare, goes to the top once it exists
- * (relay/MANIFEST.md); until then the maintainer's server and GitHub Pages have to do.
+ * Where the signed list with the fallback relays is published (relay/MANIFEST.md): the maintainer's server, and the
+ * same file on GitHub Pages for when that server is down. It is public and signed, so any host will do. All are asked
+ * at once, and the newest valid answer counts. The main relay needs no list, its address is built in.
  */
 internal val RELAY_LIST_MIRRORS = listOf(
     "https://relays.wristcards.mcdax.de/relays-v1.txt",
