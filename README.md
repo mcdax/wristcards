@@ -56,7 +56,7 @@ The debug build can contain a built-in test account from `local.properties` (`sy
   Actions tab; docs-only changes pass without a run. The emulator tests boot Wear OS 7, 5, 4 and 3 emulators and
   one with Android 11 without Wear OS, install
   the debug build with a demo collection ([ci/make_demo_collection.py](ci/make_demo_collection.py)) and drive the
-  app from outside via adb ([ci/swipe_test.py](ci/swipe_test.py), 32 cases for what needs the real system; the full
+  app from outside via adb ([ci/swipe_test.py](ci/swipe_test.py), 35 cases for what needs the real system; the full
   gesture grid is a unit test, `GesturesTest`) plus a flow test ([ci/flow_test.py](ci/flow_test.py)) against a real
   Anki sync server: download, cloze/list/image rendering, rating and undo in the collection and on the server, and
   the full-sync conflict prompt. It reports the commit status

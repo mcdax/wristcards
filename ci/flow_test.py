@@ -782,6 +782,65 @@ def chosen_buttons():
         set_settings()
 
 
+def rating_nodes_apart():
+    # Screen readers find a button by its rectangle. On the arc of the thinnest bar the rectangles come closest.
+    try:
+        set_settings('<int name="gradeBarHeight" value="24" />')
+        start("Spanish")
+        wait_for(r".")
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        found = [(n.get("text"), tuple(map(int, re.findall(r"\d+", n.get("bounds")))))
+                 for n in ui_tree().iter("node") if re.search(r"^(Again|Hard|Good|Easy)", n.get("text", ""))]
+        if len(found) != 4:
+            raise Failure(f"want four rating buttons, got {found}")
+        for i, (name, a) in enumerate(found):
+            for other, b in found[i + 1:]:
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    raise Failure(f"{name} {a} overlaps {other} {b}")
+    finally:
+        set_settings()
+
+
+def image_above_thin_bar():
+    # The bar takes taps from further up than it is drawn. An image there still opens and nothing is graded.
+    x, y = 268, 376  # 36 dp from the edge, in the middle of "Good"; the bar is drawn 24 dp high
+    try:
+        before, _ = device_revlog()
+        # The answer is too short to reach the bar: more lines above the image, in the app's collection only.
+        db = device_db()
+        changed = db.execute("update notes set flds = replace(flds, '≈', 'one<br>two<br>three<br>≈')"
+                             " where flds like 'Speed of light%'").rowcount
+        db.commit()
+        db.close()
+        if changed != 1:
+            raise Failure(f"{changed} notes about the speed of light, want 1")
+        adb("push", os.path.join(TMP, "device.anki2"), "/data/local/tmp/flow-collection.anki2")
+        sh(f"chmod 644 /data/local/tmp/flow-collection.anki2; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal"
+           f" files/collection.anki2-shm; cp /data/local/tmp/flow-collection.anki2 files/collection.anki2'")
+        set_settings('<string name="fontSize">LARGE</string><int name="gradeBarHeight" value="24" />')
+        start("Physics")
+        wait_for(r"inertia")
+        sh("input tap 227 180")
+        tap(wait_for(r"^Good"))
+        expect_one_more(before, 3)
+        start("Physics")
+        wait_for(r"^Speed of light")  # the next card has an image on its answer
+        sh("input tap 227 180")
+        wait_for(r"^Image$", desc=True)
+        bounds = [tuple(map(int, re.findall(r"\d+", n.get("bounds")))) for n in ui_tree().iter("node")
+                  if n.get("content-desc") == "Image"][0]
+        if not (bounds[0] < x < bounds[2] and bounds[1] < y < bounds[3]):
+            raise Failure(f"the image {bounds} does not reach the tap at {x},{y}; the step proves nothing")
+        sh(f"input tap {x} {y}")
+        wait_for(r"^✕$", timeout=5)  # the enlarged image
+        count, _ = device_revlog()
+        if count != before + 1:
+            raise Failure(f"the tap on the image graded: {count} reviews, want {before + 1}")
+    finally:
+        set_settings()
+
+
 def no_buttons_double_tap():
     # No buttons at all: the answer comes without them, and a double tap grades exactly once.
     try:
@@ -1214,6 +1273,8 @@ step("\"Show tips again\" brings the tips back", tips_shown_again)
 step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)
 step("only the chosen rating buttons, in the chosen order", chosen_buttons)
+step("rating buttons do not overlap for screen readers", rating_nodes_apart)
+step("an image right above the thin rating bar opens and grades nothing", image_above_thin_bar)
 step("without buttons a double tap grades exactly once", no_buttons_double_tap)
 step("rating buttons and their height are changed in the settings", rating_bar_settings)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)

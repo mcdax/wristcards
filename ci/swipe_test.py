@@ -39,7 +39,8 @@ PREFS = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
 # The same with "Double tap" on, set to a grade no swipe gives.
 PREFS_DOUBLE_TAP = PREFS.replace("</map>", "<string name=\"doubleTap\">HARD</string></map>")
 EXPECTED = {"back": "back", "good": "rate GOOD", "again": "rate AGAIN", "none": "none", "good+back": "rate GOOD+back",
-            "reveal": "reveal", "hide": "hide", "hard": "rate HARD", "hard+reveal": "rate HARD+reveal"}
+            "reveal": "reveal", "hide": "hide", "hard": "rate HARD", "hard+reveal": "rate HARD+reveal",
+            "button good": "button GOOD"}
 
 
 class AdbError(Exception):
@@ -265,7 +266,7 @@ print("Android", sh("getprop ro.build.version.release").strip(), f"(SDK {SDK})",
       EVDEV.describe() if EVDEV else "input", flush=True)
 
 
-def setup(revealed, prefs_file):
+def setup(revealed, prefs_file, deck):
     # A few tries: on emulators the system sometimes pushes the freshly started app into the background
     # (e.g. while it updates the Play Store on first boot, or Wear OS 4 shows its charging screen); then the card
     # or its answer never shows up.
@@ -275,7 +276,7 @@ def setup(revealed, prefs_file):
         sh(f"am force-stop {PKG}; {RUN_AS} 'rm -f files/collection.anki2-wal files/collection.anki2-shm;"
            f" cp /data/local/tmp/ci/collection.anki2 files/; cp /data/local/tmp/{prefs_file} shared_prefs/settings.xml';"
            f" input keyevent WAKEUP;"
-           f" am start -W -n {PKG}/.MainActivity --es deck '{DECK}' >/dev/null")
+           f" am start -W -n {PKG}/.MainActivity --es deck '{deck}' >/dev/null")
         # Generous: the very first start after installing (dex optimization) can take a while on slow emulators.
         if not wait_log(m, r"side ready .*revealed=false", timeout=30 if attempt == 0 else 15):
             print(f"  (question side did not appear, restarting the app, try {attempt + 2})", flush=True)
@@ -295,8 +296,9 @@ def setup(revealed, prefs_file):
 passed, failed, skipped = 0, 0, 0
 
 
-def run(name, revealed, steps, want, skip=None, prefs_file="settings.xml"):
-    """skip: reason why the case cannot pass on this device, or None."""
+def run(name, revealed, steps, want, skip=None, prefs_file="settings.xml", deck=DECK, scrolls=0):
+    """skip: reason why the case cannot pass on this device, or None. scrolls: how many pixels the gesture must at
+    least have scrolled the card down; use a deck whose first card is long enough."""
     global passed, failed, skipped
     if skip:
         print("SKIP", name, f"({skip})", flush=True)
@@ -304,7 +306,7 @@ def run(name, revealed, steps, want, skip=None, prefs_file="settings.xml"):
         return
     case = passed + failed + skipped
     cmd = EVDEV.command(steps, case) if EVDEV else as_input(steps)
-    setup(revealed, prefs_file)
+    setup(revealed, prefs_file, deck)
     sh("logcat -c")
     m = mark()
     sh(cmd)
@@ -312,8 +314,11 @@ def run(name, revealed, steps, want, skip=None, prefs_file="settings.xml"):
     log = re.findall(r"AnkiBack[^:]*: (.*)", log_since(m, "AnkiBack"))
     got = "+".join(line[7:] for line in log if line.startswith("result ")) or "none"
     alive = app_alive()
-    ok = got == EXPECTED[want] and alive
-    detail = "" if ok else " | " + ("" if alive else "APP NOT ALIVE | ") + " | ".join(l for l in log if not l.startswith("result "))
+    # Logged whenever the card comes to rest.
+    scrolled = max([int(n) for n in re.findall(r"scroll stopped at (\d+) of", "\n".join(log))], default=0)
+    ok = got == EXPECTED[want] and alive and scrolled >= scrolls
+    detail = "" if ok else " | " + ("" if alive else "APP NOT ALIVE | ") + \
+        (f"SCROLLED {scrolled} OF {scrolls} px | " if scrolled < scrolls else "") + " | ".join(l for l in log if not l.startswith("result "))
     print("OK  " if ok else "FAIL", name, "| want", want, "| got", got + detail, flush=True)
     if ok:
         passed += 1
@@ -364,7 +369,14 @@ run("double left+left", True, [swipe(400, 200, 120, 200, 80),
 run("center, pause, edge", True, [swipe(200, 200, 440, 200, 80), pause(1.2), swipe(5, 200, 440, 200, 150)], "good+back")
 # The rating bar lies on the card: swipes and scrolls that start on it still belong to the card, and do not press it.
 run("swipe from the bar", True, [swipe(150, 420, 330, 420, 150)], "good")
-run("scroll from the bar", True, [swipe(200, 420, 208, 260, 300)], "none")
+run("scroll from the bar", True, [swipe(200, 420, 208, 260, 300)], "none", deck="Physics", scrolls=40)
+# A tap on the drawn bar rates, and so does one in the invisible room just above it where the card has nothing to tap
+# (ci/flow_test.py taps an image there). Such a tap is never also the first half of a double tap.
+ABOVE_BAR = tap(266, 368)
+run("tap on the bar", True, [tap(278, 412)], "button good")
+run("tap just above the bar", True, [ABOVE_BAR], "button good")
+run("double tap just above the bar", True, [ABOVE_BAR, pause(0.1), ABOVE_BAR], "button good",
+    prefs_file="settings-doubletap.xml")
 # Double tap to rate. The trailing right swipe from the middle tells which side is shown: it rates an answer and
 # reveals a question.
 TWICE = [tap(227, 180), pause(0.1), tap(227, 180)]

@@ -2,10 +2,12 @@ package de.mcdax.wristcards
 
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
@@ -180,6 +183,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             catch (e: Exception) { android.util.Log.w("AnkiPerf", "Optional preloading skipped", e) }
         }
     }
+    // For ci/swipe_test.py: whether a gesture moved the card.
+    if (BuildConfig.DEBUG) LaunchedEffect(scroll) {
+        androidx.compose.runtime.snapshotFlow { scroll.isScrollInProgress }.collect { moving ->
+            if (!moving) debugLog(TAG) { "scroll stopped at ${scroll.value} of ${scroll.maxValue}" }
+        }
+    }
     // New card or revealed: start at the top, point the crown at the text again.
     LaunchedEffect(session.revealed, session.card?.queued?.card?.id) {
         val shown = session.card ?: return@LaunchedEffect
@@ -231,6 +240,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         }
         debugLog(TAG) { "result rate $action" }
         rate(current, idx)
+    }
+
+    /** Rates by a button of the rating bar. */
+    fun rateByButton(current: ReviewCard, grade: Grade) {
+        debugLog(TAG) { "result button $grade" }
+        rate(current, grade.ordinal)
     }
 
     fun undo(note: RatedNote) {
@@ -424,6 +439,9 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     // Without buttons the answer keeps the same margin at the bottom as at the top.
     val answerBottom = if (gradeBar.count == 0) topMargin else barHeight + GRADE_BAR_GAP
     val gradeActions = if (settings.gradeButtons.isEmpty()) Grade.entries.map { it to stringResource(it.label) } else emptyList()
+    // With an interaction source of its own the ripple is set up along with the question. Otherwise that happens on the
+    // first touch of every card and delays that tap on a slow device.
+    val cardPress = remember { MutableInteractionSource() }
     val doubleTapDistance = with(LocalDensity.current) { DOUBLE_TAP_DISTANCE.toPx() }
     TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
     Box(
@@ -431,7 +449,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             gradeBar, enabled = revealed && current != null && !session.busy && zoomed == null && !tipVisible, pressedGrade,
         ) { position ->
             val grade = settings.gradeButtons.getOrNull(position)
-            session.card?.let { card -> grade?.let { rate(card, it.ordinal) } }
+            session.card?.let { card -> grade?.let { rateByButton(card, it) } }
         },
     ) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
@@ -441,13 +459,14 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
                 .verticalScroll(scroll)
                 .then(
-                    // No rating buttons on screen: screen readers get the ratings as actions of the card. Not together
-                    // with the switched-off clickable, which marks the card as disabled.
-                    if (current != null && revealed && gradeActions.isNotEmpty()) Modifier.semantics(mergeDescendants = true) {
-                        customActions = gradeActions.map { (grade, name) ->
+                    // Not a switched-off clickable once the answer is there: that marks the card as disabled for screen
+                    // readers and still takes every tap, also those meant for the rating bar (gradeBarTaps).
+                    if (current != null && revealed) Modifier.semantics(mergeDescendants = true) {
+                        // No rating buttons on screen: screen readers get the ratings as actions of the card.
+                        if (gradeActions.isNotEmpty()) customActions = gradeActions.map { (grade, name) ->
                             CustomAccessibilityAction(name) { rate(current, grade.ordinal); true }
                         }
-                    } else Modifier.clickable(enabled = current != null && !revealed) { revealByTap() },
+                    } else Modifier.clickable(cardPress, LocalIndication.current, enabled = current != null) { revealByTap() },
                 )
                 // Swipe shortcut (revealed only); a right swipe can also be back, see swipedRight.
                 .then(
@@ -597,7 +616,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 settings.gradeButtons, gradeBar, current.intervals,
                 showLabels = settings.showButtonLabels, showIntervals = settings.showIntervals,
                 pressed = pressedGrade, enabled = !session.busy,
-            ) { rate(current, it.ordinal) }
+            ) { rateByButton(current, it) }
         }
         zoomed?.let { ZoomOverlay(it) { zoomed = null } }
         androidx.compose.animation.AnimatedVisibility(
@@ -751,12 +770,13 @@ private val DOUBLE_TAP_DISTANCE = 48.dp
 /**
  * The next touch, if it is a tap on the card itself; null for anything else: scrolling, swiping, a second finger, a
  * touch that stops a moving list ([scrolling]), and taps already taken by an image, a sound, a link or the rating bar.
+ * Follows the touch in the final pass: the bar may take a tap only there, see [gradeBarTaps].
  */
 private suspend fun AwaitPointerEventScope.awaitCardTap(scrolling: () -> Boolean): Gestures.Tap? {
     val down = awaitFirstDown(requireUnconsumed = false)
     var tap = !down.isConsumed && !scrolling()
     while (true) {
-        val event = awaitPointerEvent()
+        val event = awaitPointerEvent(PointerEventPass.Final)
         val change = event.changes.firstOrNull { it.id == down.id } ?: return null
         if (event.changes.size > 1 || change.isConsumed) tap = false
         if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) tap = false

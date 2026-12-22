@@ -3,6 +3,8 @@ package de.mcdax.wristcards
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.roundToIntRect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -94,6 +96,27 @@ class GradeBarTest {
         }
     }
 
+    /** The drawn bar takes a tap before the card, the room above it only a tap nothing on the card took. */
+    @Test fun `only the drawn bar takes taps before the card does`() {
+        for (bar in bars()) {
+            fun point(fromEdge: Float) = if (bar.round) bar.at(5f, fromEdge) else Offset(5f, bar.height - fromEdge)
+            for (fromEdge in listOf(0.5f, 12f, bar.thickness - 0.5f)) {
+                val p = point(fromEdge)
+                assertTrue("${bar.name} $fromEdge", bar.hit(p) != null && bar.drawnAt(p.x, p.y))
+            }
+            for (fromEdge in listOf(bar.thickness + 0.5f, 47.5f)) {
+                val p = point(fromEdge)
+                assertTrue("${bar.name} $fromEdge", bar.hit(p) != null && !bar.drawnAt(p.x, p.y))
+            }
+            for (i in 0 until bar.count) bar.centre(i).let { assertTrue(bar.name, bar.drawnAt(it.x, it.y)) }
+        }
+        // The arc's inner edge is meant, not a height: next to its upper ends the same height is card in the middle.
+        val bar = bar(192f, 192f, true, 4, 24)
+        val end = bar.at(60f, 12f)
+        assertTrue(bar.drawnAt(end.x, end.y))
+        assertTrue(!bar.drawnAt(96f, end.y))
+    }
+
     @Test fun `the card beside and above the arc takes its own taps`() {
         for (bar in bars().filter { it.round }) {
             assertNull(bar.hit(bar.at(-63f, 10f)))
@@ -124,6 +147,23 @@ class GradeBarTest {
         // The upright display where the last button could not be tapped before.
         assertTrue(bar(201f, 238f, false, 4, 35).nodeBounds(3).top < 238f * 0.85f)
     }
+
+    /** Also in whole pixels, as the nodes are placed: a tap on the middle of one must never rate with its neighbour. */
+    @Test fun `the described bounds do not overlap and have their middle in their own drawn button`() {
+        for (size in listOf(192f, 227f)) for (h in heights) for (count in 1..4) for (round in listOf(true, false)) for (density in listOf(1f, 1.5f, 2f)) {
+            val bar = GradeBarGeometry(size * density, size * density, round, count, h * density, GRADE_TAP_DEPTH * density)
+            val nodes = (0 until count).map { bar.nodeBounds(it).roundToIntRect() }
+            nodes.forEachIndexed { i, node ->
+                val name = "${bar.name} button $i: $node"
+                assertEquals(name, i, bar.hit(node.exactCenter()))
+                assertTrue(name, bar.drawnAt(node.exactCenter().x, node.exactCenter().y))
+                assertTrue(name, node.width >= 32 * density && node.height >= 45 * density)
+                for (other in nodes.drop(i + 1)) assertTrue("$name, $other", !node.overlaps(other))
+            }
+        }
+    }
+
+    private fun IntRect.exactCenter() = Offset((left + right) / 2f, (top + bottom) / 2f)
 
     /** Word and interval in a bold and a normal face about [em] of the font size wide per letter. */
     private fun label(word: String, fontScale: Float, em: Float = 0.6f) =

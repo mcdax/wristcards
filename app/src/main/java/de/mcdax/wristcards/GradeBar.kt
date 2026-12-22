@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,15 +40,17 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Half of the arc the rating bar takes on a round display, in degrees to each side of the lowest point. */
@@ -92,6 +97,9 @@ internal class GradeBarGeometry(
     val outer = radius * GRADE_ARC_REACH
     private val depth = maxOf(thickness, tapDepth)
 
+    /** Depth of [nodeBounds]: like the tap area, but with its middle still in the bar as drawn, however thin that is. */
+    private val nodeDepth = minOf(depth, thickness * 1.9f)
+
     /** Angles of button [index]'s left and right side. */
     fun startAngle(index: Int) = -GRADE_ARC_HALF + index * 2 * GRADE_ARC_HALF / count
     fun endAngle(index: Int) = startAngle(index + 1)
@@ -116,16 +124,28 @@ internal class GradeBarGeometry(
         return ((angle + GRADE_ARC_HALF) / (2 * GRADE_ARC_HALF) * count).toInt().coerceIn(0, count - 1)
     }
 
+    /** Whether a tap at ([x], [y]) that [hit] gives to a button is on the bar as drawn, not in the room above it. */
+    fun drawnAt(x: Float, y: Float): Boolean =
+        if (round) hypot(x - cx, y - cy) >= inner else y >= height - thickness
+
     /** Middle of button [index] as drawn; its label is centred here. */
     fun centre(index: Int): Offset =
         if (round) polar((startAngle(index) + endAngle(index)) / 2, (inner + outer) / 2)
         else Offset((index + 0.5f) * width / count, height - thickness / 2)
 
-    /** Rectangle screen readers and UI tests see for button [index]: around the middle of its tap area. */
+    /**
+     * Rectangle screen readers and UI tests see for button [index]. Its middle, where they tap, lies in the button as
+     * drawn. On a round display the buttons sit on a curve, so the rectangle is only as wide as the distance to the
+     * next button allows: overlapping rectangles would let a screen reader pick the neighbouring rating.
+     */
     fun nodeBounds(index: Int): Rect {
-        if (!round) return Rect(index * width / count, height - depth, (index + 1) * width / count, height)
-        val c = polar((startAngle(index) + endAngle(index)) / 2, radius - depth / 2)
-        return Rect(c, depth / 2).intersect(Rect(0f, 0f, width, height))
+        if (!round) return Rect(index * width / count, height - nodeDepth, (index + 1) * width / count, height)
+        fun middle(i: Int) = polar((startAngle(i) + endAngle(i)) / 2, radius - nodeDepth / 2)
+        val c = middle(index)
+        val gaps = listOf(index - 1, index + 1).filter { it in 0 until count }.map { abs(middle(it).x - c.x) }
+        val halfWidth = minOf(nodeDepth, gaps.minOrNull() ?: nodeDepth) / 2
+        return Rect(c.x - halfWidth, c.y - nodeDepth / 2, c.x + halfWidth, c.y + nodeDepth / 2)
+            .intersect(Rect(0f, 0f, width, height))
     }
 
     /** Whether [box] lies in button [index] as drawn, at least [padding] away from its edges. */
@@ -222,9 +242,11 @@ internal fun gradeBarClearance(spec: GradeBarSpec): Dp = gradeBarTop(LocalConfig
 internal fun rememberPressedGrade(): MutableState<Int?> = remember { mutableStateOf(null) }
 
 /**
- * Taps on the rating bar, for the container of everything the bar lies on. It looks at the touches before the content
- * does and leaves them alone until a tap is complete: scrolling and swiping that start on the bar still reach the
- * card, while a tap on the bar never reaches an image or a link behind it. [onTap] gets the button's position.
+ * Taps on the rating bar, for the container of everything the bar lies on. Touches are left alone until a tap is
+ * complete: scrolling and swiping that start on the bar still reach the card. On the bar as drawn the container looks
+ * at them before the content does, so a tap never reaches an image or a link behind the bar. In the invisible room
+ * above it, it looks after the content: an image, a sound or a link there takes its own taps, and only a tap nobody
+ * took counts for the button. [onTap] gets the button's position.
  */
 internal fun Modifier.gradeBarTaps(spec: GradeBarSpec, enabled: Boolean, pressed: MutableState<Int?>, onTap: (Int) -> Unit): Modifier = composed {
     val latestTap = rememberUpdatedState(onTap)
@@ -234,11 +256,18 @@ internal fun Modifier.gradeBarTaps(spec: GradeBarSpec, enabled: Boolean, pressed
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val bar = gradeBarGeometry(spec, size.width.toFloat(), size.height.toFloat())
             val index = bar.hit(down.position.x, down.position.y) ?: return@awaitEachGesture
+            val pass = if (bar.drawnAt(down.position.x, down.position.y)) PointerEventPass.Initial else PointerEventPass.Final
+            if (pass == PointerEventPass.Final) {
+                // The same touch once more, after the content has seen it.
+                val seen = awaitPointerEvent(pass).changes.firstOrNull { it.id == down.id }
+                if (seen == null || seen.isConsumed) return@awaitEachGesture
+            }
             pressed.value = index
             try {
                 while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    // A second finger, or the finger moved on: not a tap. A consumed change is a cancelled gesture.
+                    val event = awaitPointerEvent(pass)
+                    // A second finger, or the finger moved on: not a tap. A consumed change is a cancelled gesture, or
+                    // one the content has taken.
                     val change = event.changes.singleOrNull { it.id == down.id } ?: break
                     if (event.changes.size > 1 || change.isConsumed) break
                     if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
@@ -295,21 +324,30 @@ internal fun GradeBar(
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 32)
+    val viewConfiguration = LocalViewConfiguration.current
+    val exactNodes = remember(viewConfiguration) {
+        object : ViewConfiguration by viewConfiguration {
+            override val minimumTouchTargetSize = DpSize.Zero
+        }
+    }
     Layout(
         content = {
-            buttons.forEach { grade ->
-                val interval = intervals.getOrElse(grade.ordinal) { "" }
-                val name = names[grade.ordinal]
-                Box(
-                    Modifier.clearAndSetSemantics {
-                        text = AnnotatedString(if (interval.isEmpty()) name else "$name, $interval")
-                        if (onRate != null) {
-                            role = Role.Button
-                            onClick { onRate(grade); true }
-                            if (!enabled) disabled()
-                        }
-                    },
-                )
+            // Compose would enlarge everything clickable to 48 dp for screen readers, and the nodes would overlap again.
+            CompositionLocalProvider(LocalViewConfiguration provides exactNodes) {
+                buttons.forEach { grade ->
+                    val interval = intervals.getOrElse(grade.ordinal) { "" }
+                    val name = names[grade.ordinal]
+                    Box(
+                        Modifier.clearAndSetSemantics {
+                            text = AnnotatedString(if (interval.isEmpty()) name else "$name, $interval")
+                            if (onRate != null) {
+                                role = Role.Button
+                                onClick { onRate(grade); true }
+                                if (!enabled) disabled()
+                            }
+                        },
+                    )
+                }
             }
         },
         modifier = Modifier.fillMaxSize().drawWithCache {
@@ -341,11 +379,12 @@ internal fun GradeBar(
     ) { measurables, constraints ->
         val bar = gradeBarGeometry(spec, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val nodes = measurables.mapIndexed { i, measurable ->
-            val bounds = bar.nodeBounds(i)
-            measurable.measure(Constraints.fixed(bounds.width.roundToInt(), bounds.height.roundToInt())) to bounds
+            // The edges are rounded, not position and size: neighbours that touch must not overlap by a pixel.
+            val bounds = bar.nodeBounds(i).roundToIntRect()
+            measurable.measure(Constraints.fixed(bounds.width, bounds.height)) to bounds
         }
         layout(constraints.maxWidth, constraints.maxHeight) {
-            nodes.forEach { (node, bounds) -> node.place(bounds.left.roundToInt(), bounds.top.roundToInt()) }
+            nodes.forEach { (node, bounds) -> node.place(bounds.left, bounds.top) }
         }
     }
 }

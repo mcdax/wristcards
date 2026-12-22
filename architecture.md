@@ -21,7 +21,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `AppNav.kt` | Startup (with error screen), navigation, connection to sync and deck list. |
 | | `DeckListScreen.kt`, `DeckListPrefs.kt` | Deck list, legend, conflict prompt; filtering/pinning/collapsing. |
 | | `ReviewScreen.kt` | Study view: gestures (swipe, double tap), overlay with undo, done screen. |
-| | `GradeBar.kt` | Rating bar: geometry (ring segments on a round display, a row on others), drawing, taps (`gradeBarTaps`, on the container so scrolling and swiping still start there), screen reader nodes. |
+| | `GradeBar.kt` | Rating bar: geometry (ring segments on a round display, a row on others), drawing, taps (`gradeBarTaps`, on the container so scrolling and swiping still start there; in the invisible room above the bar the card's own controls come first), screen reader nodes. |
 | | `GradeBarSettings.kt` | The bar's two settings pages (which buttons in which order, height) with the real bar as a live preview. |
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
 | | `Tips.kt` | Intro mode: which one-time tip shows on which screen visit, which gestures a tip lets through, where its text goes. Pure functions, covered by the JVM tests. |
