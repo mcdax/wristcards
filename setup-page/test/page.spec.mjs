@@ -135,6 +135,11 @@ test("a code cancelled on the watch, before and after the form is shown", async 
 });
 
 test("a code that runs out clears the form", async ({ page, watch, net, servers }) => {
+  // Browsers may fire a timer slightly before Date.now() says so: here the long ones always do.
+  await page.addInitScript(() => {
+    const real = window.setTimeout;
+    window.setTimeout = (run, ms) => real(run, ms > 1000 ? ms - 50 : ms);
+  });
   net.answer = async (route) => {
     await route.fulfill({ status: 200, headers: { "access-control-allow-origin": servers.origin }, json: { state: "open", expiresIn: 3 } });
     return true;

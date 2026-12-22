@@ -117,7 +117,12 @@ function showProblems(problems) {
 }
 
 function expireIfDue() {
-  if (session && !session.sending && Date.now() >= session.deadline) finish("gone");
+  if (!session || session.sending) return;
+  const left = session.deadline - Date.now();
+  if (left <= 0) return finish("gone");
+  // A timer can also fire a moment early.
+  clearTimeout(session.timer);
+  session.timer = setTimeout(expireIfDue, left);
 }
 
 /** @param {string} hash */
