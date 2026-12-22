@@ -5,7 +5,7 @@ import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { encodeB64url, sidForToken } from "../src/protocol.js";
 
-export const ORIGIN = "https://wristcards-setup.pages.dev";
+export const ORIGIN = "https://setup.wristcards.mcdax.de";
 export const BASE = "https://relay.test";
 
 /** @param {number} n */

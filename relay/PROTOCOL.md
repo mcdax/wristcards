@@ -39,8 +39,8 @@ token that is valid at another relay.
 https://<page origin>/#r=<rid>&id=<sid>&key=<key>
 ```
 
-- With the page origin `https://wristcards-setup.pages.dev` and a one-character relay id the URL has 113 bytes;
-  with a four-character relay id 116.
+- With the page origin `https://setup.wristcards.mcdax.de` and a one-character relay id the URL has 112 bytes;
+  with a four-character relay id 115.
 - Relay ids are neutral (`a`, `b`, …); the URL names no provider.
 - Fragment grammar (page side, strict): `#`, then `&`-separated `name=value` pairs. Required: `r`
   (`^[a-z0-9]{1,4}$`), `id` (22 characters, canonical) and `key` (43 characters, canonical). Optional: `v`
@@ -164,8 +164,8 @@ user types a password, and to time out the form.
 
 ### 5.4 CORS
 
-Allowed page origins are exact origins configured at the relay (`PAGE_ORIGINS`). Aliases of the page host (for
-example `<hash>.<project>.pages.dev` preview or branch deployments) are not allowed.
+Allowed page origins are exact origins configured at the relay (`PAGE_ORIGINS`). Other addresses
+that serve the page, for example a preview, are not allowed.
 
 - `OPTIONS` on the two page routes is answered without touching a session: `204` for an allowed origin, `403`
   otherwise.
