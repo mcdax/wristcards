@@ -20,7 +20,7 @@ name: Tests
 # Lint: Android lint (gradle lintDebug); errors fail the run, above all calls to APIs newer than minSdk (NewApi).
 # End-to-end tests: boots a Wear OS emulator, installs the debug build with the demo collection and drives the app
 # from outside via adb: gesture test (25 cases; the full grid is the JVM GesturesTest) and flow test
-# (sync with a real Anki sync server, rendering, rating, undo, conflict).
+# (sync with a real Anki sync server, rendering, rating, undo, conflict, "Set up on phone" through a local relay).
 # Runs on Wear OS 7 (like the target watch), Wear OS 5 (older generation still in wide use), Wear OS 4 and 3
 # (oldest supported, Android 11 = minSdk 30) and on Android 11 without Wear OS (watches with plain Android).
 # Round display test (Wear OS 7): scrolls every list on three watch sizes and fails if any content lies outside
@@ -431,11 +431,31 @@ jobs:
           grep -q "^target=android-${{ matrix.api }}" "$ANDROID_AVD_HOME/wear.ini"
       - name: Demo collection and sync server
         run: |
-          python3 -m venv /tmp/anki && /tmp/anki/bin/pip install --quiet anki pillow
+          python3 -m venv /tmp/anki && /tmp/anki/bin/pip install --quiet anki pillow zxing-cpp==3.2.2
           mkdir -p /tmp/demo /tmp/syncserver
           /tmp/anki/bin/python -I ci/make_demo_collection.py /tmp/demo/collection.anki2
           SYNC_USER1=ci:ci SYNC_BASE=/tmp/syncserver SYNC_HOST=0.0.0.0 SYNC_PORT=27701 \
             nohup /tmp/anki/bin/python -m anki.syncserver > syncserver.log 2>&1 &
+      # "Set up on phone": the real relay Worker on this runner (nothing is uploaded, no Cloudflare token) and Node for
+      # ci/setup_send.mjs, which plays the phone. A branch from before them has no such steps in its flow test; if
+      # only one of them were deleted, the steps would fail, since the flow test then gets no relay.
+      - uses: actions/setup-node@v7
+        if: ${{ !matrix.round }}
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Setup relay
+        id: relay
+        if: ${{ !matrix.round && hashFiles('relay/package-lock.json') != '' && hashFiles('ci/setup_send.mjs') != '' }}
+        working-directory: relay
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          nohup npx wrangler dev --ip 127.0.0.1 --port 8787 > ../relay.log 2>&1 &
+          curl -fsS --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8787/v1/health \
+            || { cat ../relay.log; exit 1; }
+          echo "url=http://127.0.0.1:8787" >> "$GITHUB_OUTPUT"
       - name: Boot emulator
         timeout-minutes: 10
         run: |
@@ -471,7 +491,7 @@ jobs:
       - name: Flow test
         if: ${{ !matrix.round && (success() || failure()) }}
         shell: bash
-        run: /tmp/anki/bin/python -u ci/flow_test.py emulator-5554 http://127.0.0.1:27701/ ci:ci /tmp/demo/collection.anki2 | tee flow-test.log
+        run: /tmp/anki/bin/python -u ci/flow_test.py emulator-5554 http://127.0.0.1:27701/ ci:ci /tmp/demo/collection.anki2 ${{ steps.relay.outputs.url }} | tee flow-test.log
       - name: Round display test
         if: ${{ matrix.round }}
         shell: bash
@@ -490,6 +510,7 @@ jobs:
             round-test.log
             round-fail/
             syncserver.log
+            relay.log
             logcat.txt
             emulator*.log
           retention-days: 7

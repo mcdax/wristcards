@@ -33,6 +33,12 @@ jobs:
         run: ./gradlew --console=plain testDebugUnitTest
       - name: Release build (R8) and app bundle for Google Play
         run: ./gradlew --console=plain assembleRelease bundleRelease
+      # The debug build is only the counterpart: every trace the check looks for must be in there.
+      - name: Release has no test hooks
+        run: |
+          ./gradlew --console=plain assembleDebug
+          python3 ci/release_check.py app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab
       # Google Play rejects Wear OS apps without 64-bit code; the Galaxy Watch Ultra 2 needs 32-bit.
       - name: Bundle contains arm64-v8a and armeabi-v7a
         run: |

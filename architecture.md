@@ -16,7 +16,12 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `Media.kt` | `CardImages` (decoding, masks, native IO, LRU cache), `CardAudio` (playback, headphone rules). |
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
 | | `SyncUrl.kt`, `SignInError.kt` | Sign-in: policy for the server address (`checkSyncUrl`, stricter for an address from the phone than for one typed on the watch, `plainHttpAllowed`), `endpointSwitchAllowed` (whether a new address the server names during sync is kept: only the same server or AnkiWeb's own hosts) and error classes instead of raw messages on screen and in the log. Pure functions, covered by the JVM tests. |
-| State | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
+| | `SetupProtocol.kt` | "Set up on phone" (issue #69): secrets, session id, content of the QR code, opening the message from the phone. Pure functions, covered by the JVM tests with `relay/vectors-v1.txt`. |
+| | `SetupRelays.kt` | Which relays there are: built in (`gradle.properties`; none = the feature is hidden) or from a signed list. Pure functions, covered by the JVM tests. |
+| | `RelayClient.kt` | WebSocket to the relay; the only place that uses OkHttp. |
+| State | `SetupFlow.kt` | "Set up on phone" as a pure state machine (state, event → state, effects), covered by the JVM tests. |
+| | `PhoneSetup.kt` | Carries out its effects in the process scope and keeps the last accepted relay list. The secrets stay in memory. |
+| | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
 | UI | `MainActivity.kt` | Activity, touch interception for the right swipe (`dispatchTouchEvent`), constants of the swipe logic. |
 | | `Orientation.kt` | Orientation the activity requests, from "Lock orientation" and the system's auto-rotate. Pure function, covered by the JVM tests. |
 | | `AppNav.kt` | Startup (with error screen), navigation, connection to sync and deck list. |
@@ -26,8 +31,12 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `Tips.kt` | Intro mode: which one-time tip shows on which screen visit, which gestures a tip lets through, where its text goes. Pure functions, covered by the JVM tests. |
 | | `TipOverlay.kt` | Intro mode on screen: seen tips (`TipStore`, in the UI hints next to the reveal counter), targets measured from the layout (`tipTarget`), the overlay (`TipHost`: blur/scrim, ring, text, touch handling) and the six tips. |
 | | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |
+| | `PhoneSetupScreen.kt`, `QrCode.kt` | "Set up on phone": code, confirmation, problems; the QR code's modules and its place on the display (pure functions, covered by the JVM tests). |
 | | `FlatTransformation.kt`, `ScrollBar.kt` | Lists without edge effects and a straight scroll bar on displays that are not round. |
 | | `DueComplication.kt` | Watch-face complication (stored numbers, fresh while the app is running, at the next visible intraday count change, after 2 h or once the Anki day rolls over). |
+
+`SetupDebug.kt` exists twice: the debug build's has test hooks (other relays, single states for screenshots), the
+release's is empty. `ci/release_check.py` checks a release for traces of the former.
 
 ## Setup relay (`relay/`)
 
