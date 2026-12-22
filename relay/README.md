@@ -13,12 +13,13 @@ The protocol is specified in [PROTOCOL.md](PROTOCOL.md); this file covers the co
 | `src/index.js` | Front Worker: routing, validation, CORS, rate limits, token check, reading the POST body. Passes a new internal request without the token to the session object. |
 | `src/session.js` | Durable Object `SetupSession`: session state, the WebSocket to the watch (Hibernation API), expiry alarm. |
 | `src/protocol.js` | Constants and small helpers: canonical base64url, `sidForToken`, the capped body reader, limits, close codes. |
-| `wrangler.jsonc` | Worker configuration: name, Durable Object, rate limits, allowed page origins. No account id, no secrets. |
+| `wrangler.jsonc` | Worker configuration: name, address, Durable Object, rate limits, allowed page origins. No account id, no secrets. |
 | `test/*.test.js` | Tests; they run inside `workerd`, the Workers runtime (see below). |
 | `vectors-v1.txt` | Test vectors shared with the setup page and the app ([PROTOCOL.md](PROTOCOL.md#10-test-vectors)). |
 | `tools/make-vectors.mjs` | Generates and checks `vectors-v1.txt` (test-only crypto in both directions). |
 | `tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
 | `tools/sign-relays.sh`, `tools/verify-relays.sh` | Sign and check the list of relays ([MANIFEST.md](MANIFEST.md)). |
+| `selfhost/` | The same relay as a container, without Cloudflare: [selfhost/README.md](selfhost/README.md). |
 
 Plain JavaScript modules, no runtime dependencies. The development dependencies (`wrangler`, `vitest`,
 `@cloudflare/vitest-plugin`) are pinned to exact versions in `package.json` and `package-lock.json`.
@@ -44,8 +45,8 @@ The output contains a line `kj/async-io.c++:760: disconnected: read end of pipe 
 comes from the tests that stop reading an oversized body, and it is not a failure.
 
 The `web` job in `.github/workflows/tests.yml` runs the same commands plus `wrangler deploy --dry-run` (which
-checks the configuration and bundles the Worker without uploading anything) on every pull request; its result is
-part of the required `tests` status. The job has no token and no secrets and does not write caches.
+checks the configuration and bundles the Worker without uploading anything) and the image build and smoke test of
+the self-hosted relay on every pull request; its result is part of the required `tests` status. The job has no token and no secrets and does not write caches.
 
 To try the relay by hand: `npx wrangler dev` serves it on `http://localhost:8787`. A local setup page needs its
 origin allowed, for example `npx wrangler dev --var PAGE_ORIGINS:http://localhost:8788`.
@@ -59,10 +60,10 @@ runs the checks below against the deployed relay. The Cloudflare token is a secr
 `production` and reaches only the deploy step; no pull request job ever sees it (the `web` job in `tests.yml` has no
 token). Deploying from a local checkout stays possible as a fallback (see "Manual deploy").
 
-### Open: free-plan smoke test (S1), before the page and the app
+### Open: first run on the free plan (S1), before the page and the app use it
 
-The relay has not run on a real free account yet. Probe S1 (plan, section 9.1) must pass on the maintainer's account
-before the setup page (PR 2) and the app (PR 3) build on this relay. It answers:
+The relay has not run on a real free account yet. The first deploy answers these questions. Nothing talks to
+the relay before the setup page and the app name its address, so that deploy can fail without harm:
 
 - Does the SQLite-backed Durable Object migration `v1` deploy on the free plan?
 - Does the `ratelimits` binding deploy and limit there (the rate-limit check below gives at least one `429`)? If
@@ -71,33 +72,34 @@ before the setup page (PR 2) and the app (PR 3) build on this relay. It answers:
 - Does the WebSocket with the Hibernation API connect, stay idle for a minute and still deliver? Are protocol
   pings answered?
 - Does the alarm fire, and does `deleteAll()` leave no alarm behind?
-- Are `preview_urls: false` and `observability.enabled: false` accepted, and is the API token below enough?
+- Are the custom domain, `preview_urls: false` and `observability.enabled: false` accepted, and is the API token
+  below enough?
 
-The probe uses a Worker name of its own (for example `npx wrangler deploy --name wristcards-s1`, removed with
-`npx wrangler delete --name wristcards-s1`), so that it never touches the real relay. It runs by hand (see
-"Manual deploy"), not through the deploy workflow, which only deploys the committed name.
+The deploy workflow checks the routes, the WebSocket and the rate limit; the idle connection and the alarm are
+checked by hand. Do not deploy a trial copy with `--name`: it would take over the custom domain.
 
 ### Once, before the first deploy
 
-1. A Cloudflare account on the free plan, used for Wristcards only (the free quotas are per account), with
-   two-factor login and **no payment method**. Without a payment method the account cannot cost money; when the
-   daily quota is used up, requests fail until 00:00 UTC.
-2. A neutral `workers.dev` subdomain (Workers & Pages → your subdomain), for example `wristcards`. The relay URL
-   is then `https://<worker name>.<subdomain>.workers.dev`, by default
-   `https://wristcards-setup.wristcards.workers.dev`. It appears in the app's and the page's source code and in
-   the page's headers.
-3. A custom API token for this account only (My Profile → API Tokens → Create Token → Create Custom Token) with
-   exactly these permissions:
+1. The Cloudflare account that manages the zone `mcdax.de`, with two-factor login and on the **Workers Free** plan.
+   On that plan requests beyond the daily quota fail until 00:00 UTC, they do not cost anything. The quota is per
+   account and shared with every other Worker in it.
+2. Open Workers & Pages in the dashboard once, which sets up Workers for the account. The relay URL is
+   `https://relay01.wristcards.mcdax.de`, a custom domain of the Worker. The first deploy creates its DNS record
+   and certificate; do not create a record for it by hand (an existing `CNAME` makes the deploy fail).
+3. A custom API token (My Profile → API Tokens → Create Token → Create Custom Token) with exactly these
+   permissions:
    - Account · Workers Scripts · Edit
    - Account · Account Settings · Read
+   - Zone · Workers Routes · Edit (for the custom domain)
    - User · User Details · Read
    - User · Memberships · Read
    - Account · Cloudflare Pages · Edit, for the setup page ([setup-page/README.md](../setup-page/README.md#deploy))
 
-   Account Resources: include only the Wristcards account; no zone resources. Not the "Edit Cloudflare
-   Workers" template: it also grants KV, R2, Workers Tail and routes on zones, none of which the relay needs. If
-   wrangler reports a missing permission, add only that one. Whoever holds the token can change the relay. It
-   is used only in the deploy step, never in a pull request job.
+   Account Resources: include only this account. Zone Resources: include only the specific zone `mcdax.de`. Not the
+   "Edit Cloudflare Workers" template: it also grants KV, R2 and Workers Tail, none of which the relay needs, and
+   never the account's global API key. If wrangler reports a missing permission, add only that one. Whoever holds
+   the token can change every Worker in the account and the Worker routes of the zone. It is used only in the deploy
+   step, never in a pull request job.
 4. On GitHub, Settings → Environments → New environment `production`:
    - Deployment protection rules: **Required reviewers** = the maintainer. Leave "Prevent self-review" off when
      the maintainer is the only reviewer, otherwise nobody can approve a run they started themselves.
@@ -105,24 +107,24 @@ The probe uses a Worker name of its own (for example `npx wrangler deploy --name
    - Environment secrets: `CLOUDFLARE_API_TOKEN` (the token from step 3) and `CLOUDFLARE_ACCOUNT_ID` (Workers &
      Pages → Account ID in the sidebar). Environment secrets, not repository secrets: only jobs of this
      environment can read them, and only after the approval.
-5. After the first deploy: Settings → Secrets and variables → Actions → Variables → New repository variable
-   `RELAY_URL` = the relay URL from step 2 (`https://<worker name>.<subdomain>.workers.dev`, no path). Until it
-   exists, enter the URL in the run form (field "Relay URL"); a run without either stops before asking for approval.
+5. Settings → Secrets and variables → Actions → Variables → New repository variable `RELAY_URL` =
+   `https://relay01.wristcards.mcdax.de` (no path). The checks after the deploy use it. Until it exists, enter the
+   URL in the run form (field "Relay URL"); a run without either stops before asking for approval.
 
 ### Names
 
-All account-dependent names are in `wrangler.jsonc`, and what is committed there is what gets deployed:
+All names are in `wrangler.jsonc`, and what is committed there is what gets deployed:
 
 | Setting | Value | Notes |
 |---|---|---|
-| `name` | `wristcards-setup` | Worker name, part of the relay URL. **Placeholder** until the account exists. |
+| `name` | `wristcards-setup` | Worker name, only visible in the account. A new name would be a second Worker. |
+| `routes[].pattern` | `relay01.wristcards.mcdax.de` | The relay URL's host, a custom domain. `workers_dev` is `false`, so there is no other address. |
 | `vars.PAGE_ORIGINS` | `https://setup.wristcards.mcdax.de` | Space-separated exact origins of the setup page. Never add previews or other copies of the page. |
 | `vars.REQUIRE_LIMITS` | `1` | A missing rate-limit binding answers `503` (see "Limits"). |
 | `ratelimits[].namespace_id` | `6901`, `6902`, `6903` | Any integers unique within the account. |
 
-The placeholder becomes final when the maintainer has created the account (S1). If the name differs, change
-`wrangler.jsonc` in a pull request before the first deploy; the app and the page carry the relay URL as well. Never override them at deploy time with `--name` or `--var`: the next
-deploy from `main` would silently put the committed values back.
+The app and the page carry the relay URL as well. Never override the names at deploy time with `--name` or `--var`:
+the next deploy from `main` would silently put the committed values back.
 
 A relay that moves to another URL gets a **new relay id** in the app and the page; the URL of an existing relay id
 never changes (PROTOCOL.md, section 2).
@@ -148,6 +150,9 @@ matter: nothing is deployed without the approval.
 On the first deploy wrangler applies the Durable Object migration `v1` (a SQLite-backed class). Never edit or
 remove an applied migration; a new class or a rename needs a new migration tag.
 
+A self-hosted relay is not part of this workflow. When `src/` changes, build its image again from the merged commit
+([selfhost/README.md](selfhost/README.md)).
+
 ### Manual deploy
 
 Fallback when GitHub Actions is not available, by the maintainer or someone they give a token to. Always from a
@@ -161,7 +166,7 @@ git status                      # must be clean
 cd relay
 npm ci --ignore-scripts
 npm run vectors:check && npm test
-npx wrangler deploy --dry-run   # shows the bindings; check the name, PAGE_ORIGINS and REQUIRE_LIMITS
+npx wrangler deploy --dry-run   # shows the bindings; check PAGE_ORIGINS and REQUIRE_LIMITS
 read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN   # paste the token, nothing is echoed
 npx wrangler deploy
 unset CLOUDFLARE_API_TOKEN
@@ -175,7 +180,7 @@ If the account has more than one membership, also export `CLOUDFLARE_ACCOUNT_ID`
 The deploy workflow runs these checks itself. By hand, from the `relay` directory of the same checkout:
 
 ```sh
-relay=https://wristcards-setup.<subdomain>.workers.dev
+relay=https://relay01.wristcards.mcdax.de
 page=https://setup.wristcards.mcdax.de                                # the value of PAGE_ORIGINS
 sid=$(head -c 16 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')   # a random, valid session id
 curl -si "$relay/v1/health"                                           # 200, body "ok", Cache-Control: no-store
@@ -202,7 +207,8 @@ Then, once the app and the page exist, one setup end to end.
 ### Roll back or remove
 
 - `npx wrangler deployments list` and `npx wrangler rollback <version id>` go back to an earlier version.
-- `npx wrangler delete` removes the Worker and its sessions. Watches then fall back to manual sign-in.
+- `npx wrangler delete` removes the Worker and its sessions. Check afterwards that the DNS record of `relay01` is
+  gone too. Watches then use the fallback relay or manual sign-in.
 
 ## What it stores and logs
 
@@ -224,5 +230,5 @@ Then, once the app and the page exist, one setup end to end.
   written. A completed setup costs about 4 Worker requests, 4 object requests and 8–10 written rows, so the row
   limit allows roughly 10,000 setups a day (an estimate from the documented meters, not a measurement).
 
-Whether the rate-limit binding deploys and limits on the free plan is not documented; probe S1 (see "Deploy")
-answers it.
+Whether the rate-limit binding deploys and limits on the free plan is not documented; the first deploy (S1, see
+"Deploy") answers it.

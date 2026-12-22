@@ -1,15 +1,18 @@
 // Setup relay for Wristcards (see README.md). Deployed from main by the "Deploy relay" workflow after the
 // maintainer's approval (.github/workflows/deploy-relay.yml), or by hand with `npx wrangler deploy` as a fallback.
-// Names that depend on the Cloudflare account can be changed here or on the command line (README.md, "Deploy").
+// The address and the names are fixed here; never override them at deploy time (README.md, "Names").
 // No account id and no secrets in this file.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Worker name: the relay URL becomes https://<name>.<workers.dev subdomain>.workers.dev
+  // Worker name: only visible in the account, not part of the relay URL.
   "name": "wristcards-setup",
   "main": "src/index.js",
   // From this date on deleteAll() also removes the alarm (asserted by test/expiry.test.js).
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
+  // The relay URL. The deploy creates the DNS record and the certificate for it; the zone is in the same account.
+  // No second address: workers.dev and previews are off.
+  "routes": [{ "pattern": "relay01.wristcards.mcdax.de", "custom_domain": true }],
+  "workers_dev": false,
   "preview_urls": false,
   // Switches off Workers Logs for this Worker. It does not switch off every log the provider keeps.
   "observability": { "enabled": false },

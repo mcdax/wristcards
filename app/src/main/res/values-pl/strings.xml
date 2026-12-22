@@ -10,6 +10,7 @@
     <string name="show_more">Pokaż dodatek</string>
     <string name="rating_failed">Nie udało się ocenić</string>
     <string name="upload_required">Wymagane pełne wysłanie — przerwano. Sprawdź na komputerze.</string>
+    <string name="sync_error_endpoint_switch">Serwer próbował przenieść synchronizację pod inny adres. Synchronizację przerwano.</string>
     <string name="unknown_sync">Nieznany wynik synchronizacji: %1$s</string>
 
     <string name="settings">Ustawienia</string>
@@ -86,6 +87,11 @@
     <string name="hide_password">Ukryj hasło</string>
     <string name="sign_in">Zaloguj</string>
     <string name="signing_in">Logowanie…</string>
+    <string name="sign_in_error_address">Adres serwera jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
+    <string name="sign_in_error_credentials">Nieprawidłowa nazwa użytkownika lub hasło.</string>
+    <string name="sign_in_error_connection">Nie można połączyć się z serwerem. Sprawdź adres, połączenie i certyfikat.</string>
+    <string name="sign_in_error_server">Serwer zgłosił błąd. Sprawdź adres, zaktualizuj aplikację lub spróbuj później.</string>
+    <string name="sign_in_error_other">Logowanie nie powiodło się. Spróbuj ponownie.</string>
     <string name="sign_out">Wyloguj</string>
     <string name="account_signed_in_as">%1$s na %2$s</string>
     <string name="account_built_in">Wbudowane konto</string>

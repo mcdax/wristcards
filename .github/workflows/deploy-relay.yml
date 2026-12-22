@@ -156,8 +156,8 @@ jobs:
             if [ "$code" = "$want" ]; then echo "ok: $name ($code)"; else echo "::error::$name: $code, expected $want"; fail=1; fi
           }
           has_header() { grep -qi "^$1: $2\$" <<< "$headers"; }
-          # A first deploy can take a moment until the workers.dev host answers.
-          for try in $(seq 24); do
+          # A first deploy can take a moment until the new host name and its certificate work.
+          for try in $(seq 48); do
             code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$RELAY_URL/v1/health") || code=000
             [ "$code" = 200 ] && break
             echo "health: $code, waiting ($try)"; sleep 5
