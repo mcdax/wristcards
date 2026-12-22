@@ -48,8 +48,9 @@ export async function startWrangler(args, path) {
   throw new Error(`wrangler did not start:\n${log}`);
 }
 
-export function startRelay() {
-  return startWrangler(["dev", "--config", "../relay/wrangler.jsonc", "--var", `PAGE_ORIGINS:${PAGE_ORIGIN}`], "/v1/health");
+/** The relay Worker of ../../relay with its own configuration, for pages of `origin`. */
+export function startRelay(origin = PAGE_ORIGIN) {
+  return startWrangler(["dev", "--config", "../relay/wrangler.jsonc", "--var", `PAGE_ORIGINS:${origin}`], "/v1/health");
 }
 
 /**

@@ -5,5 +5,5 @@
 /** @type {Readonly<Record<string, string | null>>} */
 export const RELAYS = Object.freeze({
   a: null, // not in use yet: put its https:// address here and into connect-src in _headers
-  b: "https://relay.wristcards.mcdax.de",
+  b: "https://relay02.wristcards.mcdax.de",
 });
