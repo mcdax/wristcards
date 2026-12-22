@@ -437,7 +437,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val pressedGrade = rememberPressedGrade()
     val barHeight = gradeBarClearance(gradeBar)
     // Without buttons the answer keeps the same margin at the bottom as at the top.
-    val answerBottom = if (gradeBar.count == 0) topMargin else barHeight + GRADE_BAR_GAP
+    // On an upright display the fade covers the full width right above the bar, so the last line has to end above it.
+    val answerBottom = when {
+        gradeBar.count == 0 -> topMargin
+        gradeBar.round -> barHeight + GRADE_BAR_GAP
+        else -> barHeight + FLAT_BAR_FADE
+    }
     val gradeActions = if (settings.gradeButtons.isEmpty()) Grade.entries.map { it to stringResource(it.label) } else emptyList()
     // With an interaction source of its own the ripple is set up along with the question. Otherwise that happens on the
     // first touch of every card and delays that tap on a slow device.
@@ -599,7 +604,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         if (barShown) {
             // Text fades out towards the bar. Inside the arc of a round display it stays readable for longer: the
             // thinner the bar, the further down.
-            val fade = if (gradeBar.round) 48.dp else 20.dp
+            val fade = if (gradeBar.round) 48.dp else FLAT_BAR_FADE
             val fadeHeight = gradeBar.height.dp + fade
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(fadeHeight)
@@ -761,8 +766,11 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
     }
 }
 
-/** Gap between the card text's last line and the rating bar. */
+/** Gap between the card text's last line and the rating bar on round displays. */
 private val GRADE_BAR_GAP = 8.dp
+
+/** Height of the fade above the rating bar on upright displays; the text's last line ends above it. */
+private val FLAT_BAR_FADE = 20.dp
 
 /** How far apart the two taps of a double tap may be. */
 private val DOUBLE_TAP_DISTANCE = 48.dp
