@@ -1,0 +1,10 @@
+# Baseline profile of Wristcards' own code.
+#
+# The Compose and Wear libraries ship their own profiles, but the app's own UI code did not have one: after every
+# cold start ART interpreted it and JIT-compiled it while the user was already scrolling and studying, which dropped
+# a Snapdragon W5 watch to about 10 fps for the first minute. Force-compiling the app with `cmd package compile -m
+# speed` removed the jank, so all app classes - including the Compose-generated lambdas and the classes renamed by R8 -
+# are covered here. The package is small enough for a coarse rule; `**` matches every class and method, H = hot,
+# P = post-startup, L = class descriptor.
+HPLde/mcdax/wristcards/**->**(**)**
+Lde/mcdax/wristcards/**;

@@ -85,11 +85,13 @@ The binding rules (core access, sync, rating, undo, masks, file access, swipe lo
 - Release (R8, armeabi-v7a + arm64-v8a; `-Pemulator` adds x86_64): `./gradlew assembleRelease`; app bundle for
   Google Play: `./gradlew bundleRelease`
 - JVM tests: `./gradlew testDebugUnitTest`
+- Baseline and startup profile: `app/src/main/baselineProfiles/` covers the app's own classes (the Compose and Wear
+  libraries ship theirs). AGP merges them into the release build, so ART compiles the app's UI ahead of time instead of
+  JIT-compiling it after every cold start.
 - Emulator tests live in `ci/` (`flow_test.py`, `swipe_test.py`) and run on GitHub via `/test`. Which test a change
   needs: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Open
 
-- No own baseline profile (Compose/Wear ship theirs).
 - After a process restart, `shownAtMillis` starts anew on the answer side (answer time slightly too short).
 - The screen stays on while studying as long as `keepScreenOn` applies; no switch-off after idling.
