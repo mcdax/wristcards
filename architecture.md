@@ -12,6 +12,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `SyncController.kt` | Starts syncs in the process scope (they survive an activity rebuild), holds `SyncState`. |
 | | `BackgroundSync.kt` | WorkManager: normal sync every 6 h and shortly after Anki's day rollover (no full sync, no media, not while the app is shown), then refreshes the complication; rollover planning as pure functions. |
 | | `CardText.kt` | HTML of a card page → `CardSide` made of `Block`s (text, image, IO image, audio). Pure functions. |
+| | `Ruby.kt` | Takes the readings of `<ruby>` (Anki's `{{furigana:Field}}`) out of the HTML and marks what they stand above. Pure functions, covered by the JVM tests. |
 | | `CardCss.kt` | Text colors, sizes and decorations from inline styles and the note type's CSS, readable on the dark display. Pure functions, covered by the JVM tests. |
 | | `Media.kt` | `CardImages` (decoding, masks, native IO, LRU cache), `CardAudio` (playback, headphone rules). |
 | | `Settings.kt`, `Login.kt` | Watch settings (`SettingsStore`, `StateFlow`), host key in the Keystore. |
@@ -30,6 +31,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `GradeBar.kt` | Rating bar: geometry (ring segments on a round display, a row on others), drawing, taps (`gradeBarTaps`, on the container so scrolling and swiping still start there; in the invisible room above the bar the card's own controls come first), screen reader nodes. |
 | | `GradeBarSettings.kt` | The bar's two settings pages (which buttons in which order, height) with the real bar as a live preview. |
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
+| | `RubyText.kt` | Text with readings above it (ruby, furigana): makes room for them and draws them. |
 | | `Tips.kt` | Intro mode: which one-time tip shows on which screen visit, which gestures a tip lets through, where its text goes. Pure functions, covered by the JVM tests. |
 | | `TipOverlay.kt` | Intro mode on screen: seen tips (`TipStore`, in the UI hints next to the reveal counter), targets measured from the layout (`tipTarget`), the overlay (`TipHost`: blur/scrim, ring, text, touch handling) and the six tips. |
 | | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |

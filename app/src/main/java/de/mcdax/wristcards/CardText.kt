@@ -16,6 +16,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
@@ -26,7 +27,8 @@ import androidx.compose.ui.text.style.TextDecoration
 
 /** A block of a card page; the watch renders each natively (no WebView). */
 sealed interface Block {
-    data class Text(val text: AnnotatedString) : Block
+    /** Ranges of [text] annotated with [RUBY_TAG] have a reading above them, the annotation is its index in [readings]. */
+    data class Text(val text: AnnotatedString, val readings: List<AnnotatedString> = emptyList()) : Block
     data class Image(val file: String) : Block
     /** Image Occlusion Enhanced: image plus finished SVG mask on top. */
     data class MaskedImage(val image: String, val mask: String) : Block
@@ -50,7 +52,7 @@ data class CardSide(
     // Part after <hr id=extra>: explanation you only read if needed.
     val extra: List<Block>,
     // Contents of {{hint:Field}}, only shown on tap.
-    val hints: List<AnnotatedString>,
+    val hints: List<Block.Text>,
     // File names of the audio tags in order of their indices (TTS tags as null).
     val audio: List<String?>,
     // The same entries as files in the media folder; resolved by the repository on IO, null = missing.
@@ -150,8 +152,9 @@ fun parseSide(html: String, css: String = "", audio: List<String?>, isAnswer: Bo
     if (geography) h = prepareGeography(h)
     h = BUTTON.replace(h, "")
     val hints = HINT_FIELD.findAll(h).map { hint ->
-        val page = prepareStyledPage(hint.groupValues[1], pageCss)
-        toAnnotated(page.html, StyleOffsets(page.spans))
+        val ruby = extractRuby(hint.groupValues[1])
+        val page = prepareStyledPage(ruby.html, pageCss)
+        Block.Text(toAnnotated(page.html, StyleOffsets(page.spans)), readings(ruby, pageCss))
     }.toList()
     h = HINT_FIELD.replace(h, "")
 
@@ -175,37 +178,45 @@ fun parseSide(html: String, css: String = "", audio: List<String?>, isAnswer: Bo
     // Don't show the hidden cloze data of native IO as text.
     h = h.replace(HIDDEN_DIV, "")
 
+    val ruby = extractRuby(h, isText = { !MARKER.containsMatchIn(it) })
+    val readings = readings(ruby, pageCss)
     // After the special blocks: their patterns expect plain tags, and colors only concern text.
-    val styled = prepareStyledPage(h, pageCss, geography)
+    val styled = prepareStyledPage(ruby.html, pageCss, geography)
     val offsets = StyleOffsets(styled.spans)
     h = styled.html
 
     val parts = HR_EXTRA.split(h, limit = 2)
     return CardSide(
-        main = toBlocks(parts[0], special, offsets),
-        extra = parts.getOrNull(1)?.let { toBlocks(it, special, offsets) } ?: emptyList(),
+        main = toBlocks(parts[0], special, offsets, readings),
+        extra = parts.getOrNull(1)?.let { toBlocks(it, special, offsets, readings) } ?: emptyList(),
         hints = hints,
         audio = audio,
     )
 }
 
-private fun toBlocks(html: String, special: List<Block>, offsets: StyleOffsets): List<Block> {
+/** The readings with their own colors and gaps; one without tags looks like the text it belongs to. */
+private fun readings(ruby: RubyPage, css: String): List<AnnotatedString> = ruby.readings.map { reading ->
+    val page = if ('<' in reading) prepareStyledPage(reading, css) else StyledPage(reading, emptyMap())
+    toAnnotated(page.html, StyleOffsets(page.spans))
+}
+
+private fun toBlocks(html: String, special: List<Block>, offsets: StyleOffsets, readings: List<AnnotatedString>): List<Block> {
     val out = mutableListOf<Block>()
     var pos = 0
     for (m in MARKER.findAll(html)) {
-        addText(out, html.substring(pos, m.range.first), offsets)
+        addText(out, html.substring(pos, m.range.first), offsets, readings)
         val block = special[m.groupValues[1].toInt()]
         // Audio directly after text: its own line, but keep several audios together.
         out += block
         pos = m.range.last + 1
     }
-    addText(out, html.substring(pos), offsets)
+    addText(out, html.substring(pos), offsets, readings)
     return out
 }
 
-private fun addText(out: MutableList<Block>, html: String, offsets: StyleOffsets) {
+private fun addText(out: MutableList<Block>, html: String, offsets: StyleOffsets, readings: List<AnnotatedString>) {
     val t = toAnnotated(html, offsets)
-    if (t.isNotBlank()) out += Block.Text(t)
+    if (t.isNotBlank()) out += Block.Text(t, readings)
 }
 
 private fun nativeShapes(html: String): List<OcclusionShape> =
@@ -263,8 +274,12 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
         .replace(CODE_OPEN, "<tt>")
         .replace(CODE_CLOSE, "</tt>")
         .replace(HR_ANY, "<br>")
+    val ruby = RubyOffsets()
     val spanned = Html.fromHtml(prepared, Html.FROM_HTML_MODE_COMPACT, null) { opening, tag, output, _ ->
-        if (opening) offsets.record(tag, output.length)
+        if (opening) {
+            offsets.record(tag, output.length)
+            ruby.record(tag, output.length)
+        }
     }
     val styledRanges = offsets.finishBlock(spanned.length)
 
@@ -367,7 +382,11 @@ private fun toAnnotated(html: String, offsets: StyleOffsets): AnnotatedString {
         val r = range(c.first, c.last + 1) ?: continue
         b.addStringAnnotation(CLOZE_TAG, "", r.first, r.last + 1)
     }
-    return b.toAnnotatedString().withHangingBullets()
+    for ((id, rawRange) in ruby.ranges) {
+        val r = range(map[rawRange.first], map[rawRange.last + 1]) ?: continue
+        b.addStringAnnotation(RUBY_TAG, id.toString(), r.first, r.last + 1)
+    }
+    return b.toAnnotatedString().withLineStyles()
 }
 
 /** Maps a style from [CardCss] to Compose; null when it would not change anything. */
@@ -394,11 +413,14 @@ private fun CssTextStyle.toSpanStyle(): SpanStyle? {
 
 /**
  * Bulleted lists with hanging indent: wrapped lines start under the text, not under the bullet.
+ * Lines with ruby are higher, so the readings fit above the text.
  * Paragraph styles in Compose separate on their own; an extra "\n" would yield blank lines. So each line
  * becomes its own paragraph and the line breaks are dropped.
  */
-private fun AnnotatedString.withHangingBullets(): AnnotatedString {
-    if (!text.startsWith("• ") && !text.contains("\n• ")) return this
+internal fun AnnotatedString.withLineStyles(): AnnotatedString {
+    val bullets = text.startsWith("• ") || text.contains("\n• ")
+    val ruby = getStringAnnotations(RUBY_TAG, 0, length)
+    if (!bullets && ruby.isEmpty()) return this
     val out = AnnotatedString.Builder()
     var start = 0
     while (start <= text.length) {
@@ -406,14 +428,38 @@ private fun AnnotatedString.withHangingBullets(): AnnotatedString {
         val from = out.length
         // Empty line as a space, otherwise the empty paragraph would vanish.
         if (end > start) out.append(subSequence(start, end)) else out.append(" ")
-        val indent = if (text.startsWith("• ", start)) TextIndent(firstLine = 0.sp, restLine = 0.75.em) else TextIndent.None
-        out.addStyle(ParagraphStyle(textIndent = indent), from, out.length)
+        val indent = when {
+            !bullets -> null
+            text.startsWith("• ", start) -> TextIndent(firstLine = 0.sp, restLine = 0.75.em)
+            else -> TextIndent.None
+        }
+        val size = ruby.filter { it.start < end && it.end > start }.maxOfOrNull { sizeAt(it.start) }
+        out.addStyle(
+            if (size == null) ParagraphStyle(textIndent = indent)
+            else ParagraphStyle(textIndent = indent, lineHeight = (RUBY_LINE_HEIGHT * size).em, lineHeightStyle = RUBY_LINE_STYLE),
+            from, out.length,
+        )
         start = end + 1
     }
     return out.toAnnotatedString()
 }
 
 const val CLOZE_TAG = "cloze"
+const val RUBY_TAG = "ruby"
+
+/** Line height of a line with ruby, relative to its font size: the text and the reading above it. */
+private const val RUBY_LINE_HEIGHT = 1.9f
+
+/** All of the additional height goes above the text, in the first line too. */
+private val RUBY_LINE_STYLE = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None)
+
+/** Font size at [offset], relative to the text around it. */
+internal fun AnnotatedString.sizeAt(offset: Int): Float =
+    spanStyles.lastOrNull { it.start <= offset && offset < it.end && it.item.fontSize.isEm }?.item?.fontSize?.value ?: 1f
+
+/** Short cards (capital, vocabulary): one line without a bullet. */
+internal fun AnnotatedString.isShort(): Boolean =
+    length < 60 && '\n' !in text && paragraphStyles.size <= 1 && paragraphStyles.none { it.item.textIndent != null }
 
 /** Lists separated by " · " on one line are shown one below the other on the watch. */
 private const val INLINE_SEPARATOR = " · "
