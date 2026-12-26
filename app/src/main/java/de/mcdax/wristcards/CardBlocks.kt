@@ -94,11 +94,12 @@ internal fun Blocks(blocks: List<Block>, ctx: BlockContext, dim: Boolean) {
         when (b) {
             is Block.Text -> {
                 val text = remember(b.text, ctx.cloze) { b.text.withClozeColors(ctx.cloze.first, ctx.cloze.second) }
+                val readings = remember(b.readings, ctx.cloze) { b.readings.map { it.withClozeColors(ctx.cloze.first, ctx.cloze.second) } }
                 if (dim) {
                     val k = LocalSettings.current.textScale
-                    Text(text, color = c.textDim, fontSize = 14.sp * k, lineHeight = 19.sp * k)
+                    RubyText(text, readings, color = c.textDim, fontSize = 14.sp * k, lineHeight = 19.sp * k)
                 } else {
-                    CardBody(text)
+                    CardBody(text, readings)
                 }
             }
             is Block.Image, is Block.MaskedImage, is Block.OccludedImage -> ImageBlock(b, ctx)
@@ -259,27 +260,28 @@ internal fun ZoomOverlay(bitmap: ImageBitmap, onClose: () -> Unit) {
 }
 
 @Composable
-private fun CardBody(text: AnnotatedString) {
+private fun CardBody(text: AnnotatedString, readings: List<AnnotatedString>) {
     val c = LocalAnkiColors.current
     // Short cards (capital, vocabulary) centered; longer texts read better left-aligned.
-    val short = text.length < 60 && '\n' !in text && text.paragraphStyles.isEmpty()
     val k = LocalSettings.current.textScale
-    Text(
+    RubyText(
         text,
+        readings,
         color = c.text,
         fontSize = 16.sp * k,
         lineHeight = 21.sp * k,
-        textAlign = if (short) TextAlign.Center else TextAlign.Start,
+        textAlign = if (text.isShort()) TextAlign.Center else TextAlign.Start,
         modifier = Modifier.fillMaxWidth(),
     )
 }
 
 @Composable
-internal fun HintChip(hint: AnnotatedString) {
+internal fun HintChip(hint: Block.Text) {
     val c = LocalAnkiColors.current
     var open by remember(hint) { mutableStateOf(false) }
-    Text(
-        if (open) hint else AnnotatedString("💡 " + stringResource(R.string.show_hint)),
+    RubyText(
+        if (open) hint.text else AnnotatedString("💡 " + stringResource(R.string.show_hint)),
+        hint.readings,
         color = c.hintFg,
         fontSize = 14.sp * LocalSettings.current.textScale,
         modifier = Modifier

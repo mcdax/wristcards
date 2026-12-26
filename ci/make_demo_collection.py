@@ -144,6 +144,16 @@ hr { margin: 1.5em 0; }"""
     light.fields[1] += f'<br><img src="{spectrum}">'
     col.update_note(light)
 
+    # Readings above the text (ruby), as {{furigana:Field}} writes them: a word whose readings are wider than the
+    # characters, then a sentence that wraps, a gap with a reading, a line without any and a font size of its own.
+    add(basic, deck("Stress::Ruby"), [
+        "<ruby><rb>東京</rb><rt>とうきょう</rt></ruby>に<ruby><rb>行</rb><rt>い</rt></ruby>く",
+        '<ruby><rb>日本語</rb><rt>にほんご</rt></ruby>を<ruby><rb>毎日</rb><rt>まいにち</rt></ruby>'
+        '<span class="cloze"><ruby><rb>勉強</rb><rt>べんきょう</rt></ruby></span>しています。'
+        "<br>I study Japanese every day."
+        '<br><span style="font-size: 28px"><ruby>漢<rp>(</rp><rt>かん</rt><rp>)</rp>字<rp>(</rp><rt>じ</rt><rp>)</rp></ruby></span>',
+    ])
+
     # A few cards due already, so the numbers look mixed.
     for name, count in DUE:
         cards = sorted(col.find_cards(f'"deck:{name}"'))[:count]
