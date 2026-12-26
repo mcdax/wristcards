@@ -1212,6 +1212,40 @@ def back_on_tips():
         set_tips()
 
 
+def in_front():
+    """True if the resumed activity is the app's."""
+    resumed = re.findall(r"ResumedActivity\S* *ActivityRecord\{[^}]*\}", sh("dumpsys activity activities"))
+    if not resumed:
+        raise Failure("dumpsys names no resumed activity")
+    return any(f" {PKG}/" in line for line in resumed)
+
+
+def leaves_front(when, timeout=15):
+    end = time.time() + timeout
+    while in_front():
+        if time.time() > end:
+            raise Failure(f"the app is still in front {when}; visible: {[n[0] for n in ui() if n[0]]}")
+        time.sleep(0.5)
+
+
+def back_after_second_start():
+    # The app list and the complication on the watch face start the app with different intents. Opened one way, left
+    # with the home key and opened the other way, it must still be one screen: back leaves the app at the first press.
+    app_list = f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n {PKG}/.MainActivity"
+    complication = f"am start -W -f 0x10000000 -n {PKG}/.MainActivity"  # as in DueComplication.kt
+    for first, second, name in ((app_list, complication, "app list, then complication"),
+                                (complication, app_list, "complication, then app list")):
+        sh(f"am force-stop {PKG}")
+        sh(f"{first} >/dev/null")
+        wait_for(r"Languages")
+        sh("input keyevent HOME")
+        leaves_front(f"after the home key ({name})")
+        sh(f"{second} >/dev/null")
+        wait_for(r"Languages")
+        sh("input keyevent BACK")
+        leaves_front(f"after going back once ({name})")
+
+
 def skip_all_tips():
     # "Skip all tips" on the first tip: no tip anywhere, also after a restart.
     try:
@@ -1831,6 +1865,7 @@ step("without buttons the answer comes without them", no_buttons)
 step("rating buttons and their height are changed in the settings", rating_bar_settings)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
+step("opened from the app list and the watch face, back leaves the app at once", back_after_second_start)
 step("\"Skip all tips\" hides every tip, also after a restart", skip_all_tips)
 step("\"Got it\" on the watch face tip closes it", complication_tip_button)
 # Last: they turn the display.

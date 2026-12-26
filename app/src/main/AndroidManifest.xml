@@ -20,9 +20,12 @@
             android:name="com.google.android.wearable.standalone"
             android:value="true" />
 
+        <!-- singleTop: the app list and the complication start the app with different intents. Without it, starting
+             it the other way while it is still open puts a second activity on top, and back only closes that one. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/AppTheme.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
