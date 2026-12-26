@@ -1213,18 +1213,16 @@ def back_on_tips():
 
 
 def in_front():
-    """True if the resumed activity is the app's."""
+    """True if the resumed activity is the app's; None while no activity is resumed, between two of them."""
     resumed = re.findall(r"ResumedActivity\S* *ActivityRecord\{[^}]*\}", sh("dumpsys activity activities"))
-    if not resumed:
-        raise Failure("dumpsys names no resumed activity")
-    return any(f" {PKG}/" in line for line in resumed)
+    return any(f" {PKG}/" in line for line in resumed) if resumed else None
 
 
 def leaves_front(when, timeout=15):
     end = time.time() + timeout
-    while in_front():
+    while in_front() is not False:
         if time.time() > end:
-            raise Failure(f"the app is still in front {when}; visible: {[n[0] for n in ui() if n[0]]}")
+            raise Failure(f"the app is still in front {when}, or nothing is; visible: {[n[0] for n in ui() if n[0]]}")
         time.sleep(0.5)
 
 
