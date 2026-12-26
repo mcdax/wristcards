@@ -1010,6 +1010,24 @@
       ]
     },
     {
+      "name": "ruby question",
+      "group": "cards",
+      "deck": "Ruby",
+      "steps": []
+    },
+    {
+      "name": "ruby answer",
+      "group": "cards",
+      "deck": "Ruby",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
       "name": "atlas question",
       "group": "cards",
       "deck": "Atlas",
