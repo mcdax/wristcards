@@ -593,7 +593,7 @@
       "group": "settings",
       "route": "settings/page/RATING",
       "extras": "--ez roundButtons true",
-      "expect": "^Distance to edge$",
+      "expect": "^Button size$",
       "steps": [
         [
           "swipe",
