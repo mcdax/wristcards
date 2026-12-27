@@ -148,6 +148,7 @@
     <string name="page_decks_summary">凡例、空のデッキ、終了</string>
     <string name="set_scrollbar">長いカードにスクロールバー</string>
     <string name="set_button_labels">ボタンに文字</string>
+    <string name="set_button_symbols">ボタンに記号</string>
     <string name="set_legend">デッキの上に凡例</string>
     <string name="open_failed">コレクションを開けません</string>
     <string name="load_failed">カードを読み込めません</string>

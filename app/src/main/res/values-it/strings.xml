@@ -153,6 +153,7 @@
     <string name="page_decks_summary">Legenda, mazzi vuoti, uscita</string>
     <string name="set_scrollbar">Barra su carte lunghe</string>
     <string name="set_button_labels">Parole sui pulsanti</string>
+    <string name="set_button_symbols">Simboli sui pulsanti</string>
     <string name="set_legend">Legenda sopra i mazzi</string>
     <string name="open_failed">Impossibile aprire la raccolta</string>
     <string name="load_failed">Impossibile caricare la carta</string>

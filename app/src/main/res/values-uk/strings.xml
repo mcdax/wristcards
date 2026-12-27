@@ -157,6 +157,7 @@
     <string name="page_decks_summary">Легенда, порожні колоди, вихід</string>
     <string name="set_scrollbar">Смуга на довгих картках</string>
     <string name="set_button_labels">Слова на кнопках</string>
+    <string name="set_button_symbols">Символи на кнопках</string>
     <string name="set_legend">Легенда над колодами</string>
     <string name="open_failed">Не вдалося відкрити колекцію</string>
     <string name="load_failed">Не вдалося завантажити картку</string>

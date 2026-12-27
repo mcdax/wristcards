@@ -151,6 +151,7 @@
     <string name="page_decks_summary">Açıklama, boş desteler, çıkış</string>
     <string name="set_scrollbar">Uzun kartlarda kaydırma çubuğu</string>
     <string name="set_button_labels">Düğmelerde kelimeler</string>
+    <string name="set_button_symbols">Düğmelerde simgeler</string>
     <string name="set_legend">Destelerin üstünde açıklama</string>
     <string name="open_failed">Koleksiyon açılamadı</string>
     <string name="load_failed">Kart yüklenemedi</string>

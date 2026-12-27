@@ -353,7 +353,7 @@ private fun SampleText(spec: GradeSpec, transparency: Int, modifier: Modifier) {
 private fun PreviewBar(s: AppSettings, spec: GradeSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false, transparency: Int = 0) {
     GradeBar(
         s.gradeButtons, spec, stringResource(R.string.sample_intervals).split(' '),
-        showLabels = s.showButtonLabels, showIntervals = s.showIntervals, pressed = pressed, showTapExtra = showTapExtra,
+        showLabels = s.showButtonLabels, showIntervals = s.showIntervals, showSymbols = s.showButtonSymbols, pressed = pressed, showTapExtra = showTapExtra,
         transparency = transparency,
     )
 }

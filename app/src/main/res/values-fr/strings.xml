@@ -153,6 +153,7 @@
     <string name="page_decks_summary">Légende, paquets vides, quitter</string>
     <string name="set_scrollbar">Barre sur cartes longues</string>
     <string name="set_button_labels">Mots sur les boutons</string>
+    <string name="set_button_symbols">Symboles sur les boutons</string>
     <string name="set_legend">Légende au-dessus</string>
     <string name="open_failed">Impossible d\'ouvrir la collection</string>
     <string name="load_failed">Impossible de charger la carte</string>

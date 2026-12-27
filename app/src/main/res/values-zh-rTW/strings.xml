@@ -148,6 +148,7 @@
     <string name="page_decks_summary">圖例、空牌組、退出</string>
     <string name="set_scrollbar">長卡片顯示捲軸</string>
     <string name="set_button_labels">按鈕顯示文字</string>
+    <string name="set_button_symbols">按鈕顯示符號</string>
     <string name="set_legend">牌組上方顯示圖例</string>
     <string name="open_failed">無法開啟收藏</string>
     <string name="load_failed">無法載入卡片</string>

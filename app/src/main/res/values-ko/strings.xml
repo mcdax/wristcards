@@ -148,6 +148,7 @@
     <string name="page_decks_summary">범례, 빈 덱, 종료</string>
     <string name="set_scrollbar">긴 카드에 스크롤바</string>
     <string name="set_button_labels">버튼에 글자</string>
+    <string name="set_button_symbols">버튼에 기호</string>
     <string name="set_legend">덱 위에 범례</string>
     <string name="open_failed">컬렉션을 열 수 없음</string>
     <string name="load_failed">카드를 불러올 수 없음</string>

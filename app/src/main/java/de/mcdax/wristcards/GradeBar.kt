@@ -543,7 +543,7 @@ internal fun Modifier.gradeBarTaps(spec: GradeSpec, enabled: Boolean, pressed: M
 
 /**
  * The rating bar or the round buttons, over the whole display: [buttons] from left to right, the word bold and the next
- * interval below it.
+ * interval below it. What of that is drawn is up to [gradeLabel]; screen readers always get both.
  * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
  * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
  * otherwise invisible room around the buttons that takes taps (for its setting). [transparency] in percent fades the
@@ -557,6 +557,7 @@ internal fun GradeBar(
     intervals: List<String>,
     showLabels: Boolean,
     showIntervals: Boolean,
+    showSymbols: Boolean,
     pressed: MutableState<Int?>,
     enabled: Boolean = true,
     showTapExtra: Boolean = false,
@@ -573,18 +574,18 @@ internal fun GradeBar(
     val containers = listOf(scheme.errorContainer) + hues.drop(1).map { tonalContainer(it, scheme.background) }
     val names = Grade.entries.map { stringResource(it.label) }
     val style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, lineHeight = TextUnit.Unspecified)
-    // Without words and without times a symbol remains, so the button isn't empty.
     val labels = buttons.map { grade ->
         val interval = intervals.getOrElse(grade.ordinal) { "" }
         val color = labelColor(hues[grade.ordinal])
-        when {
-            showLabels && showIntervals -> listOf(
+        when (gradeLabel(showLabels, showIntervals, showSymbols)) {
+            GradeLabel.WORD_AND_TIME -> listOf(
                 LabelLine(names[grade.ordinal], style.copy(color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)),
                 LabelLine(interval, style.copy(color = color, fontSize = 11.sp, fontWeight = FontWeight.Normal)),
             )
-            showLabels -> listOf(LabelLine(names[grade.ordinal], style.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
-            showIntervals -> listOf(LabelLine(interval, style.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
-            else -> listOf(LabelLine(SYMBOLS[grade.ordinal], style.copy(color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)))
+            GradeLabel.WORD -> listOf(LabelLine(names[grade.ordinal], style.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
+            GradeLabel.TIME -> listOf(LabelLine(interval, style.copy(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)))
+            GradeLabel.SYMBOL -> listOf(LabelLine(SYMBOLS[grade.ordinal], style.copy(color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)))
+            GradeLabel.NONE -> emptyList()
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 32)
@@ -675,6 +676,18 @@ internal fun GradeBar(
             nodes.forEach { (node, bounds) -> node.place(bounds.left, bounds.top) }
         }
     }
+}
+
+/** What is on a rating's button. */
+internal enum class GradeLabel { WORD_AND_TIME, WORD, TIME, SYMBOL, NONE }
+
+/** Symbols only stand in for words and times: without either they keep the button from being a mere colour, unless switched off too. */
+internal fun gradeLabel(words: Boolean, times: Boolean, symbols: Boolean): GradeLabel = when {
+    words && times -> GradeLabel.WORD_AND_TIME
+    words -> GradeLabel.WORD
+    times -> GradeLabel.TIME
+    symbols -> GradeLabel.SYMBOL
+    else -> GradeLabel.NONE
 }
 
 /** One line of a button's label. */

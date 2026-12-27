@@ -87,6 +87,8 @@ data class AppSettings(
     // Words (Again/Hard/Good/Easy) on the buttons; off = only times or symbols
     val showButtonLabels: Boolean = true,
     val showIntervals: Boolean = true,
+    // Symbols on the buttons when neither words nor times are; off = only the colours
+    val showButtonSymbols: Boolean = true,
     // Bar at the edge when the card is longer than the screen
     val showScrollbar: Boolean = true,
     val keepScreenOn: Boolean = true,
@@ -116,6 +118,8 @@ data class AppSettings(
     val toggledDecks: Set<Long> = emptySet(),
 ) {
     val manualSyncOnly: Boolean get() = !syncOnOpen && !syncOnDeckExit && !backgroundSync
+    /** Whether the setting for symbols matters: they only stand in for words and times. */
+    val symbolsApply: Boolean get() = !showButtonLabels && !showIntervals
     val swipeToRate: Boolean get() = swipeLeft != SwipeAction.NONE || swipeRight != SwipeAction.NONE
     /** Whether anything on the answer side gives a rating (TalkBack always can, see ReviewScreen). */
     val canRate: Boolean get() = gradeButtons.isNotEmpty() || swipeToRate || doubleTap != SwipeAction.NONE
@@ -184,6 +188,7 @@ internal fun writeSettings(p: SharedPreferences, s: AppSettings) {
         .remove("twoButtons")
         .putBoolean("showButtonLabels", s.showButtonLabels)
         .putBoolean("showIntervals", s.showIntervals)
+        .putBoolean("showButtonSymbols", s.showButtonSymbols)
         .putBoolean("showScrollbar", s.showScrollbar)
         .putBoolean("showLegend", s.showLegend)
         .putBoolean("keepScreenOn", s.keepScreenOn)
@@ -246,6 +251,7 @@ internal fun readSettings(p: SharedPreferences): AppSettings {
         roundButtonTransparency = p.getInt("roundButtonTransparency", d.roundButtonTransparency).coerceIn(GRADE_TRANSPARENCIES),
         showButtonLabels = p.getBoolean("showButtonLabels", d.showButtonLabels),
         showIntervals = p.getBoolean("showIntervals", d.showIntervals),
+        showButtonSymbols = p.getBoolean("showButtonSymbols", d.showButtonSymbols),
         showScrollbar = p.getBoolean("showScrollbar", d.showScrollbar),
         showLegend = p.getBoolean("showLegend", d.showLegend),
         keepScreenOn = p.getBoolean("keepScreenOn", d.keepScreenOn),
@@ -313,7 +319,8 @@ internal fun crownSteps(turned: Float, perStep: Float): Pair<Int, Float> {
  * Settings of the debug extras for screenshots: [height] of the rating bar, [tapExtra] around it, [buttons] as stored (any other word, e.g.
  * "none", leaves no button), [swipes] false switches grading by swipe off. [round] shows the round buttons (true) or
  * the bar (false), with their size, distance and tap area; [transparency] is that of the style shown, and
- * [fade] is how far the bar's colour runs out inwards. Null = as set.
+ * [fade] is how far the bar's colour runs out inwards. [buttonText] lists what may be on the buttons, e.g. "words,times"
+ * or "symbols" (any other word, e.g. "none", leaves only the colours). Null = as set.
  */
 internal fun AppSettings.withDebugExtras(
     height: Int?,
@@ -326,7 +333,11 @@ internal fun AppSettings.withDebugExtras(
     roundTapExtra: Int? = null,
     transparency: Int? = null,
     fade: Int? = null,
+    buttonText: String? = null,
 ): AppSettings = copy(
+    showButtonLabels = buttonText?.split(',')?.contains("words") ?: showButtonLabels,
+    showIntervals = buttonText?.split(',')?.contains("times") ?: showIntervals,
+    showButtonSymbols = buttonText?.split(',')?.contains("symbols") ?: showButtonSymbols,
     gradeBarFade = fade?.coerceIn(GRADE_BAR_FADES) ?: gradeBarFade,
     gradeBarHeight = height?.coerceIn(GRADE_BAR_HEIGHTS) ?: gradeBarHeight,
     gradeTapExtra = tapExtra?.coerceIn(GRADE_TAP_EXTRAS) ?: gradeTapExtra,
