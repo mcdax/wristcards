@@ -42,7 +42,7 @@ internal val ROUND_BUTTON_DISTANCES = 0..24
 /** Transparency of the rating buttons in percent, see [AppSettings.gradeTransparency]. At 100 they are invisible, but still take taps. */
 internal val GRADE_TRANSPARENCIES = 0..100
 
-/** How far a fading bar's colour runs out, in percent of its height, see [AppSettings.gradeBarFade]. */
+/** How strongly a bar's colour fades towards the card, in percent, see [AppSettings.gradeBarFade]. */
 internal val GRADE_BAR_FADES = 0..100
 
 enum class MediaMode { ALL, NONE }
