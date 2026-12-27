@@ -124,9 +124,18 @@ class RatingSettingsTest {
         assertEquals((s.gradeSpec(display) as GradeBarSpec).copy(fadePercent = 80), fading.gradeSpec(display))
         val round = AppSettings(gradeStyle = GradeStyle.ROUND)
         assertEquals(round.gradeSpec(display), round.copy(gradeBarFade = 80).gradeSpec(display))
-        assertEquals(0f, FADE_SHARES.first(), 0f)
-        assertEquals(1f, FADE_SHARES.last(), 0f)
-        assertEquals(FADE_SHARES.sorted(), FADE_SHARES)
+    }
+
+    @Test fun `a fade begins clear and ends in the full colour at the rim`() {
+        (listOf(FADE_SHARES) + (10..100 step 10).map { colorShares(it / 100f) }).forEach { shares ->
+            assertEquals(0f, shares.first(), 0f)
+            assertEquals(1f, shares.last(), 0f)
+            assertEquals(shares.sorted(), shares)
+        }
+        // No solid band: halfway to the rim the colour still grows, and the more so the stronger the fade.
+        val halfway = listOf(0.2f, 0.5f, 1f).map { colorShares(it)[12] }
+        assertEquals(halfway.sortedDescending(), halfway)
+        assertTrue(halfway.first() < 0.9f)
     }
 
     @Test fun `the transparency belongs to the chosen style and leaves the other one's alone`() {

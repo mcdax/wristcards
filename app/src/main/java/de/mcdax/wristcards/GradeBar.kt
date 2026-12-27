@@ -74,6 +74,7 @@ import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
 
@@ -93,7 +94,7 @@ internal const val GRADE_CONTENT_REACH = 0.985f
 /** Radius of the two rounded corners at the inner ends of the arc, as a fraction of the bar's height. */
 internal const val GRADE_CORNER = 1 / 3f
 
-/** How far from the ends of the arc a bar that fades over its whole height reaches its full colour, in dp. */
+/** How far from the ends of the arc a fading bar reaches its full colour, in dp. */
 private const val GRADE_FADE_END = 29f
 
 /** Free room between a label and the edges of its segment, in dp. */
@@ -150,6 +151,9 @@ internal abstract class GradeGeometry {
 
     /** How opaque the colour of a fading bar is; null if it is opaque throughout. */
     open fun colorFade(): Brush? = null
+
+    /** How far a fading bar hides the card behind its words; null if its colour hides it anyway. */
+    open fun cardFade(): Brush? = null
 
     /** Outline of the room that takes taps for button [index] as well ([hit]), [inset] inside the display; empty if there is none. */
     abstract fun tapExtraPath(index: Int, inset: Float): Path
@@ -214,7 +218,7 @@ internal class GradeBarGeometry(
     val thickness: Float,
     private val tapExtra: Float,
     minNodeDepth: Float,
-    /** How far from the arc's ends the colour is full; 0 = the bar has one colour all over. */
+    /** How strongly the colour fades, up to 1, and how far from the arc's ends; 0 = the bar has one colour all over. */
     private val fadeShare: Float = 0f, private val fadeEnd: Float = 0f,
 ) : GradeGeometry() {
     private val radius = minOf(width, height) / 2
@@ -334,11 +338,19 @@ internal class GradeBarGeometry(
         }
     }
 
-    /** Clear at the inner edge and at the arc's ends, so that the card shows through there. */
-    override fun colorFade(): Brush? {
+    /** Clear at the inner edge and at the arc's ends, and over the whole height, so that no solid band is left at the rim. */
+    override fun colorFade(): Brush? = if (fadeShare <= 0) null else fade(colorShares(fadeShare), thickness, fadeEnd)
+
+    /** Reaches its full strength by half the height: the words lie there, and the colour alone would let the card through. */
+    override fun cardFade(): Brush? {
         if (fadeShare <= 0) return null
-        val depth = thickness * fadeShare
-        val colors = FADE_SHARES.map { Color.Black.copy(alpha = it) }
+        val share = minOf(fadeShare, 0.5f)
+        return fade(FADE_SHARES, thickness * share, fadeEnd * share)
+    }
+
+    /** Opacity by [shares] from the inner edge over [depth] and from the arc's ends over [endDepth]. */
+    private fun fade(shares: List<Float>, depth: Float, endDepth: Float): Brush {
+        val colors = shares.map { Color.Black.copy(alpha = it) }
         if (!round) {
             val edge = height - thickness
             return ShaderBrush(LinearGradientShader(Offset(0f, edge), Offset(0f, edge + depth), colors))
@@ -349,7 +361,7 @@ internal class GradeBarGeometry(
         return ShaderBrush(
             listOf(-1f, 1f).fold(inwards) { shader, side ->
                 val end = polar(side * GRADE_ARC_HALF, outer)
-                val along = polar(side * (GRADE_ARC_HALF - 90), fadeEnd * fadeShare) - Offset(cx, cy)
+                val along = polar(side * (GRADE_ARC_HALF - 90), endDepth) - Offset(cx, cy)
                 ComposeShader(shader, LinearGradientShader(end, end + along, colors), PorterDuff.Mode.DST_IN)
             },
         )
@@ -404,14 +416,14 @@ private const val LABEL_MIN_SCALE = 0.2f
  * The fade of a bar as an image, made once per size and tinted when drawn. As a shader it would multiply three gradients
  * for every pixel in each frame, which crashed the graphics of the Wear OS 4 and 5 emulators.
  */
-private class FadeMask {
+private class FadeMask(private val brush: GradeGeometry.() -> Brush?) {
     private var size = Size.Unspecified
     private var mask: Brush? = null
 
     fun mask(bar: GradeGeometry, size: Size): Brush? {
         if (size != this.size) {
             this.size = size
-            mask = bar.colorFade()?.let { fade ->
+            mask = bar.brush()?.let { fade ->
                 val image = ImageBitmap(ceil(size.width).toInt(), ceil(size.height).toInt(), ImageBitmapConfig.Alpha8)
                 Canvas(image).drawRect(size.toRect(), Paint().also { fade.applyTo(size, it, 1f) })
                 ShaderBrush(ImageShader(image))
@@ -422,7 +434,18 @@ private class FadeMask {
 }
 
 /** Opacity along a fade in equal steps from 0 to 1, slow at both ends: a plain gradient would show where it begins. */
-internal val FADE_SHARES = List(9) { i -> (i / 8f).let { it * it * (3 - 2 * it) } }
+internal val FADE_SHARES = List(9) { i -> easeInOut(i / 8f) }
+
+/**
+ * Opacity of a bar's colour from its inner edge to the rim, in equal steps. The larger [fadeShare] (up to 1), the further
+ * out the colour gathers.
+ */
+internal fun colorShares(fadeShare: Float): List<Float> = List(25) { i ->
+    val t = i / 24f
+    easeInOut((t / (0.5f * fadeShare)).coerceAtMost(1f)) * t.pow(1.5f * fadeShare)
+}
+
+private fun easeInOut(t: Float) = t * t * (3 - 2 * t)
 
 /**
  * Scales the labels are drawn at, from what fits each of them ([fits]): a long word shrinks, and the others stay close
@@ -565,7 +588,8 @@ internal fun GradeBar(
     onRate: ((Grade) -> Unit)? = null,
 ) {
     if (buttons.isEmpty()) return
-    val fade = remember(spec, LocalDensity.current) { FadeMask() }
+    val fade = remember(spec, LocalDensity.current) { FadeMask { colorFade() } }
+    val cardFade = remember(spec, LocalDensity.current) { FadeMask { cardFade() } }
     val c = LocalAnkiColors.current
     val scheme = MaterialTheme.colorScheme
     // "Again" is Material's error role; Hard, Good and Easy have no Material role and keep Anki's colours. The
@@ -620,6 +644,8 @@ internal fun GradeBar(
             val paths = buttons.indices.map(bar::path)
             // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
             val mask = fade.mask(bar, size)
+            // Without words there is nothing to keep legible, and the card may show through the colour.
+            val cardMask = if (labels.any { it.isNotEmpty() }) cardFade.mask(bar, size) else null
             val colors = buttons.map {
                 if (enabled) containers[it.ordinal] else tonalContainer(hues[it.ordinal], scheme.background, TONAL_DISABLED_ALPHA)
             }
@@ -651,6 +677,7 @@ internal fun GradeBar(
                 }
                 drawIntoCanvas { canvas ->
                     if (layer != null) canvas.saveLayer(size.toRect(), layer)
+                    if (cardMask != null) paths.forEach { drawPath(it, cardMask, colorFilter = ColorFilter.tint(scheme.background)) }
                     paths.forEachIndexed { i, path ->
                         if (mask == null) drawPath(path, colors[i]) else drawPath(path, mask, colorFilter = ColorFilter.tint(colors[i]))
                         if (pressed.value == i && layer == null) drawPath(path, hues[buttons[i].ordinal].copy(alpha = 0.2f))
