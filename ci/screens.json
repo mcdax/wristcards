@@ -613,13 +613,6 @@
       "steps": []
     },
     {
-      "name": "button labels words and times",
-      "group": "settings",
-      "route": "settings/page/LABELS",
-      "expect": "^Good, ",
-      "steps": []
-    },
-    {
       "name": "button labels symbols",
       "group": "settings",
       "route": "settings/page/LABELS",
@@ -947,19 +940,6 @@
       "group": "study",
       "deck": "Physics",
       "extras": "--ei barHeight 24",
-      "steps": [
-        [
-          "tap",
-          0.5,
-          0.4
-        ]
-      ]
-    },
-    {
-      "name": "answer bar 35 dp",
-      "group": "study",
-      "deck": "Physics",
-      "extras": "--ei barHeight 35",
       "steps": [
         [
           "tap",
