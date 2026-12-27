@@ -86,6 +86,35 @@ class RatingSettingsTest {
         assertEquals(round.copy(roundButtonTransparency = 100), s.withDebugExtras(null, null, null, round = true, roundSize = 44, roundDistance = 99, roundTapExtra = 0, transparency = 999))
     }
 
+    @Test fun `symbols stand in for words and times until they are switched off too`() {
+        for (symbols in listOf(true, false)) {
+            assertEquals(GradeLabel.WORD_AND_TIME, gradeLabel(words = true, times = true, symbols = symbols))
+            assertEquals(GradeLabel.WORD, gradeLabel(words = true, times = false, symbols = symbols))
+            assertEquals(GradeLabel.TIME, gradeLabel(words = false, times = true, symbols = symbols))
+        }
+        assertEquals(GradeLabel.SYMBOL, gradeLabel(words = false, times = false, symbols = true))
+        assertEquals(GradeLabel.NONE, gradeLabel(words = false, times = false, symbols = false))
+    }
+
+    @Test fun `symbols are on by default and can only be set where they show`() {
+        val s = AppSettings()
+        assertTrue(s.showButtonSymbols)
+        assertFalse(s.symbolsApply)
+        assertFalse(s.copy(showButtonLabels = false).symbolsApply)
+        assertFalse(s.copy(showIntervals = false).symbolsApply)
+        assertTrue(s.copy(showButtonLabels = false, showIntervals = false).symbolsApply)
+    }
+
+    @Test fun `the debug extra for the buttons' text names everything that stays`() {
+        val s = AppSettings()
+        assertEquals(s.copy(showButtonSymbols = false), s.withDebugExtras(null, null, null, buttonText = "words,times"))
+        assertEquals(s.copy(showButtonLabels = false, showIntervals = false), s.withDebugExtras(null, null, null, buttonText = "symbols"))
+        assertEquals(
+            s.copy(showButtonLabels = false, showIntervals = false, showButtonSymbols = false),
+            s.withDebugExtras(null, null, null, buttonText = "none"),
+        )
+    }
+
     @Test fun `a fading bar only looks different`() {
         val s = AppSettings()
         assertEquals(0, s.gradeBarFade)

@@ -273,6 +273,9 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                 }
                 item { Toggle(R.string.set_button_labels, s.showButtonLabels) { v -> store.update { it.copy(showButtonLabels = v) } } }
                 item { Toggle(R.string.set_intervals, s.showIntervals) { v -> store.update { it.copy(showIntervals = v) } } }
+                if (s.symbolsApply) {
+                    item { Toggle(R.string.set_button_symbols, s.showButtonSymbols) { v -> store.update { it.copy(showButtonSymbols = v) } } }
+                }
                 item { ChoiceRow(ratedNoteChoice, s, onNavigate) }
                 item { ChoiceRow(swipeLeftChoice, s, onNavigate) }
                 item { ChoiceRow(swipeRightChoice, s, onNavigate) }

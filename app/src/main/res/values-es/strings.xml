@@ -153,6 +153,7 @@
     <string name="page_decks_summary">Leyenda, mazos vacíos, salir</string>
     <string name="set_scrollbar">Barra en tarjetas largas</string>
     <string name="set_button_labels">Palabras en botones</string>
+    <string name="set_button_symbols">Símbolos en botones</string>
     <string name="set_legend">Leyenda sobre los mazos</string>
     <string name="open_failed">No se pudo abrir la colección</string>
     <string name="load_failed">No se pudo cargar la tarjeta</string>

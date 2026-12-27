@@ -629,6 +629,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             GradeBar(
                 settings.gradeButtons, gradeBar, current.intervals,
                 showLabels = settings.showButtonLabels, showIntervals = settings.showIntervals,
+                showSymbols = settings.showButtonSymbols,
                 pressed = pressedGrade, enabled = !session.busy, transparency = settings.gradeTransparency,
             ) { rateByButton(current, it) }
         }

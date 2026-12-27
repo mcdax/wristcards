@@ -24,6 +24,11 @@ class SettingsStorageTest {
         }
     }
 
+    @Test fun `what is on the buttons is kept`() {
+        val s = AppSettings(showButtonLabels = false, showIntervals = false, showButtonSymbols = false)
+        assertEquals(s, MapPreferences().also { writeSettings(it, s) }.let(::readSettings))
+    }
+
     @Test fun `an unknown style and values out of range are put right`() {
         val s = readSettings(MapPreferences("gradeStyle" to "SQUARE", "roundButtonSize" to 999, "roundButtonDistance" to -5, "roundButtonTapExtra" to 99,
             "gradeBarTransparency" to -1, "gradeBarFade" to 101, "roundButtonTransparency" to 101))

@@ -157,6 +157,7 @@
     <string name="page_decks_summary">Legenda, puste talie, wyjście</string>
     <string name="set_scrollbar">Pasek przy długich kartach</string>
     <string name="set_button_labels">Słowa na przyciskach</string>
+    <string name="set_button_symbols">Symbole na przyciskach</string>
     <string name="set_legend">Legenda nad taliami</string>
     <string name="open_failed">Nie można otworzyć kolekcji</string>
     <string name="load_failed">Nie można wczytać karty</string>

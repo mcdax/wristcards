@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
         // rating bar that way until the app is closed, without storing it (withDebugExtras). --ez roundButtons true shows
         // the round buttons instead, --ei roundSize 40, --ei roundDistance 4 and --ei roundTapExtra 4 how,
         // --ei transparency 50 lets the card show through either, and --ei barFade 80 lets the bar's colour run out inwards.
+        // --es buttonText words,times (or symbols, or none) sets what is on the buttons.
         if (debugIntent != null) {
             SettingsStore.get(this).preview {
                 fun number(extra: String) = debugIntent.getIntExtra(extra, -1).takeIf { n -> n >= 0 }
@@ -96,6 +97,7 @@ class MainActivity : ComponentActivity() {
                     roundTapExtra = number("roundTapExtra"),
                     transparency = number("transparency"),
                     fade = number("barFade"),
+                    buttonText = debugIntent.getStringExtra("buttonText"),
                 )
             }
         }

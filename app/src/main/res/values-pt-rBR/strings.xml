@@ -153,6 +153,7 @@
     <string name="page_decks_summary">Legenda, baralhos vazios, sair</string>
     <string name="set_scrollbar">Barra em cartões longos</string>
     <string name="set_button_labels">Palavras nos botões</string>
+    <string name="set_button_symbols">Símbolos nos botões</string>
     <string name="set_legend">Legenda acima dos baralhos</string>
     <string name="open_failed">Não foi possível abrir a coleção</string>
     <string name="load_failed">Não foi possível carregar o cartão</string>

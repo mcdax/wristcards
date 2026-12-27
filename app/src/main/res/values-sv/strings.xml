@@ -151,6 +151,7 @@
     <string name="page_decks_summary">Förklaring, tomma lekar, avsluta</string>
     <string name="set_scrollbar">Rullningslist på långa kort</string>
     <string name="set_button_labels">Ord på knapparna</string>
+    <string name="set_button_symbols">Symboler på knapparna</string>
     <string name="set_legend">Förklaring ovanför lekar</string>
     <string name="open_failed">Samlingen kunde inte öppnas</string>
     <string name="load_failed">Kortet kunde inte laddas</string>

@@ -157,6 +157,7 @@
     <string name="page_decks_summary">Легенда, пустые колоды, выход</string>
     <string name="set_scrollbar">Полоса на длинных карточках</string>
     <string name="set_button_labels">Слова на кнопках</string>
+    <string name="set_button_symbols">Символы на кнопках</string>
     <string name="set_legend">Легенда над колодами</string>
     <string name="open_failed">Не удалось открыть коллекцию</string>
     <string name="load_failed">Не удалось загрузить карточку</string>
