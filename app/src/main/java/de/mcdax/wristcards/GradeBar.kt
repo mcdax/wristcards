@@ -717,6 +717,13 @@ internal fun gradeLabel(words: Boolean, times: Boolean, symbols: Boolean): Grade
     else -> GradeLabel.NONE
 }
 
+/** These settings with [label] on the buttons, the counterpart of [gradeLabel]. */
+internal fun AppSettings.withGradeLabel(label: GradeLabel): AppSettings = copy(
+    showButtonLabels = label == GradeLabel.WORD_AND_TIME || label == GradeLabel.WORD,
+    showIntervals = label == GradeLabel.WORD_AND_TIME || label == GradeLabel.TIME,
+    showButtonSymbols = label != GradeLabel.NONE,
+)
+
 /** One line of a button's label. */
 private class LabelLine(val text: String, val style: TextStyle)
 

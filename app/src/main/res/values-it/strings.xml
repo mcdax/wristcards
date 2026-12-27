@@ -61,7 +61,6 @@
     <string name="buttons_position">Posizione %1$d</string>
     <string name="buttons_all_off">Disattiva tutti</string>
     <string name="cannot_rate">Così non puoi valutare: non ci sono pulsanti e né lo scorrimento né il doppio tocco valutano.</string>
-    <string name="set_intervals">Mostra intervalli</string>
     <string name="set_keep_screen_on">Schermo sempre acceso</string>
     <string name="set_lock_orientation">Blocca orientamento</string>
     <string name="set_hide_status_bar">Nascondi barra di stato</string>
@@ -152,8 +151,12 @@
     <string name="page_sync_summary">Account, media, rete</string>
     <string name="page_decks_summary">Legenda, mazzi vuoti, uscita</string>
     <string name="set_scrollbar">Barra su carte lunghe</string>
-    <string name="set_button_labels">Parole sui pulsanti</string>
-    <string name="set_button_symbols">Simboli sui pulsanti</string>
+    <string name="set_button_labels">Testo dei pulsanti</string>
+    <string name="labels_words_times">Parole e tempi</string>
+    <string name="labels_words">Solo parole</string>
+    <string name="labels_times">Solo tempi</string>
+    <string name="labels_symbols">Simboli</string>
+    <string name="labels_none">Solo colori</string>
     <string name="set_legend">Legenda sopra i mazzi</string>
     <string name="open_failed">Impossibile aprire la raccolta</string>
     <string name="load_failed">Impossibile caricare la carta</string>

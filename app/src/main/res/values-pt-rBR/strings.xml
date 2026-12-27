@@ -61,7 +61,6 @@
     <string name="buttons_position">Posição %1$d</string>
     <string name="buttons_all_off">Desligar todos</string>
     <string name="cannot_rate">Assim não é possível avaliar: não há botões, e nem deslizar nem o toque duplo avaliam.</string>
-    <string name="set_intervals">Mostrar intervalos</string>
     <string name="set_keep_screen_on">Manter tela ligada</string>
     <string name="set_lock_orientation">Bloquear orientação</string>
     <string name="set_hide_status_bar">Ocultar barra de status</string>
@@ -152,8 +151,12 @@
     <string name="page_sync_summary">Conta, mídia, celular</string>
     <string name="page_decks_summary">Legenda, baralhos vazios, sair</string>
     <string name="set_scrollbar">Barra em cartões longos</string>
-    <string name="set_button_labels">Palavras nos botões</string>
-    <string name="set_button_symbols">Símbolos nos botões</string>
+    <string name="set_button_labels">Texto dos botões</string>
+    <string name="labels_words_times">Palavras e tempos</string>
+    <string name="labels_words">Só palavras</string>
+    <string name="labels_times">Só tempos</string>
+    <string name="labels_symbols">Símbolos</string>
+    <string name="labels_none">Só cores</string>
     <string name="set_legend">Legenda acima dos baralhos</string>
     <string name="open_failed">Não foi possível abrir a coleção</string>
     <string name="load_failed">Não foi possível carregar o cartão</string>

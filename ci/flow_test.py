@@ -1231,6 +1231,20 @@ def round_button_settings():
             raise Failure(f"the buttons did not change with their style; Good is still at {bar[2]}")
         sh("input keyevent BACK")
         absent(r"^Fade inwards$", seconds=1)
+        # What is on the buttons is one choice; screen readers get word and time whatever is drawn.
+        for option, word, time_, symbol in (("Times only", "false", "true", "true"), ("Colors only", "false", "false", "false"),
+                                            ("Words and times", "true", "true", "true")):
+            open_settings(r"^Rating$")
+            tap(scroll_to(r"^Button labels$"))
+            wait_for(r"^Good, ")
+            # The page opens at the chosen row, and scroll_to looks for a hidden row further down only.
+            for _ in range(3):
+                sh(f"input swipe {SIZE // 2} {SIZE // 4} {SIZE // 2} {int(SIZE * 0.6)} 300")
+            tap(scroll_to(f"^{option}$", band=above_buttons))
+            for key, value in (("showButtonLabels", word), ("showIntervals", time_), ("showButtonSymbols", symbol)):
+                expect_stored(f'name="{key}" value="{value}"')
+            wait_for(r"^Good, ")
+        sh("input keyevent BACK")
         for row, unit, first, less, more, key in (
                 (r"^Button size$", "", 40, "Smaller", "Larger", "roundButtonSize"),
                 (r"^Distance to edge$", "", 4, "Smaller", "Larger", "roundButtonDistance"),

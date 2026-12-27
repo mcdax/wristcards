@@ -61,7 +61,6 @@
     <string name="buttons_position">Pozycja %1$d</string>
     <string name="buttons_all_off">Wyłącz wszystkie</string>
     <string name="cannot_rate">Tak nie da się oceniać: nie ma przycisków, a przesunięcie i podwójne dotknięcie nie oceniają.</string>
-    <string name="set_intervals">Pokaż interwały</string>
     <string name="set_keep_screen_on">Nie wygaszaj ekranu</string>
     <string name="set_lock_orientation">Zablokuj orientację</string>
     <string name="set_hide_status_bar">Ukryj pasek stanu</string>
@@ -156,8 +155,12 @@
     <string name="page_sync_summary">Konto, media, komórkowe</string>
     <string name="page_decks_summary">Legenda, puste talie, wyjście</string>
     <string name="set_scrollbar">Pasek przy długich kartach</string>
-    <string name="set_button_labels">Słowa na przyciskach</string>
-    <string name="set_button_symbols">Symbole na przyciskach</string>
+    <string name="set_button_labels">Opis przycisków</string>
+    <string name="labels_words_times">Słowa i czasy</string>
+    <string name="labels_words">Tylko słowa</string>
+    <string name="labels_times">Tylko czasy</string>
+    <string name="labels_symbols">Symbole</string>
+    <string name="labels_none">Tylko kolory</string>
     <string name="set_legend">Legenda nad taliami</string>
     <string name="open_failed">Nie można otworzyć kolekcji</string>
     <string name="load_failed">Nie można wczytać karty</string>

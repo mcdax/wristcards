@@ -115,22 +115,52 @@ internal val GradeStyle.label: Int
         GradeStyle.ROUND -> R.string.style_round
     }
 
-/** Bar or round buttons. Unlike other choices the page stays open: the buttons below change at once. */
+/** Bar or round buttons. */
 @Composable
-internal fun GradeStyleScreen() {
+internal fun GradeStyleScreen() = PreviewChoiceScreen(
+    R.string.set_button_style, GradeStyle.entries, { it.label }, get = { it.gradeStyle }, set = { s, v -> s.copy(gradeStyle = v) },
+)
+
+/** Names of what can be on the buttons. */
+internal val GradeLabel.label: Int
+    @StringRes get() = when (this) {
+        GradeLabel.WORD_AND_TIME -> R.string.labels_words_times
+        GradeLabel.WORD -> R.string.labels_words
+        GradeLabel.TIME -> R.string.labels_times
+        GradeLabel.SYMBOL -> R.string.labels_symbols
+        GradeLabel.NONE -> R.string.labels_none
+    }
+
+/** What is on the buttons: words, times, both, symbols or only the colours. */
+@Composable
+internal fun GradeLabelScreen() = PreviewChoiceScreen(
+    R.string.set_button_labels, GradeLabel.entries, { it.label }, get = { it.gradeLabel }, set = { s, v -> s.withGradeLabel(v) },
+)
+
+/** One of [options]. Unlike other choices the page stays open: the buttons below change at once. */
+@Composable
+private fun <T : Enum<T>> PreviewChoiceScreen(
+    @StringRes title: Int,
+    options: List<T>,
+    label: (T) -> Int,
+    get: (AppSettings) -> T,
+    set: (AppSettings, T) -> AppSettings,
+) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
     val s by store.flow.collectAsState()
-    PreviewList(s) {
-        item { Header(R.string.set_button_style) }
-        items(GradeStyle.entries, key = { it.name }) { style ->
+    // Opens at the chosen row, which could lie below the buttons otherwise; the first one is in view below the title.
+    val start = remember { options.indexOf(get(s)).let { if (it == 0) 0 else it + 1 } }
+    PreviewList(s, start) {
+        item { Header(title) }
+        items(options, key = { it.name }) { option ->
             RadioButton(
-                selected = s.gradeStyle == style,
-                onSelect = { store.update { it.copy(gradeStyle = style) } },
+                selected = get(s) == option,
+                onSelect = { store.update { set(it, option) } },
                 colors = radioColors(),
                 modifier = itemModifier().fillMaxWidth(),
                 transformation = itemTransformation(),
-                label = { Text(stringResource(style.label)) },
+                label = { Text(stringResource(label(option))) },
             )
         }
     }
@@ -138,14 +168,14 @@ internal fun GradeStyleScreen() {
 
 /** A settings list that scrolls behind the real rating buttons. */
 @Composable
-private fun PreviewList(s: AppSettings, content: TransformingLazyColumnScope.() -> Unit) {
+private fun PreviewList(s: AppSettings, start: Int = 0, content: TransformingLazyColumnScope.() -> Unit) {
     val c = LocalAnkiColors.current
     val spec = gradeBarSpec(s)
     val pressed = rememberPressedGrade()
     val barHeight = gradeBarClearance(spec)
     // The preview takes the taps on it, so none reaches a switch hidden behind the bar.
     Box(Modifier.fillMaxSize().gradeBarTaps(spec, enabled = true, pressed) {}) {
-        SettingsList {
+        SettingsList(start) {
             content()
             // The last row can be scrolled above the bar.
             if (spec.count > 0) item { Spacer(Modifier.height(barHeight)) }

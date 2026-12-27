@@ -82,6 +82,7 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
             SettingsPage.TAPAREA -> GradeTapExtraScreen()
             SettingsPage.FADE -> GradeBarFadeScreen()
             SettingsPage.STYLE -> GradeStyleScreen()
+            SettingsPage.LABELS -> GradeLabelScreen()
             SettingsPage.ROUNDSIZE -> RoundButtonSizeScreen()
             SettingsPage.ROUNDDISTANCE -> RoundButtonDistanceScreen()
             SettingsPage.ROUNDTAPAREA -> RoundButtonTapExtraScreen()
@@ -166,6 +167,7 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     TAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
     FADE(R.string.set_bar_fading, R.string.page_rating_summary),
     STYLE(R.string.set_button_style, R.string.page_rating_summary),
+    LABELS(R.string.set_button_labels, R.string.page_rating_summary),
     ROUNDSIZE(R.string.set_round_size, R.string.page_rating_summary),
     ROUNDDISTANCE(R.string.set_round_distance, R.string.page_rating_summary),
     ROUNDTAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
@@ -175,7 +177,7 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
 private val barPages = listOf(
     SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA, SettingsPage.FADE,
     SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
-    SettingsPage.TRANSPARENCY,
+    SettingsPage.TRANSPARENCY, SettingsPage.LABELS,
 )
 
 /** The pages reached from another submenu than the overview, with that submenu. */
@@ -228,6 +230,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                 if (!s.canRate) item { Warning(R.string.cannot_rate) }
                 if (s.gradeButtons.isNotEmpty()) {
                     item { NavRow(R.string.set_button_style, stringResource(s.gradeStyle.label)) { onNavigate("settings/page/${SettingsPage.STYLE.name}") } }
+                    item { NavRow(R.string.set_button_labels, stringResource(s.gradeLabel.label)) { onNavigate("settings/page/${SettingsPage.LABELS.name}") } }
                     // Only what the chosen style has.
                     when (s.gradeStyle) {
                         GradeStyle.BAR -> {
@@ -271,11 +274,6 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                         }
                     }
                 }
-                item { Toggle(R.string.set_button_labels, s.showButtonLabels) { v -> store.update { it.copy(showButtonLabels = v) } } }
-                item { Toggle(R.string.set_intervals, s.showIntervals) { v -> store.update { it.copy(showIntervals = v) } } }
-                if (s.symbolsApply) {
-                    item { Toggle(R.string.set_button_symbols, s.showButtonSymbols) { v -> store.update { it.copy(showButtonSymbols = v) } } }
-                }
                 item { ChoiceRow(ratedNoteChoice, s, onNavigate) }
                 item { ChoiceRow(swipeLeftChoice, s, onNavigate) }
                 item { ChoiceRow(swipeRightChoice, s, onNavigate) }
@@ -288,7 +286,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
             // Screens of their own, see settingsGraph.
             SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA, SettingsPage.FADE,
             SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
-            SettingsPage.TRANSPARENCY -> Unit
+            SettingsPage.TRANSPARENCY, SettingsPage.LABELS -> Unit
 
             SettingsPage.SOUND -> {
                 item { ChoiceRow(audioOutputChoice, s, onNavigate) }
@@ -493,10 +491,10 @@ private fun TransformingLazyColumnItemScope.ShowTipsAgain() {
 /** Width of the sign-in/sign-out buttons relative to the list width. */
 private const val ACCOUNT_BUTTON_WIDTH = 0.85f
 
-/** Common frame for all settings pages: round list with crown and scroll indicator (RoundList.kt). */
+/** Common frame for all settings pages: round list with crown and scroll indicator (RoundList.kt), opened at item [start]. */
 @Composable
-internal fun SettingsList(content: TransformingLazyColumnScope.() -> Unit) {
-    RoundList(rememberTransformingLazyColumnState(), content = content)
+internal fun SettingsList(start: Int = 0, content: TransformingLazyColumnScope.() -> Unit) {
+    RoundList(rememberTransformingLazyColumnState(initialAnchorItemIndex = start), content = content)
 }
 
 @Composable

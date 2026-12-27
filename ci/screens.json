@@ -593,7 +593,7 @@
       "group": "settings",
       "route": "settings/page/RATING",
       "extras": "--ez roundButtons true",
-      "expect": "^Distance to edge$",
+      "expect": "^Button size$",
       "steps": [
         [
           "swipe",
@@ -610,6 +610,22 @@
       "group": "settings",
       "route": "settings/page/STYLE",
       "expect": "^Edge bar$",
+      "steps": []
+    },
+    {
+      "name": "button labels symbols",
+      "group": "settings",
+      "route": "settings/page/LABELS",
+      "extras": "--es buttonText symbols",
+      "expect": "^Good, ",
+      "steps": []
+    },
+    {
+      "name": "button labels colors only round",
+      "group": "settings",
+      "route": "settings/page/LABELS",
+      "extras": "--es buttonText none --ez roundButtons true",
+      "expect": "^Good, ",
       "steps": []
     },
     {
@@ -924,19 +940,6 @@
       "group": "study",
       "deck": "Physics",
       "extras": "--ei barHeight 24",
-      "steps": [
-        [
-          "tap",
-          0.5,
-          0.4
-        ]
-      ]
-    },
-    {
-      "name": "answer bar 35 dp",
-      "group": "study",
-      "deck": "Physics",
-      "extras": "--ei barHeight 35",
       "steps": [
         [
           "tap",

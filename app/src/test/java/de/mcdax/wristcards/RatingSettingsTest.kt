@@ -96,13 +96,12 @@ class RatingSettingsTest {
         assertEquals(GradeLabel.NONE, gradeLabel(words = false, times = false, symbols = false))
     }
 
-    @Test fun `symbols are on by default and can only be set where they show`() {
-        val s = AppSettings()
-        assertTrue(s.showButtonSymbols)
-        assertFalse(s.symbolsApply)
-        assertFalse(s.copy(showButtonLabels = false).symbolsApply)
-        assertFalse(s.copy(showIntervals = false).symbolsApply)
-        assertTrue(s.copy(showButtonLabels = false, showIntervals = false).symbolsApply)
+    @Test fun `every choice of what is on the buttons is kept, whatever was chosen before`() {
+        assertEquals(GradeLabel.WORD_AND_TIME, AppSettings().gradeLabel)
+        for (before in GradeLabel.entries) for (label in GradeLabel.entries) {
+            assertEquals(label, AppSettings().withGradeLabel(before).withGradeLabel(label).gradeLabel)
+        }
+        assertEquals(AppSettings(), AppSettings().withGradeLabel(GradeLabel.WORD_AND_TIME))
     }
 
     @Test fun `the debug extra for the buttons' text names everything that stays`() {
