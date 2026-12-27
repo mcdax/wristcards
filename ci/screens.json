@@ -613,6 +613,29 @@
       "steps": []
     },
     {
+      "name": "button labels words and times",
+      "group": "settings",
+      "route": "settings/page/LABELS",
+      "expect": "^Good, ",
+      "steps": []
+    },
+    {
+      "name": "button labels symbols",
+      "group": "settings",
+      "route": "settings/page/LABELS",
+      "extras": "--es buttonText symbols",
+      "expect": "^Good, ",
+      "steps": []
+    },
+    {
+      "name": "button labels colors only round",
+      "group": "settings",
+      "route": "settings/page/LABELS",
+      "extras": "--es buttonText none --ez roundButtons true",
+      "expect": "^Good, ",
+      "steps": []
+    },
+    {
       "name": "bar fade 40",
       "group": "settings",
       "route": "settings/page/FADE",

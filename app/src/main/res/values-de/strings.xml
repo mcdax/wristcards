@@ -61,7 +61,6 @@
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">Alle aus</string>
     <string name="cannot_rate">So kannst du nicht bewerten: Es gibt keine Knöpfe, und weder Wischen noch Doppeltippen bewertet.</string>
-    <string name="set_intervals">Nächste Wiederholung auf Knöpfen</string>
     <string name="set_keep_screen_on">Bildschirm anlassen</string>
     <string name="set_lock_orientation">Ausrichtung sperren</string>
     <string name="set_hide_status_bar">Statusleiste ausblenden</string>
@@ -150,8 +149,12 @@
     <string name="page_sync_summary">Konto, Medien, Mobilfunk</string>
     <string name="page_decks_summary">Legende, leere Decks, Beenden</string>
     <string name="set_scrollbar">Scrollbalken bei langen Karten</string>
-    <string name="set_button_labels">Wörter auf den Knöpfen</string>
-    <string name="set_button_symbols">Symbole auf den Knöpfen</string>
+    <string name="set_button_labels">Knopfbeschriftung</string>
+    <string name="labels_words_times">Wörter und Zeiten</string>
+    <string name="labels_words">Nur Wörter</string>
+    <string name="labels_times">Nur Zeiten</string>
+    <string name="labels_symbols">Symbole</string>
+    <string name="labels_none">Nur Farben</string>
     <string name="set_legend">Legende über den Decks</string>
     <string name="open_failed">Sammlung konnte nicht geöffnet werden</string>
     <string name="load_failed">Karte konnte nicht geladen werden</string>

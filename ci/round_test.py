@@ -86,6 +86,7 @@ SCREENS = [
     {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
     # The round buttons, also where they touch the edge (the largest always do), and their drawn tap area.
     round_settings("button style", "STYLE"),
+    round_settings("button labels", "LABELS"),
     round_settings("round button size", "ROUNDSIZE", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
     round_settings("round button distance", "ROUNDDISTANCE", "--ei roundDistance 0", at_edge=True),
     round_settings("round tap area", "ROUNDTAPAREA", "--ei roundSize 60 --ei roundDistance 0 --ei roundTapExtra 24", at_edge=True),

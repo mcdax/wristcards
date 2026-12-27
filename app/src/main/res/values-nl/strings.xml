@@ -61,7 +61,6 @@
     <string name="buttons_position">Positie %1$d</string>
     <string name="buttons_all_off">Alles uit</string>
     <string name="cannot_rate">Zo kun je niet beoordelen: er zijn geen knoppen, en vegen en dubbeltikken beoordelen ook niet.</string>
-    <string name="set_intervals">Intervallen tonen</string>
     <string name="set_keep_screen_on">Scherm aanhouden</string>
     <string name="set_lock_orientation">Oriëntatie vergrendelen</string>
     <string name="set_hide_status_bar">Statusbalk verbergen</string>
@@ -150,8 +149,12 @@
     <string name="page_sync_summary">Account, media, mobiel</string>
     <string name="page_decks_summary">Legenda, lege stapels, afsluiten</string>
     <string name="set_scrollbar">Schuifbalk bij lange kaarten</string>
-    <string name="set_button_labels">Woorden op knoppen</string>
-    <string name="set_button_symbols">Symbolen op knoppen</string>
+    <string name="set_button_labels">Tekst op knoppen</string>
+    <string name="labels_words_times">Woorden en tijden</string>
+    <string name="labels_words">Alleen woorden</string>
+    <string name="labels_times">Alleen tijden</string>
+    <string name="labels_symbols">Symbolen</string>
+    <string name="labels_none">Alleen kleuren</string>
     <string name="set_legend">Legenda boven stapels</string>
     <string name="open_failed">Collectie kon niet worden geopend</string>
     <string name="load_failed">Kaart kon niet worden geladen</string>

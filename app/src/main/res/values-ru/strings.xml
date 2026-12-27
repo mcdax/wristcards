@@ -61,7 +61,6 @@
     <string name="buttons_position">Позиция %1$d</string>
     <string name="buttons_all_off">Выключить все</string>
     <string name="cannot_rate">Так оценивать нельзя: кнопок нет, а свайпы и двойное нажатие не ставят оценку.</string>
-    <string name="set_intervals">Показывать интервалы</string>
     <string name="set_keep_screen_on">Не гасить экран</string>
     <string name="set_lock_orientation">Фиксировать ориентацию</string>
     <string name="set_hide_status_bar">Скрыть строку состояния</string>
@@ -156,8 +155,12 @@
     <string name="page_sync_summary">Аккаунт, медиа, сеть</string>
     <string name="page_decks_summary">Легенда, пустые колоды, выход</string>
     <string name="set_scrollbar">Полоса на длинных карточках</string>
-    <string name="set_button_labels">Слова на кнопках</string>
-    <string name="set_button_symbols">Символы на кнопках</string>
+    <string name="set_button_labels">Подписи кнопок</string>
+    <string name="labels_words_times">Слова и время</string>
+    <string name="labels_words">Только слова</string>
+    <string name="labels_times">Только время</string>
+    <string name="labels_symbols">Символы</string>
+    <string name="labels_none">Только цвета</string>
     <string name="set_legend">Легенда над колодами</string>
     <string name="open_failed">Не удалось открыть коллекцию</string>
     <string name="load_failed">Не удалось загрузить карточку</string>

@@ -61,7 +61,6 @@
     <string name="buttons_position">Konum %1$d</string>
     <string name="buttons_all_off">Tümünü kapat</string>
     <string name="cannot_rate">Bu şekilde puan veremezsiniz: düğme yok, kaydırma ve çift dokunma da puanlamıyor.</string>
-    <string name="set_intervals">Aralıkları göster</string>
     <string name="set_keep_screen_on">Ekranı açık tut</string>
     <string name="set_lock_orientation">Yönü kilitle</string>
     <string name="set_hide_status_bar">Durum çubuğunu gizle</string>
@@ -150,8 +149,12 @@
     <string name="page_sync_summary">Hesap, medya, hücresel</string>
     <string name="page_decks_summary">Açıklama, boş desteler, çıkış</string>
     <string name="set_scrollbar">Uzun kartlarda kaydırma çubuğu</string>
-    <string name="set_button_labels">Düğmelerde kelimeler</string>
-    <string name="set_button_symbols">Düğmelerde simgeler</string>
+    <string name="set_button_labels">Düğme yazıları</string>
+    <string name="labels_words_times">Kelimeler ve süreler</string>
+    <string name="labels_words">Yalnızca kelimeler</string>
+    <string name="labels_times">Yalnızca süreler</string>
+    <string name="labels_symbols">Simgeler</string>
+    <string name="labels_none">Yalnızca renkler</string>
     <string name="set_legend">Destelerin üstünde açıklama</string>
     <string name="open_failed">Koleksiyon açılamadı</string>
     <string name="load_failed">Kart yüklenemedi</string>

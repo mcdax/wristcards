@@ -73,7 +73,6 @@
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">All off</string>
     <string name="cannot_rate">You can\'t rate like this: there are no buttons, and neither swiping nor double tapping rates.</string>
-    <string name="set_intervals">Show next review on buttons</string>
     <string name="set_keep_screen_on">Keep screen on</string>
     <string name="set_lock_orientation">Lock orientation</string>
     <string name="set_hide_status_bar">Hide status bar</string>
@@ -162,8 +161,13 @@
     <string name="page_sync_summary">Account, media, cellular</string>
     <string name="page_decks_summary">Legend, empty decks, exit</string>
     <string name="set_scrollbar">Scrollbar on long cards</string>
-    <string name="set_button_labels">Words on buttons</string>
-    <string name="set_button_symbols">Symbols on buttons</string>
+    <!-- What is on the rating buttons, as a choice; times = when the card comes back, e.g. 10m or 5d -->
+    <string name="set_button_labels">Button labels</string>
+    <string name="labels_words_times">Words and times</string>
+    <string name="labels_words">Words only</string>
+    <string name="labels_times">Times only</string>
+    <string name="labels_symbols">Symbols</string>
+    <string name="labels_none">Colors only</string>
     <string name="set_legend">Legend above decks</string>
     <string name="open_failed">Could not open the collection</string>
     <string name="load_failed">Card could not be loaded</string>

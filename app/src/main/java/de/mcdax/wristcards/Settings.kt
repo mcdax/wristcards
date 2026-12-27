@@ -118,8 +118,8 @@ data class AppSettings(
     val toggledDecks: Set<Long> = emptySet(),
 ) {
     val manualSyncOnly: Boolean get() = !syncOnOpen && !syncOnDeckExit && !backgroundSync
-    /** Whether the setting for symbols matters: they only stand in for words and times. */
-    val symbolsApply: Boolean get() = !showButtonLabels && !showIntervals
+    /** What is on the rating buttons; stored as the three switches it was before it became one choice. */
+    internal val gradeLabel: GradeLabel get() = gradeLabel(showButtonLabels, showIntervals, showButtonSymbols)
     val swipeToRate: Boolean get() = swipeLeft != SwipeAction.NONE || swipeRight != SwipeAction.NONE
     /** Whether anything on the answer side gives a rating (TalkBack always can, see ReviewScreen). */
     val canRate: Boolean get() = gradeButtons.isNotEmpty() || swipeToRate || doubleTap != SwipeAction.NONE

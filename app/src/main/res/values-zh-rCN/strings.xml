@@ -61,7 +61,6 @@
     <string name="buttons_position">位置 %1$d</string>
     <string name="buttons_all_off">全部关闭</string>
     <string name="cannot_rate">这样无法评分：没有按钮，滑动和双击也不会评分。</string>
-    <string name="set_intervals">显示间隔</string>
     <string name="set_keep_screen_on">保持屏幕常亮</string>
     <string name="set_lock_orientation">锁定屏幕方向</string>
     <string name="set_hide_status_bar">隐藏状态栏</string>
@@ -147,8 +146,12 @@
     <string name="page_sync_summary">账户、媒体、移动网络</string>
     <string name="page_decks_summary">图例、空牌组、退出</string>
     <string name="set_scrollbar">长卡片显示滚动条</string>
-    <string name="set_button_labels">按钮显示文字</string>
-    <string name="set_button_symbols">按钮显示符号</string>
+    <string name="set_button_labels">按钮标签</string>
+    <string name="labels_words_times">文字和间隔</string>
+    <string name="labels_words">仅文字</string>
+    <string name="labels_times">仅间隔</string>
+    <string name="labels_symbols">符号</string>
+    <string name="labels_none">仅颜色</string>
     <string name="set_legend">牌组上方显示图例</string>
     <string name="open_failed">无法打开收藏</string>
     <string name="load_failed">无法加载卡片</string>
