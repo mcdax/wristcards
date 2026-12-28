@@ -239,6 +239,47 @@ class GradeBarTest {
         }
     }
 
+    private val words = listOf("Easy", "Again", "Schwer", "Повторить")
+
+    @Test fun `bent labels stay inside their button at every size, count and font size`() {
+        for (bar in bars().filter { it.bendsLabels }) for (fontScale in listOf(1f, 1.3f)) for (word in words) for (i in 0 until bar.count) {
+            val lines = label(word, fontScale)
+            val scale = bar.arcLabelScale(i, lines, 1.5f)
+            assertTrue("${bar.name} $word", scale > 0.2f)
+            for ((arc, line) in bar.arcLines(i, lines, scale).zip(lines)) {
+                val reach = Math.toDegrees((line.width * scale / 2 / arc.middle).toDouble()).toFloat()
+                for (r in listOf(arc.top, arc.bottom)) for (turn in listOf(-reach, 0f, reach)) {
+                    val p = bar.at(arc.angle + turn, bar.width / 2 - r)
+                    assertTrue("${bar.name} $word", bar.drawnAt(p.x, p.y))
+                    assertEquals("${bar.name} $word", i, bar.hit(p))
+                    assertTrue("${bar.name} $word", r <= bar.width / 2 * GRADE_CONTENT_REACH)
+                }
+            }
+        }
+    }
+
+    // On the thickest bar of a small watch the outer words lose a little to the rounded ends, the inner ones gain more.
+    @Test fun `the smallest label of a bar does not shrink by being bent`() {
+        for (size in roundSizes) for (h in heights) for (word in words) {
+            val bar = bar(size, size, true, 4, h)
+            val lines = label(word, 1f)
+            val upright = (0..3).minOf { bar.labelScale(it, lines, 1.5f) }
+            val bent = (0..3).minOf { bar.arcLabelScale(it, lines, 1.5f) }
+            assertTrue("${bar.name} $word: $bent < $upright", bent >= upright - 0.011f)
+        }
+    }
+
+    @Test fun `only the ring of a round display bends its labels`() {
+        assertTrue(bar(192f, 192f, true, 4, 35).bendsLabels)
+        assertTrue(!bar(180f, 180f, false, 4, 35).bendsLabels)
+    }
+
+    @Test fun `a label is split into letters, accents stay with theirs`() {
+        assertEquals(listOf(0..0, 1..1, 2..2), letters("<1m"))
+        assertEquals(listOf(0..0, 1..2, 3..3), letters("be\u0301a"))
+        assertEquals(emptyList<IntRange>(), letters(""))
+    }
+
     @Test fun `labels are readable at the default height`() {
         for (size in roundSizes) for (i in 0..3) {
             val scale = bar(size, size, true, 4, 35).labelScale(i, label("Again", 1f), 1.5f)

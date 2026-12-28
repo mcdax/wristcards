@@ -593,10 +593,11 @@ private fun TransformingLazyColumnItemScope.Field(
 ) {
     val c = LocalAnkiColors.current
     // Only as small as the round edge requires: a shrunken field makes the value hard to read.
-    val t = itemTransformation(wearShrink = false)
-    val shape = RoundedCornerShape(15.dp)
+    val corner = 15.dp
+    val t = itemTransformation(wearShrink = false, corner = corner)
+    val shape = RoundedCornerShape(corner)
     // Label and field shrink together towards the round edge.
-    androidx.compose.foundation.layout.Column(itemModifier(wearShrink = false).fillMaxWidth().transformedContainer(t)) {
+    androidx.compose.foundation.layout.Column(itemModifier(wearShrink = false, corner = corner).fillMaxWidth().transformedContainer(t)) {
         Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.transformedContent(t).padding(start = 12.dp, bottom = 2.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
