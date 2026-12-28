@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo of docs/icon.svg as a vector, for the splash screen and inside the app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:pathData="M0 256a256 256 0 1 1 512 0a256 256 0 1 1 -512 0z"
+        android:fillColor="#C9CED8" />
+    <path
+        android:pathData="M256 256L512.00 256.00A256 256 0 0 1 437.02 437.02z"
+        android:fillColor="#2B8CFF" />
+    <path
+        android:pathData="M256 256L437.02 437.02A256 256 0 0 1 256.00 512.00z"
+        android:fillColor="#1FC85F" />
+    <path
+        android:pathData="M256 256L256.00 512.00A256 256 0 0 1 74.98 437.02z"
+        android:fillColor="#FFB300" />
+    <path
+        android:pathData="M256 256L74.98 437.02A256 256 0 0 1 0.00 256.00z"
+        android:fillColor="#FF4242" />
+    <path
+        android:pathData="M256 256L512.00 256.00"
+        android:strokeColor="#12141A"
+        android:strokeWidth="10" />
+    <path
+        android:pathData="M256 256L437.02 437.02"
+        android:strokeColor="#12141A"
+        android:strokeWidth="10" />
+    <path
+        android:pathData="M256 256L256.00 512.00"
+        android:strokeColor="#12141A"
+        android:strokeWidth="10" />
+    <path
+        android:pathData="M256 256L74.98 437.02"
+        android:strokeColor="#12141A"
+        android:strokeWidth="10" />
+    <path
+        android:pathData="M256 256L0.00 256.00"
+        android:strokeColor="#12141A"
+        android:strokeWidth="10" />
+    <path
+        android:pathData="M62 256a194 194 0 1 1 388 0a194 194 0 1 1 -388 0z"
+        android:fillColor="#12141A" />
+    <group
+        android:pivotX="246"
+        android:pivotY="256"
+        android:scaleX="1.05"
+        android:scaleY="1.05"
+        android:translateX="10">
+        <group
+            android:pivotX="246"
+            android:pivotY="256"
+            android:rotation="-13"
+            android:translateX="-9"
+            android:translateY="-29">
+            <path
+                android:pathData="M157 176.4h178a24 24 0 0 1 24 24v111.3a24 24 0 0 1 -24 24h-178a24 24 0 0 1 -24 -24v-111.3a24 24 0 0 1 24 -24z"
+                android:fillColor="#2B8CFF" />
+        </group>
+        <group
+            android:pivotX="246"
+            android:pivotY="256"
+            android:rotation="6"
+            android:translateX="4"
+            android:translateY="22">
+            <path
+                android:pathData="M157 176.4h178a24 24 0 0 1 24 24v111.3a24 24 0 0 1 -24 24h-178a24 24 0 0 1 -24 -24v-111.3a24 24 0 0 1 24 -24z"
+                android:fillColor="#FFFFFF"
+                android:strokeColor="#12141A"
+                android:strokeWidth="12" />
+        </group>
+    </group>
+</vector>
