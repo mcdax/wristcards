@@ -24,7 +24,10 @@ function file(name) {
 test("over plain HTTP the account is encrypted all the same", async ({ page, context }) => {
   const posts = [];
   const problems = [];
-  context.on("console", (message) => problems.push(message.text()));
+  context.on("console", (message) => {
+    // Firefox says this about every password field on an http page. That is what this page is, and why it encrypts.
+    if (!message.text().includes("Password fields present on an insecure (http://) page")) problems.push(message.text());
+  });
   context.on("weberror", (error) => problems.push(String(error.error())));
   await context.route("**/*", async (route) => {
     const request = route.request();
