@@ -1164,6 +1164,9 @@ def rating_bar_settings():
         tap(scroll_to(r"^All off$", band=above_bar))
         absent(r"^(Again|Hard|Good|Easy), ", seconds=1)
         for name in ("Good", "Again"):
+            # "Again" is above "Good", and scroll_to looks for a hidden row further down only.
+            for _ in range(3):
+                sh(f"input swipe {SIZE // 2} {SIZE // 4} {SIZE // 2} {int(SIZE * 0.6)} 300")
             tap(scroll_to(f"^{name}$", band=above_bar))
             wait_for(f"^{name}, ")
         good, again = wait_for(r"^Good, "), wait_for(r"^Again, ")
