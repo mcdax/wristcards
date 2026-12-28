@@ -29,7 +29,7 @@ class QrCodeTest {
         fun px(dp: Float) = (dp * 2).toInt()
         return qrLayout(
             widthDp * 2, heightDp * 2, round, modules, titleHeight = px(17 * font), titleMinWidth = px(90f), statusHeight = px(16 * font),
-            gap = px(4f), margin = px(4f), below = px(BELOW),
+            gap = px(4f), margin = px(4f), below = px(CUE_ROOM.value),
         )
     }
 
@@ -39,7 +39,7 @@ class QrCodeTest {
         assertEquals(name, (modules + 8) * l.module, l.side)
         assertTrue(name, (l.titleTop ?: l.codeTop) >= 0)
         assertTrue(name, l.statusTop >= l.codeTop + l.side)
-        assertTrue(name, l.statusTop + 32 * font + 2 * BELOW <= heightDp * 2)
+        assertTrue(name, l.statusTop + 32 * font + 2 * CUE_ROOM.value <= heightDp * 2)
         assertTrue(name, l.statusWidth > 0)
         if (round) {
             val reach = maxOf(heightDp - l.codeTop, l.codeTop + l.side - heightDp).toDouble()
@@ -68,10 +68,5 @@ class QrCodeTest {
         val l = layout(192, 192, round = true, font = 2f)
         assertNull(l.titleTop)
         assertTrue("$l", l.module >= QR_MIN_MODULE_PX)
-    }
-
-    private companion object {
-        /** Room for the arrow under the status line, in dp. */
-        const val BELOW = 7f
     }
 }

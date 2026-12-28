@@ -190,6 +190,9 @@ private const val CODE_TEXT_MIN = 8f
 private val CUE_HEIGHT = 5.dp
 private val CUE_GAP = 4.dp
 
+/** Room for the arrow under the status line. */
+internal val CUE_ROOM = CUE_GAP + CUE_HEIGHT
+
 /**
  * The code with a title above and [status] below, see [qrLayout]. A scanner needs all of it, so it has the whole
  * display; the other way for the message ([local]: this one is the Wi-Fi) is offered further down.
@@ -254,7 +257,7 @@ private fun Code(url: String, status: String, modifier: Modifier) {
                     statusHeight = statusHeight,
                     gap = 4.dp.roundToPx(),
                     margin = 4.dp.roundToPx(),
-                    below = (CUE_GAP + CUE_HEIGHT).roundToPx(),
+                    below = CUE_ROOM.roundToPx(),
                 )
             }
         }

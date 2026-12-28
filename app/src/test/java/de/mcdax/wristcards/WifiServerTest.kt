@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -28,9 +29,10 @@ class WifiServerTest {
     @Volatile private var away = false
     @Volatile private var now = 5_000L
 
+    private val expires = now + SESSION_SECONDS * 1000L
     private lateinit var running: Job
     private fun start(limitMs: Long = 10_000) = WifiServer(
-        InetAddress.getLoopbackAddress(), sid, { away }, { now }, limitMs, file = { "content of $it".encodeToByteArray() }, onEnvelope = received::add,
+        InetAddress.getLoopbackAddress(), sid, { away }, { now }, expires, limitMs, file = { "content of $it".encodeToByteArray() }, onEnvelope = received::add,
     ).also { running = scope.launch { it.serve() } }
 
     @After
@@ -130,6 +132,15 @@ class WifiServerTest {
         assertEquals(404, server.send(envelope(1)).status)
         assertEquals("404", server.state())
         assertTrue(received.isEmpty())
+    }
+
+    @Test
+    fun `cancelled right after its start it closes the port all the same`() = runBlocking {
+        repeat(300) {
+            start()
+            running.cancel()
+            withTimeout(5_000) { running.join() }
+        }
     }
 
     private fun raw(server: WifiServer, text: String): String = connect(server).use {

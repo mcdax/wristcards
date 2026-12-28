@@ -30,6 +30,8 @@ internal class WifiRelay(context: Context, private val scope: CoroutineScope, pr
 
     fun connect(session: SetupSession, onEvent: (RelayEvent) -> Unit): RelaySocket {
         val socket = LocalSocket()
+        // As the state machine counts: the page must not promise more time than the watch gives.
+        val expires = SystemClock.elapsedRealtime() + SESSION_MS
         socket.job = scope.launch {
             val address = MutableStateFlow<InetAddress?>(null)
             val callback = object : ConnectivityManager.NetworkCallback() {
@@ -48,7 +50,7 @@ internal class WifiRelay(context: Context, private val scope: CoroutineScope, pr
                 manager.requestNetwork(request, callback)
                 val own = address.filterNotNull().first()
                 val server = WifiServer(
-                    own, session.sid, away, SystemClock::elapsedRealtime,
+                    own, session.sid, away, SystemClock::elapsedRealtime, expires,
                     file = { name -> assets.open("setup/$name").use { it.readBytes() } },
                     onEnvelope = { onEvent(RelayEvent.Envelope(it)) },
                 )
@@ -68,6 +70,7 @@ internal class WifiRelay(context: Context, private val scope: CoroutineScope, pr
             } catch (_: SecurityException) {
                 onEvent(RelayEvent.Failed(null))
             } finally {
+                socket.server?.close()
                 runCatching { manager.unregisterNetworkCallback(callback) }
             }
         }
@@ -86,7 +89,7 @@ internal class WifiRelay(context: Context, private val scope: CoroutineScope, pr
     }
 
     private companion object {
-        /** After the message the phone may still ask what became of it. */
-        const val LINGER_MS = 10_000L
+        /** If the answer got lost, the page sends the message again after 15 s (TIMEOUT_MS in setup-page/public/protocol.js). */
+        const val LINGER_MS = 30_000L
     }
 }

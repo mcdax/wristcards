@@ -1,6 +1,7 @@
 package de.mcdax.wristcards
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -25,7 +26,8 @@ internal val PAGE_FILES = mapOf(
  * relay/PROTOCOL.md, so the page is the same as on the internet. The message is encrypted as always: others in the
  * Wi-Fi cannot read it. This does not protect against somebody who replaces the page on its way to the phone.
  *
- * [away]: the app is in the background. [now]: a clock in milliseconds. A connection may take [limitMs] altogether.
+ * [away]: the app is in the background. [now]: a clock in milliseconds; the session ends when it reaches [expires].
+ * A connection may take [limitMs] altogether.
  * [file] reads one of [PAGE_FILES]. [onEnvelope] gets the first message once it is answered. Never logs anything.
  */
 internal class WifiServer(
@@ -33,12 +35,12 @@ internal class WifiServer(
     private val sid: String,
     private val away: () -> Boolean,
     private val now: () -> Long,
+    private val expires: Long,
     private val limitMs: Long = 10_000,
     private val file: (String) -> ByteArray,
     private val onEnvelope: (ByteArray) -> Unit,
 ) {
     private val socket = ServerSocket().apply { bind(InetSocketAddress(address, 0), 8) }
-    private val expires = now() + SESSION_SECONDS * 1000L
 
     /** The connections that are open. */
     private val clients = HashSet<Socket>()
@@ -61,8 +63,9 @@ internal class WifiServer(
         withContext(Dispatchers.IO.limitedParallelism(MAX_CLIENTS + 1)) {
             try {
                 coroutineScope {
-                    // accept() does not notice a cancelled coroutine, closing the socket ends it.
-                    val closer = launch(Dispatchers.Default) { try { awaitCancellation() } finally { close() } }
+                    // accept() does not notice a cancelled coroutine, closing the socket ends it. Undispatched: cancelled
+                    // before it runs, it would never close anything.
+                    val closer = launch(Dispatchers.Default, CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { close() } }
                     try {
                         while (true) accept(this)
                     } catch (_: IOException) {

@@ -295,9 +295,11 @@ The user can have the watch take the place of both the page's host and the relay
 `http://<address of the watch>:<port>/#r=w&id=<sid>&key=<key>`: the relay id `w` is reserved for this and means "where
 this page came from". Only the page the watch serves knows it (`setup-page/watch/config.js`).
 
-- The watch listens only while it shows such a code and for a few seconds after the message, on a free port of its
-  Wi-Fi address. It serves the files of the
-  page and answers sections 5.2 and 5.3 for its own `sid`, everything else with `404`. The envelope is the same.
+- The watch listens while such a code is valid, also when the app is in the background, and for 30 s after the
+  message, on a free port of its Wi-Fi address. It serves the files of the page and answers sections 5.2 and 5.3 for
+  its own `sid`, everything else with `404`. The envelope is the same.
+- Different from sections 5.2 and 5.3: a POST needs `Content-Length`, `Origin` is not checked, and a connection that
+  takes longer than 10 s is closed without a `408`. The page treats both alike.
 - Page and relay are one origin, so there are no CORS headers. Section 5.1 and the rate limits do not apply; the read
   token is not used.
 - Browsers have no WebCrypto on pages over plain HTTP. The page then brings its own AES-256-GCM (`setup-page/watch`).

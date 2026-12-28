@@ -11,7 +11,7 @@ happens with your data. Last updated: 28 December 2026.
 
 The developer of the app does not collect any of your data and cannot read any of it. The app has no analytics, no
 advertising, no crash reporting and no tracking. If you set up the watch from your phone, your sign-in passes through
-a service of the developer, encrypted so that only your watch can read it; see
+a service of the developer, encrypted so that only your watch can read it, or stays in your own Wi-Fi if you choose so; see
 [Setting up from the phone](#setting-up-from-the-phone).
 
 ## What the app stores on your watch
@@ -48,7 +48,8 @@ signing in on the watch works without it.
   list of such services; that request contains nothing about you. As with every connection, these servers see the IP
   address of your watch or phone. The developer's server keeps no access log for this.
 - **On the same Wi-Fi:** below the code you can choose this way instead. Then your watch itself serves the setup page and
-  takes the message, and none of the services above is involved. The message is encrypted just the same. The page however
+  takes the message, and what you enter goes to none of the services above. (Setting up always starts with the way over the internet, so
+  the watch has contacted them by then, but not with anything about you.) The message is encrypted just the same. The page however
   comes to your phone over a connection that is not encrypted: whoever controls the Wi-Fi could replace it and read what
   you enter. So use this way only on a Wi-Fi you trust.
 - **How long:** only the watch that showed the code can fetch the message. The service deletes it from its active storage

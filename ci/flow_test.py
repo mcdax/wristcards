@@ -1932,7 +1932,10 @@ def phone_setup_on_wifi():
     url, sid, key = switch(r"^On the same Wi-Fi$", rid="w", page=None)
     with WatchPort(url) as watch:
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for path, file in (("/", "public/index.html"), ("/app.js", "public/app.js"), ("/config.js", "watch/config.js"), ("/gcm.js", "watch/gcm.js")):
+        files = {name: f"{folder}/{name}" for folder in ("public", "watch") for name in os.listdir(f"{here}/setup-page/{folder}")}
+        for name in ("_headers", "version.txt"):  # Only the page on the internet needs these.
+            files.pop(name, None)
+        for path, file in {"/": "public/index.html", **{f"/{name}": file for name, file in files.items()}}.items():
             with urllib.request.urlopen(watch.address + path, timeout=30) as got, open(f"{here}/setup-page/{file}", "rb") as want:
                 if got.read() != want.read():
                     raise Failure(f"the watch serves something else as {path}")
