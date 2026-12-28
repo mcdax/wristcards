@@ -49,6 +49,10 @@ sealed interface SyncResult {
     data object NeedsFullDownload : SyncResult
 }
 
+/** Deletes the collection, its journals, the media database and the media folder in [dir]; false if something is left. */
+internal fun deleteCollectionFiles(dir: File): Boolean =
+    dir.listFiles { file -> file.name.startsWith("collection.") }.orEmpty().map { it.deleteRecursively() }.all { it }
+
 /** How a conflict is resolved once the user has confirmed it. */
 enum class ConflictChoice {
     /** Replace the watch's collection with the server's; ratings made on the watch since the last sync are lost. */
@@ -91,6 +95,8 @@ class AnkiRepository private constructor(private val context: Context) {
     private val collectionFile = File(dir, "collection.anki2")
     private val mediaDir = File(dir, "collection.media").apply { mkdirs() }
     private val mediaDb = File(dir, "collection.media.db")
+    // Exists while signing out deletes the user's data; if the process ends in between, the next start finishes it.
+    private val signOutMarker = File(dir, "signing-out")
 
     private val mediaRoot by lazy { mediaDir.canonicalFile.toPath() }
 
@@ -144,12 +150,25 @@ class AnkiRepository private constructor(private val context: Context) {
 
     init {
         val start = android.os.SystemClock.elapsedRealtime()
+        if (signOutMarker.exists()) deleteUserData()
         openCollection()
         if (BuildConfig.DEBUG) android.util.Log.d("AnkiPerf", "open=${android.os.SystemClock.elapsedRealtime()-start}ms thread=${Thread.currentThread().name}")
     }
 
     private fun openCollection() {
         backend.openCollection(collectionFile.path, mediaDir.path, mediaDb.path)
+    }
+
+    /** Everything that belongs to the account; settings such as buttons and colours stay. The collection must be closed. */
+    private fun deleteUserData() {
+        credentials.clear()
+        auth = null
+        // Deck IDs of this collection mean nothing in the next one.
+        settings.update { it.withoutDecks() }
+        DueCache(context).clear(context)
+        if (deleteCollectionFiles(dir)) signOutMarker.delete()
+        else android.util.Log.w("Wristcards", "sign-out: not all files deleted, trying again at the next start")
+        mediaDir.mkdirs()
     }
 
     private fun reopenAfterFullSync() {
@@ -268,12 +287,39 @@ class AnkiRepository private constructor(private val context: Context) {
         return SyncResult.Failed(context.getString(error.text), keepPassword = error.keepsPassword, error = error)
     }
 
-    /** Sign out: delete the host key, no fallback to BuildConfig anymore. */
-    suspend fun signOut() = io {
-        invalidateRenderedCards()
-        credentials.clear()
-        _accountState.value = credentials.account
-        auth = null
+    /**
+     * Sign out: delete the host key (no fallback to BuildConfig anymore) and everything the account brought to the
+     * watch, so that the next one starts empty. Not when the app itself loses the key ([SyncCredentials.load]).
+     * Once started it finishes, even if the screen is closed. A sync that is still running stops at [login] or in
+     * [syncMedia] because [auth] is gone.
+     */
+    suspend fun signOut() = withContext(kotlinx.coroutines.NonCancellable) {
+        io {
+            signOutMarker.createNewFile()
+            stopMediaSync()
+            runCatching { backend.closeCollection(false) }
+                .onFailure { android.util.Log.w("Wristcards", "sign-out: closing failed", it) }
+            try {
+                deleteUserData()
+            } finally {
+                openCollection()
+            }
+            invalidateRenderedCards()
+            lastAnswerStep = -1
+            _deckTree.value = emptyList()
+            CardImages.trim()
+            _accountState.value = credentials.account
+        }
+        refreshDueComplication(context)
+    }
+
+    /** Under [lock]: the core's media thread must not write files anymore while they are being deleted. */
+    private suspend fun stopMediaSync() {
+        runCatching { backend.abortMediaSync() }
+        withTimeoutOrNull(10_000) {
+            // An aborted media sync reports its end as an error.
+            while (runCatching { backend.mediaSyncStatus().active }.getOrDefault(false)) kotlinx.coroutines.delay(100)
+        }
     }
 
     val account: Account get() = credentials.account
@@ -388,7 +434,11 @@ class AnkiRepository private constructor(private val context: Context) {
 
     /** The core syncs media in its own thread; here only start it and wait for the end. */
     private suspend fun syncMedia(auth: SyncAuth) {
-        lock.withLock { backend.syncMedia(auth) }
+        lock.withLock {
+            // Signed out since the collection sync: fetch nothing more for that account.
+            if (this.auth == null) return
+            backend.syncMedia(auth)
+        }
         try {
             while (lock.withLock { backend.mediaSyncStatus().active }) kotlinx.coroutines.delay(500)
         } catch (e: kotlinx.coroutines.CancellationException) {

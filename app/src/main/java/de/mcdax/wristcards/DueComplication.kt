@@ -160,6 +160,12 @@ class DueCache(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(DUE_REFRESH)
     }
 
+    /** Signed out: the numbers belong to a collection that is gone. */
+    fun clear(context: Context) {
+        prefs.edit().clear().apply()
+        WorkManager.getInstance(context).cancelUniqueWork(DUE_REFRESH)
+    }
+
     /** A foreground sync can change rollover even without an active complication. Drop pre-sync counts. */
     fun synced(context: Context, day: AnkiDay) {
         val previous = AnkiDay(nextDayAt, rolloverHour)

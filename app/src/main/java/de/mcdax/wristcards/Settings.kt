@@ -124,6 +124,9 @@ data class AppSettings(
     /** Whether anything on the answer side gives a rating (TalkBack always can, see ReviewScreen). */
     val canRate: Boolean get() = gradeButtons.isNotEmpty() || swipeToRate || doubleTap != SwipeAction.NONE
 
+    /** Without everything that refers to decks of the current collection. */
+    fun withoutDecks() = copy(pinnedDecks = emptySet(), hiddenDecks = emptySet(), toggledDecks = emptySet())
+
     fun isCollapsed(deckId: Long) = collapseSubdecks != (deckId in toggledDecks)
 }
 

@@ -134,6 +134,8 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
     var wasSignedOut by remember { mutableStateOf(signedOut) }
     LaunchedEffect(signedOut) {
         if (wasSignedOut && !signedOut) runSync()
+        // Right after signing out: back to the start screen, which offers signing in again.
+        if (!wasSignedOut && signedOut) nav.popBackStack("decks", inclusive = false)
         wasSignedOut = signedOut
     }
 

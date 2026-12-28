@@ -398,6 +398,7 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
     // user's choice in the open form, while a rebuilt activity starts empty and masked again.
     var showPassword by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var signingOut by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     SettingsList {
@@ -440,7 +441,7 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                         busy = false
                     }
                 },
-                enabled = !busy && user.isNotBlank() && password.isNotEmpty(),
+                enabled = !busy && !signingOut && user.isNotBlank() && password.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.background),
                 // Slightly narrower than the fields above, label centered (issue #37).
                 modifier = itemModifier().fillMaxWidth(ACCOUNT_BUTTON_WIDTH),
@@ -452,12 +453,11 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
             item {
                 Button(
                     onClick = {
-                        scope.launch {
-                            repo.signOut()
-                            account = repo.account
-                        }
+                        signingOut = true
+                        // Ends on the start screen (AppNav.kt).
+                        scope.launch { repo.signOut() }
                     },
-                    enabled = !busy,
+                    enabled = !busy && !signingOut,
                     colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.again),
                     modifier = itemModifier().fillMaxWidth(ACCOUNT_BUTTON_WIDTH),
                     transformation = itemTransformation(),
