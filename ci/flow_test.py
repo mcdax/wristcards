@@ -246,7 +246,7 @@ def first_sync():
     # The steps are about other things than the intro tips; the tip steps below show them on purpose.
     set_tips()
     start()
-    wait_for(r"Languages", timeout=120)
+    wait_for(r"Geography", timeout=120)
     wait_for(r"Synced", timeout=60)
 
 
@@ -263,7 +263,7 @@ def set_tips(unseen=(), synced=False):
 
 
 def native_title_bar_hidden():
-    wait_for(r"Languages")
+    wait_for(r"Geography")
     title_bar_ids = ("android:id/action_bar", "android:id/action_bar_container", "android:id/action_bar_title")
     for node in ui_tree().iter("node"):
         if node.get("package") != PKG:
@@ -307,7 +307,6 @@ def clear_of_system_bars():
     wait_for(r"Good")
     check("on the answer side")
     start()
-    # The first deck: with bars the screen shows fewer decks, "Languages" may be below the fold.
     wait_for(r"Geography")
     check("in the deck list")
 
@@ -344,14 +343,14 @@ def rate_and_sync():
     tap(wait_for(r"^Good"))
     time.sleep(1.5)
     sh("input keyevent BACK")  # back to the deck list syncs
-    wait_for(r"Languages")
+    wait_for(r"Geography")
     # Let the app's sync finish before this test reads the server: both at once is refused by the server
     # ("Only one copy of Anki can sync"). If it still clashed with an earlier client, sync once more.
     if not sync_outcome():
         start("Spanish")
         wait_for(r".")
         sh("input keyevent BACK")
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         if not sync_outcome():
             raise Failure(f"sync failed twice; visible: {[n[0] for n in ui() if n[0]]}")
     # Wait for the sync to reach the server before stopping the app (slow emulators take a while).
@@ -405,7 +404,7 @@ def rate_last_card():
 def done_back_reachable():
     # The rating toast used to cover the button of the finished deck; the tap then hit the toast.
     tap(rate_last_card())
-    wait_for(r"Languages", timeout=10)
+    wait_for(r"Geography", timeout=10)
 
 
 def done_undo():
@@ -453,7 +452,7 @@ def work_jobs():
 def background_sync():
     # The app only goes to the background: a force stop would drop its planned work until the next start.
     start()
-    wait_for(r"Languages")
+    wait_for(r"Geography")
     sync_outcome()
     sh("input keyevent HOME")
     time.sleep(2)
@@ -487,7 +486,7 @@ def background_sync():
 def open_settings(page):
     """From a fresh start to a settings page (its row on the settings overview)."""
     start()
-    wait_for(r"Languages")
+    wait_for(r"Geography")
     tap(scroll_to(r"Settings$"))
     wait_for(r"^Cards$")
     tap(scroll_to(page))
@@ -839,7 +838,7 @@ def first_deck_row():
     """Center of the first deck row of the deck list (the node right after the sync line), with all tips seen."""
     set_tips()
     start()
-    wait_for(r"Languages")
+    wait_for(r"Geography")
     found = ui()
     for i, node in enumerate(found):
         if re.search(r"Sync", node[0]):
@@ -855,14 +854,14 @@ def tips_first_once():
         set_tips(None)
         start()
         tip = tip_up(DECK_TIP)
-        absent(r"^Languages$", seconds=1)  # the list below is hidden from the UI tree while the tip is up
+        absent(r"^Geography$", seconds=1)  # the list below is hidden from the UI tree while the tip is up
         tap(tip)
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         absent(DECK_TIP)
         # A new visit of the deck list. On Wear OS the complication tip may come now (the start synced); it is
         # another tip, so it is fine here.
         start()
-        wait_for(r"Languages|^Due cards on your watch face")
+        wait_for(r"Geography|^Due cards on your watch face")
         absent(DECK_TIP)
     finally:
         set_tips()
@@ -909,7 +908,7 @@ def tip_tap_stays_on_tip():
         sh("input tap 227 180")
         absent(r"^Swipe from the left edge", seconds=2)
         absent(r"^Again", seconds=2)
-        absent(r"^Languages$", seconds=1)
+        absent(r"^Geography$", seconds=1)
         # The tip is gone: the same tap now reveals the answer.
         sh("input tap 227 180")
         wait_for(r"^Again")
@@ -922,7 +921,7 @@ def tips_shown_again():
     try:
         set_tips()
         start()
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         tap(scroll_to(r"Settings$"))
         wait_for(r"^Cards$")
         tap(scroll_to(r"^Show tips again"))
@@ -1283,9 +1282,9 @@ def complication_tip_button():
         start()
         tip_up(COMPLICATION_TIP)
         finger_tap(wait_for(r"^Got it$"))
-        wait_for(r"Languages", timeout=5)
+        wait_for(r"Geography", timeout=5)
         start()
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         absent(COMPLICATION_TIP, seconds=3)
     finally:
         set_tips()
@@ -1313,9 +1312,9 @@ def tip_ring_tap_opens_deck():
         tap(row)
         if ringed:
             wait_for(r"Tap to show answer|^Back to decks$|^Swipe from the left edge")
-            absent(r"^Languages$", seconds=1)
+            absent(r"^Geography$", seconds=1)
         else:
-            wait_for(r"Languages")
+            wait_for(r"Geography")
         absent(DECK_TIP, seconds=1)
     finally:
         set_tips()
@@ -1328,7 +1327,7 @@ def back_on_tips():
         start()
         tip_up(DECK_TIP)
         sh("input keyevent BACK")
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         absent(DECK_TIP, seconds=1)
         absent(EXIT_TOAST, seconds=1)
         # Back on the swipe tip only closes it: the answer stays.
@@ -1340,13 +1339,13 @@ def back_on_tips():
         sh("input keyevent BACK")
         wait_for(r"^Again")
         absent(SWIPE_TIP, seconds=1)
-        absent(r"^Languages$", seconds=1)
+        absent(r"^Geography$", seconds=1)
         # The back tip is about going back: back closes it and goes back to the deck list.
         set_tips(unseen=("back",))
         start("Spanish")
         tip_up(BACK_TIP)
         sh("input keyevent BACK")
-        wait_for(r"Languages")
+        wait_for(r"Geography")
     finally:
         set_tips()
 
@@ -1374,11 +1373,11 @@ def back_after_second_start():
                                 (complication, app_list, "complication, then app list")):
         sh(f"am force-stop {PKG}")
         sh(f"{first} >/dev/null")
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         sh("input keyevent HOME")
         leaves_front(f"after the home key ({name})")
         sh(f"{second} >/dev/null")
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         sh("input keyevent BACK")
         leaves_front(f"after going back once ({name})")
 
@@ -1392,7 +1391,7 @@ def skip_all_tips():
         # On a small or upright display the button may sit below the tip's text: scroll the text to it.
         skip = next((n for n in ui() if re.search(r"^Skip all tips", n[0])), None) or scroll_to(r"^Skip all tips")
         finger_tap(skip)
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         absent(DECK_TIP, seconds=1)
         start("Spanish")
         wait_for(r".")
@@ -1401,7 +1400,7 @@ def skip_all_tips():
         wait_for(r"^Again")
         absent(SWIPE_TIP, seconds=2)
         start()
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         absent(f"{DECK_TIP}|{COMPLICATION_TIP}", seconds=3)
     finally:
         set_tips()
@@ -1719,7 +1718,7 @@ def phone_setup_signs_in(relays=None):
     phone_result(phone(url, USER, PASSWORD), "delivered")
     await_confirmation(USER)
     answer(r"^Sign in$")
-    wait_for(r"Languages", timeout=120)
+    wait_for(r"Geography", timeout=120)
     if not sync_outcome():
         raise Failure(f"the sync after signing in failed; visible: {[n[0] for n in ui() if n[0]]}")
     stored = dict(re.findall(r'<string name="([^"]*)">([^<]*)<', app_prefs("sync_auth")))
@@ -1872,13 +1871,13 @@ def orientation_user_rotation():
             system.allow_user_rotation()
         system.set(auto_rotate=False, user_rotation=2)
         start()
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         expect_rotation(2, "with the system turned by 180°")
         set_lock_orientation(on=True)
         expect_rotation(2, "right after switching the lock on")
         stays_rotation(2, "with the lock on", 3)
         start()
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         expect_rotation(2, "after a restart with the lock on")
         stays_rotation(2, "after a restart with the lock on", 3)
         set_lock_orientation(on=False)
@@ -1901,7 +1900,7 @@ def orientation_auto_rotate():
             time.sleep(2)
             sh("input keyevent WAKEUP")
         start()
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         expect_rotation(0, "upright with auto-rotate on")
         # How long the turn takes tells how long to watch below that none happens.
         t = time.time()
@@ -1951,7 +1950,7 @@ def orientation_auto_rotate():
         system.tilt(upright)
         time.sleep(watch)
         start()
-        wait_for(r"Languages")
+        wait_for(r"Geography")
         holds("after a restart with the lock on")
         # Still on its side: switching the lock off must let the very same tilt turn the display again.
         # This also rules out a stuck sensor making the preceding hold check pass.
