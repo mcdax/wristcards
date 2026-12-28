@@ -20,7 +20,7 @@ internal const val KEY_CHARS = 43
 
 private const val SID_BYTES = 16
 private const val SECRET_BYTES = 32
-private const val ENVELOPE_BYTES = 4096
+internal const val ENVELOPE_BYTES = 4096
 private const val PAYLOAD_BYTES = 4067
 private const val NONCE_BYTES = 12
 private const val TAG_BITS = 128

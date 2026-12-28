@@ -65,12 +65,16 @@ internal object SetupDebug {
             "connecting" -> SetupState.Connecting(null, Long.MAX_VALUE, emptyList(), emptySet(), null, null, fetched = false, answered = false, page = null)
             "qr" -> waiting(connected = true)
             "reconnecting" -> waiting(connected = false)
+            "connecting-wifi" -> SetupState.Connecting(null, Long.MAX_VALUE, listOf(LOCAL_RELAY), emptySet(), null, null, fetched = true, answered = false, page = null)
+            // An address for documentation, as long as they get.
+            "qr-wifi" -> SetupState.Waiting(session, LOCAL_RELAY, Long.MAX_VALUE, connected = true, retries = 0, "http://203.0.113.200:40123")
             "confirm" -> confirm("anna@example.com", "")
             "confirm-long" -> confirm("anna.katharina.beispiel@mail.example.com", "https://anki.home.example.com:27701/some/longer/path/")
             "confirm-http" -> confirm("anna", "http://192.168.1.20:27701/", encrypted = false)
             "signing-in" -> SetupState.SigningIn()
             "expired" -> SetupState.Problem(SetupProblem.Expired)
             "offline" -> SetupState.Problem(SetupProblem.Offline)
+            "no-wifi" -> SetupState.Problem(SetupProblem.NoWifi)
             "unavailable" -> SetupState.Problem(SetupProblem.Unavailable)
             "failed" -> SetupState.Problem(SetupProblem.SignInFailed(SignInError.WRONG_CREDENTIALS))
             else -> null

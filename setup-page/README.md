@@ -4,7 +4,7 @@ The page behind the QR code of "Set up on phone" (issue #69). It takes the sync 
 that showed the code and sends it through the [relay](../relay/README.md). Protocol:
 [relay/PROTOCOL.md](../relay/PROTOCOL.md).
 
-Plain HTML, CSS and JavaScript without a build step: `public/` is uploaded as it is. The page loads nothing from other
+Plain HTML, CSS and JavaScript: `public/` is uploaded as it is, without a build step. The page loads nothing from other
 addresses, stores nothing and logs nothing. It is the one place outside the watch where the password exists in plain
 text, so whoever can change it can read passwords. Hence the strict headers, the approval of every deploy and the
 comparison of the live page with this repository.
@@ -17,6 +17,14 @@ exactly these addresses; a test fails if the two differ. An id without an addres
 `a` is the main relay at Cloudflare (`relay/wrangler.jsonc`), `b` the self-hosted fallback. The app names `a` only
 after the relay is deployed and checked. A relay is always added here first, before a signed list or an app version
 names it. An id never changes its address.
+
+## On the same Wi-Fi
+
+The watch can serve the page itself ([PROTOCOL.md](../relay/PROTOCOL.md#9-on-the-same-wi-fi)). The app contains the files
+of `public/`, unchanged, except for `config.js`: the one in `watch/` names the watch as the relay and loads
+`subtle.js`, the part of WebCrypto that browsers leave out over plain HTTP. `gcm.js` is the AES-GCM for it, bundled
+from [@noble/ciphers](https://github.com/paulmillr/noble-ciphers) (MIT) with `npm run build`; a test fails if it is not
+what the build makes. Nothing in `watch/` is ever uploaded.
 
 ## Tests
 

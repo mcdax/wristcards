@@ -209,4 +209,10 @@
     <string name="setup_bad_message">Das hat nicht geklappt</string>
     <string name="setup_bad_server">Die Serveradresse ist ungültig. Neuen Code anzeigen und Adresse prüfen.</string>
     <string name="setup_update_app">Aktualisiere Wristcards auf der Uhr</string>
+    <string name="setup_connecting_wifi">WLAN wird verbunden …</string>
+    <string name="setup_on_wifi">Im selben WLAN</string>
+    <string name="setup_over_internet">Über das Internet</string>
+    <string name="setup_show_wifi">Per WLAN anmelden</string>
+    <string name="setup_trusted">Nur in einem WLAN, dem du vertraust</string>
+    <string name="setup_no_wifi">Kein WLAN gefunden. Verbinde die Uhr mit dem WLAN deines Handys.</string>
 </resources>

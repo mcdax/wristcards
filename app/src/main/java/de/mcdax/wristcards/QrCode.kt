@@ -43,6 +43,7 @@ internal data class QrLayout(
  * [QR_SHARE] of the display, in whole pixels per module. If the three do not fit, first the title goes and only then
  * the code gets smaller, never below [QR_MIN_MODULE_PX]. On a [round] display "fits" also means that the
  * code's corners and [titleMinWidth] stay inside the circle; the widths returned are what the circle leaves.
+ * [below]: free height to keep under the status line, for something narrow.
  */
 internal fun qrLayout(
     width: Int,
@@ -54,6 +55,7 @@ internal fun qrLayout(
     statusHeight: Int,
     gap: Int,
     margin: Int,
+    below: Int = 0,
 ): QrLayout {
     val total = modules + 2 * QR_QUIET_ZONE
     val wanted = max(QR_MIN_MODULE_PX, (min(width, height) * QR_SHARE / total).toInt())
@@ -71,9 +73,9 @@ internal fun qrLayout(
         // With a title the block is centred as a whole. Without one the code itself stays as central as the status
         // line allows, because the corners need the middle of a round display.
         val codeTop = if (title) {
-            (height - (titleHeight + gap + side + gap + statusHeight)) / 2 + titleHeight + gap
+            (height - (titleHeight + gap + side + gap + statusHeight + below)) / 2 + titleHeight + gap
         } else {
-            min((height - side) / 2, height - margin - statusHeight - gap - side)
+            min((height - side) / 2, height - margin - below - statusHeight - gap - side)
         }
         val titleTop = codeTop - gap - titleHeight
         val statusTop = codeTop + side + gap
@@ -85,7 +87,7 @@ internal fun qrLayout(
 
     fun fits(l: QrLayout): Boolean {
         val top = l.titleTop ?: l.codeTop
-        if (top < margin || l.statusTop + statusHeight > height - margin) return false
+        if (top < margin || l.statusTop + statusHeight + below > height - margin) return false
         if (l.titleTop != null && l.titleWidth < titleMinWidth) return false
         val half = l.side / 2f
         return if (round) {

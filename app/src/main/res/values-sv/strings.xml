@@ -209,4 +209,10 @@
     <string name="setup_bad_message">Det fungerade inte</string>
     <string name="setup_bad_server">Serveradressen är ogiltig. Visa en ny kod och kontrollera adressen.</string>
     <string name="setup_update_app">Uppdatera Wristcards på klockan</string>
+    <string name="setup_connecting_wifi">Ansluter till Wi-Fi…</string>
+    <string name="setup_on_wifi">På samma Wi-Fi</string>
+    <string name="setup_over_internet">Över internet</string>
+    <string name="setup_show_wifi">Logga in via Wi-Fi</string>
+    <string name="setup_trusted">Bara på ett Wi-Fi du litar på</string>
+    <string name="setup_no_wifi">Inget Wi-Fi hittades. Anslut klockan till samma Wi-Fi som telefonen.</string>
 </resources>

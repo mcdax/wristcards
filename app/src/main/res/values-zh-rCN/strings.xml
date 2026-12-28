@@ -206,4 +206,10 @@
     <string name="setup_bad_message">操作未成功</string>
     <string name="setup_bad_server">服务器地址无效。请显示新的二维码并检查地址。</string>
     <string name="setup_update_app">请在手表上更新 Wristcards</string>
+    <string name="setup_connecting_wifi">正在连接 Wi-Fi…</string>
+    <string name="setup_on_wifi">使用同一个 Wi-Fi</string>
+    <string name="setup_over_internet">通过互联网</string>
+    <string name="setup_show_wifi">通过 Wi-Fi 登录</string>
+    <string name="setup_trusted">仅限你信任的 Wi-Fi</string>
+    <string name="setup_no_wifi">未找到 Wi-Fi。请将手表连接到手机所用的 Wi-Fi。</string>
 </resources>

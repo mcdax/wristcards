@@ -215,4 +215,10 @@
     <string name="setup_bad_message">Не вийшло</string>
     <string name="setup_bad_server">Неправильна адреса сервера. Покажіть новий код і перевірте адресу.</string>
     <string name="setup_update_app">Оновіть Wristcards на годиннику</string>
+    <string name="setup_connecting_wifi">Підключення до Wi-Fi…</string>
+    <string name="setup_on_wifi">У тій самій мережі Wi-Fi</string>
+    <string name="setup_over_internet">Через інтернет</string>
+    <string name="setup_show_wifi">Увійти через Wi-Fi</string>
+    <string name="setup_trusted">Лише в мережі Wi-Fi, якій довіряєте</string>
+    <string name="setup_no_wifi">Wi-Fi не знайдено. Підключіть годинник до тієї самої мережі Wi-Fi, що й телефон.</string>
 </resources>

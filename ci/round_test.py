@@ -67,7 +67,8 @@ SCREENS = [
     *({"name": f"setup {state}", "signed_out": True, "extras": f"--es setup {state}",
        "steps": [], "shows": shows}
       for state, shows in (("qr", r"^Waiting for your phone"), ("confirm", r"^Sign in\?$"), ("confirm-long", r"^Sign in\?$"),
-                           ("expired", r"^The code has expired$"))),
+                           ("expired", r"^The code has expired$"),
+                           ("qr-wifi", r"On the same Wi-Fi$"), ("no-wifi", r"^No Wi-Fi found"), ("offline", r"^No connection$"))),
     {"name": "deck list", "steps": []},
     {"name": "sync conflict", "extras": "--ez conflict true", "steps": []},
     {"name": "settings", "steps": TO_SETTINGS},

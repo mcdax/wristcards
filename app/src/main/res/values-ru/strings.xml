@@ -215,4 +215,10 @@
     <string name="setup_bad_message">Не получилось</string>
     <string name="setup_bad_server">Неверный адрес сервера. Покажите новый код и проверьте адрес.</string>
     <string name="setup_update_app">Обновите Wristcards на часах</string>
+    <string name="setup_connecting_wifi">Подключение к Wi-Fi…</string>
+    <string name="setup_on_wifi">В той же сети Wi-Fi</string>
+    <string name="setup_over_internet">Через интернет</string>
+    <string name="setup_show_wifi">Войти по Wi-Fi</string>
+    <string name="setup_trusted">Только в доверенной сети Wi-Fi</string>
+    <string name="setup_no_wifi">Wi-Fi не найден. Подключите часы к той же сети Wi-Fi, что и телефон.</string>
 </resources>

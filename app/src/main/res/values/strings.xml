@@ -228,4 +228,10 @@
     <string name="setup_bad_message">That did not work</string>
     <string name="setup_bad_server">The server address is not valid. Show a new code and check the address.</string>
     <string name="setup_update_app">Update Wristcards on the watch</string>
+    <string name="setup_connecting_wifi">Connecting to Wi-Fi…</string>
+    <string name="setup_on_wifi">On the same Wi-Fi</string>
+    <string name="setup_over_internet">Over the internet</string>
+    <string name="setup_show_wifi">Sign in over Wi-Fi</string>
+    <string name="setup_trusted">Only on a Wi-Fi you trust</string>
+    <string name="setup_no_wifi">No Wi-Fi found. Connect the watch to the Wi-Fi your phone uses.</string>
 </resources>
