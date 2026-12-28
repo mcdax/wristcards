@@ -539,14 +539,13 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     } else Modifier,
                 )
                 .padding(horizontal = sideMargin)
-                // Short text centered, longer text starts at the top and scrolls. The question sits in the
-                // middle of the screen; the answer in the middle of the free space between the top margin and
-                // the rating buttons, so it does not look pushed onto them. With the answer shown, the text
-                // runs faded behind the buttons (so you see that it continues) and can be scrolled until its
-                // last line is fully above them.
+                // Short text centered, longer text starts at the top and scrolls. Question and answer both sit in
+                // the middle of the screen, so the text does not jump when the answer appears; an answer that
+                // would reach the rating buttons moves up just enough. With the answer shown, the text runs faded
+                // behind the buttons (so you see that it continues) and can be scrolled until its last line is
+                // fully above them.
                 .centeredOnScreen(
                     screen = screen,
-                    middle = if (revealed) (topMargin + screen - if (gradeBar.count == 0) topMargin else barHeight) / 2 else screen / 2,
                     top = topMargin,
                     // Without a card (finished deck, errors: pages of their own below) there is no toast at the bottom.
                     bottom = if (revealed) answerBottom else if (current == null) 16.dp else 60.dp,
@@ -802,18 +801,18 @@ private suspend fun AwaitPointerEventScope.awaitCardTap(scrolling: () -> Boolean
 }
 
 /**
- * Centers the content on [middle] within a [screen]-high area. Growing content moves up just enough to keep
+ * Centers the content within a [screen]-high area. Growing content moves up just enough to keep
  * [bottom] free; once it no longer fits, it starts at [top] and the height covers both margins (scrolling).
  */
-private fun Modifier.centeredOnScreen(screen: Dp, middle: Dp, top: Dp, bottom: Dp) = layout { measurable, constraints ->
+private fun Modifier.centeredOnScreen(screen: Dp, top: Dp, bottom: Dp) = layout { measurable, constraints ->
     val content = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-    val (y, height) = centeredContent(content.height.toFloat(), screen.toPx(), middle.toPx(), top.toPx(), bottom.toPx())
+    val (y, height) = centeredContent(content.height.toFloat(), screen.toPx(), top.toPx(), bottom.toPx())
     layout(content.width, height.roundToInt()) { content.place(0, y.roundToInt()) }
 }
 
 /** Top offset and total height for content of height [content], see [centeredOnScreen]. */
-internal fun centeredContent(content: Float, screen: Float, middle: Float, top: Float, bottom: Float): Pair<Float, Float> {
-    val y = maxOf(top, minOf(middle - content / 2, screen - bottom - content))
+internal fun centeredContent(content: Float, screen: Float, top: Float, bottom: Float): Pair<Float, Float> {
+    val y = maxOf(top, minOf((screen - content) / 2, screen - bottom - content))
     return y to maxOf(screen, y + content + bottom)
 }
 
