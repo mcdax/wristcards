@@ -122,10 +122,11 @@ def finger_tap(node):
     sh(f"input swipe {x} {y} {x + 3} {y + 2} 120")
 
 
-def scroll_to(pattern, desc=False, tree=False, band=(0.2, 0.8)):
+def scroll_to(pattern, desc=False, tree=False, band=(0.2, 0.8), middle=0.5):
     """Like wait_for, but scrolls the list until the node lies well inside the display, where a tap hits it
     (a row at the edge of the round display is shrunk and partly outside). With tree also returns the UI tree
-    the node was found in."""
+    the node was found in. The swipes are centred at middle: a page with a fixed button at the bottom needs them higher,
+    a swipe that starts on the button scrolls nothing."""
     low, high = SIZE * band[0], SIZE * band[1]
     half = min(0.22, (band[1] - band[0]) * 0.4)
     seen = []
@@ -137,8 +138,8 @@ def scroll_to(pattern, desc=False, tree=False, band=(0.2, 0.8)):
             if low <= node[2][1] <= high:
                 return (node, root) if tree else node
         # Slow and shorter than the accepted band is high: no swipe carries the node past it.
-        up = f"input swipe {SIZE // 2} {int(SIZE * (0.5 + half))} {SIZE // 2} {int(SIZE * (0.5 - half))} 1000"
-        down = f"input swipe {SIZE // 2} {int(SIZE * (0.5 - half))} {SIZE // 2} {int(SIZE * (0.5 + half))} 1000"
+        up = f"input swipe {SIZE // 2} {int(SIZE * (middle + half))} {SIZE // 2} {int(SIZE * (middle - half))} 1000"
+        down = f"input swipe {SIZE // 2} {int(SIZE * (middle - half))} {SIZE // 2} {int(SIZE * (middle + half))} 1000"
         sh(down if hits and hits[0][2][1] < low else up)
         time.sleep(0.5)
     raise Failure(f"{pattern!r} not found by scrolling; visible: {[n[0] or n[1] for n in seen if n[0] or n[1]]}")
@@ -1867,7 +1868,7 @@ def phone_setup_without_relay():
     start_setup(f"a=http://10.0.2.2:1,b={on_watch(ENDPOINT)}")
     tap(wait_for(r"^Set up on phone$"))
     wait_for(r"^Not available right now\.$", timeout=40)
-    tap(scroll_to(r"^Sign in on watch$", band=(0.1, 0.95)))
+    tap(scroll_to(r"^Sign in on watch$", band=(0.1, 0.95), middle=0.35))
     type_into("Server URL (empty = AnkiWeb)", on_watch(ENDPOINT) + "/")
     type_into("User", USER)
     type_into("Password", PASSWORD, masked=True)
@@ -1915,6 +1916,18 @@ def phone_setup_fallback_page():
             server.server_close()
 
 
+def join_wifi():
+    # The emulator reaches the servers of this test without Wi-Fi too, but this way needs one. Wear OS 5 lets only root
+    # join it.
+    join = "cmd wifi connect-network AndroidWifi open"
+    for _ in range(5):
+        sh(f"svc wifi enable; ({join} || su 0 {join}) >/dev/null 2>&1; true")
+        for _ in range(8):
+            if re.search(r"\binet ", sh("ip -4 addr show wlan0 2>/dev/null; true")):
+                return
+            time.sleep(1)
+    raise Failure("the emulator does not join its Wi-Fi: " + sh("cmd wifi status; true").strip()[:300])
+
 def phone_setup_on_wifi():
     # The other way is offered below the code: the watch serves the page and takes the message itself, no relay is
     # involved. And back again.
@@ -1922,6 +1935,7 @@ def phone_setup_on_wifi():
         tap(scroll_to(label, band=(0.1, 0.9)))
         return setup_code(**code)
 
+    join_wifi()
     start_setup(f"b={on_watch(RELAY)}")
     tap(wait_for(r"^Set up on phone$"))
     first, old_sid, _ = setup_code()
