@@ -19,13 +19,13 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 
 <table>
 <tr><td align="center" width="33%"><img src="docs/screenshots/01-decks.png" width="170" alt="Deck list"><br><sub>Deck list</sub></td><td align="center" width="33%"><img src="docs/screenshots/02-question.png" width="170" alt="Question"><br><sub>Question</sub></td><td align="center" width="33%"><img src="docs/screenshots/03-answer.png" width="170" alt="Answer"><br><sub>Answer</sub></td></tr>
-<tr><td align="center" width="33%"><img src="docs/screenshots/04-undo.png" width="170" alt="Undo"><br><sub>Undo</sub></td><td align="center" width="33%"><img src="docs/screenshots/05-cloze.png" width="170" alt="Cloze"><br><sub>Cloze</sub></td><td align="center" width="33%"><img src="docs/screenshots/06-image-occlusion.png" width="170" alt="Image Occlusion"><br><sub>Image Occlusion</sub></td></tr>
+<tr><td align="center" width="33%"><img src="docs/screenshots/04-round-buttons.png" width="170" alt="Cloze card with round answer buttons"><br><sub>Cloze, round buttons</sub></td><td align="center" width="33%"><img src="docs/screenshots/05-undo.png" width="170" alt="Undo"><br><sub>Undo</sub></td><td align="center" width="33%"><img src="docs/screenshots/06-image-occlusion.png" width="170" alt="Image Occlusion"><br><sub>Image Occlusion</sub></td></tr>
 <tr><td align="center" width="33%"><img src="docs/screenshots/07-image.png" width="170" alt="Image card"><br><sub>Image card</sub></td><td align="center" width="33%"><img src="docs/screenshots/08-complication.png" width="170" alt="Complication"><br><sub>Complication</sub></td><td align="center" width="33%"><img src="docs/screenshots/09-phone-sign-in.png" width="170" alt="Sign in with your phone"><br><sub>Sign in with your phone</sub></td></tr>
 </table>
 
 **Highly configurable:** choose how many answer buttons you see, which ones, in which order and how tall. As a bar along the edge or as separate round buttons, whose size, distance to the edge and tap area you set, and as transparent as you like. Or none, and grade by swipe or double tap.
 
-<img src="docs/screenshots/highly-configurable.png" width="720" alt="Eight watches with different answer buttons: four, taller, slimmer, three, two, another order, one and none">
+<img src="docs/screenshots/highly-configurable.png" width="720" alt="Ten watches with different answer buttons: four, taller, two, another order, fading inwards, round, round and large, symbols, just colors and none">
 
 ## Features
 
