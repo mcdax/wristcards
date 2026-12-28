@@ -114,18 +114,22 @@ private const val LINE_GONE = 0.6f
 /** Largest size difference between two neighbouring lines of a [ListText], so a paragraph shrinks evenly. */
 private const val LINE_STEP = 0.1f
 
+/** Space between two items of a list. */
+private val ROW_GAP = 5.dp
+
 /** Bottom content padding of round lists as a share of the screen height, see [RoundList]. */
 private const val BOTTOM_PADDING = 0.22f
 
 /**
  * Geometry of the list in px. Size is written when the list is laid out, read while its items are measured
- * and drawn; [sidePadding] is the list's left plus right content padding; [coords]: the list's own layout
- * coordinates, to locate the lines of a [ListText] on the screen.
+ * and drawn; [sidePadding] is the list's left plus right content padding, [gap] the space between two items;
+ * [coords]: the list's own layout coordinates, to locate the lines of a [ListText] on the screen.
  */
 private class Viewport(
     var width: Int = 0,
     var height: Int = 0,
     var sidePadding: Float = 0f,
+    var gap: Float = 0f,
     var round: Boolean = false,
     var coords: LayoutCoordinates? = null,
 )
@@ -138,7 +142,8 @@ private class Viewport(
  * screen centre. The list gives its position as [progress]: top and bottom as fractions of the list height, computed
  * with the unscaled height, so only one of the two is where the item is really drawn. Items are laid out from the
  * middle outwards: that is the bottom edge of an item above the centre, and the top edge of one below it. The item
- * that covers the centre is laid out from its top edge too; there both ends can reach the circle.
+ * that covers the centre is laid out from its top edge too; there both ends can reach the circle. So is the item right
+ * above the centre while the centre lies in the gap below it.
  */
 private fun edgeFit(
     viewport: Viewport,
@@ -153,13 +158,16 @@ private fun edgeFit(
     val r = min(viewport.width, viewport.height) / 2f * (1 - EDGE_MARGIN)
     val top = progress.topOffsetFraction * h - h / 2
     val bottom = progress.bottomOffsetFraction * h - h / 2
-    return min(wearScale, itemFit(top, bottom, width / 2, shift, r, corner).coerceAtLeast(MIN_FIT))
+    return min(wearScale, itemFit(top, bottom, width / 2, shift, r, corner, viewport.gap).coerceAtLeast(MIN_FIT))
 }
 
-/** [edgeFit] with the item's unscaled [top] and [bottom] in px below the screen centre (negative: above it). */
-internal fun itemFit(top: Float, bottom: Float, halfWidth: Float, shift: Float, r: Float, corner: Float): Float {
+/**
+ * [edgeFit] with the item's unscaled [top] and [bottom] in px below the screen centre (negative: above it); [gap]: the
+ * space between two items.
+ */
+internal fun itemFit(top: Float, bottom: Float, halfWidth: Float, shift: Float, r: Float, corner: Float, gap: Float): Float {
     val height = bottom - top
-    if (bottom <= 0f) return cornerFit(-bottom, height, halfWidth, shift, r, corner)
+    if (bottom <= -gap) return cornerFit(-bottom, height, halfWidth, shift, r, corner)
     val fit = cornerFit(top, height, halfWidth, shift, r, corner)
     return if (top >= 0f) fit else min(fit, fixedEdgeFit(-top, height, halfWidth, shift, r, corner))
 }
@@ -294,6 +302,7 @@ internal fun RoundList(
     list.viewport.sidePadding = with(LocalDensity.current) {
         (padding.calculateLeftPadding(direction) + padding.calculateRightPadding(direction)).toPx()
     }
+    list.viewport.gap = with(LocalDensity.current) { ROW_GAP.toPx() }
     CompositionLocalProvider(LocalListSpec provides list) {
         Box(Modifier.fillMaxSize().background(c.background)) {
             TransformingLazyColumn(
@@ -304,7 +313,7 @@ internal fun RoundList(
                     .onPlaced { list.viewport.coords = it }
                     .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = state), focus),
                 contentPadding = padding,
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(ROW_GAP),
                 // Rotary input comes from the modifier above (with our own focus requester).
                 rotaryScrollableBehavior = null,
                 content = content,

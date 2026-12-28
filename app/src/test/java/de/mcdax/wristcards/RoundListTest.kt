@@ -10,6 +10,7 @@ import kotlin.math.sqrt
 class RoundListTest {
     private val r = 112f // 227 dp watch
     private val half = 101f
+    private val gap = 5f
 
     /** Distance of the scaled row's outermost point from the screen centre. */
     private fun reach(s: Float, c: Float, height: Float, shift: Float, corner: Float) =
@@ -35,12 +36,12 @@ class RoundListTest {
         assertEquals(0f, cornerFit(r + 1f, 52f, half, 0f, r, 26f), 0f)
     }
 
-    @Test fun `a row across the middle keeps its top edge and fits at both ends`() {
+    @Test fun `a row across the middle or right above it keeps its top edge and fits at both ends`() {
         for (height in listOf(40f, 73f, 100f, 130f)) for (corner in listOf(15f, 26f)) {
             // A top edge outside the circle stays outside at any size.
-            var top = maxOf(-height, -r) + 1f
+            var top = maxOf(-height - gap, -r) + 1f
             while (top < 0f) {
-                val s = itemFit(top, top + height, half, 0f, r, corner).coerceAtMost(1f)
+                val s = itemFit(top, top + height, half, 0f, r, corner, gap).coerceAtMost(1f)
                 val k = minOf(corner, height / 2)
                 val upper = hypot(s * (half - k), -top - s * k) + s * k
                 // The corner's arc only counts where the row reaches that far beyond the centre.
@@ -54,11 +55,11 @@ class RoundListTest {
 
     @Test fun `the size does not jump when a row leaves the middle upwards`() {
         for (height in listOf(52f, 73f, 100f)) {
-            // Its drawn bottom edge reaches the centre: from then on the list places it by that edge.
+            // The centre reaches the end of the gap below it: from then on the list places it by its bottom edge.
             var top = 0f
-            while (top + itemFit(top, top + height, half, 0f, r, 26f).coerceAtMost(1f) * height > 0f) top -= 0.05f
-            val before = itemFit(top, top + height, half, 0f, r, 26f).coerceAtMost(1f)
-            val after = itemFit(-height, 0f, half, 0f, r, 26f).coerceAtMost(1f)
+            while (top + itemFit(top, top + height, half, 0f, r, 26f, gap).coerceAtMost(1f) * height > -gap) top -= 0.05f
+            val before = itemFit(top, top + height, half, 0f, r, 26f, gap).coerceAtMost(1f)
+            val after = itemFit(-height - gap, -gap, half, 0f, r, 26f, gap).coerceAtMost(1f)
             assertEquals("height=$height", after, before, 0.01f)
         }
     }
