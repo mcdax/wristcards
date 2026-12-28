@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The splash masks its icon to the inner two thirds; the inset keeps the whole round icon (bezel included) visible. -->
+<!-- The splash masks its icon to the inner two thirds; the inset keeps the whole logo (crown included) visible. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@mipmap/ic_launcher_round"
+    android:drawable="@drawable/logo"
     android:inset="16.7%" />

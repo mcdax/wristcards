@@ -443,7 +443,7 @@ internal fun WelcomeScreen(onSignIn: () -> Unit, onPhoneSetup: (() -> Unit)? = n
 private fun ManualWelcome(onSignIn: () -> Unit, screenDp: Int) {
     val c = LocalAnkiColors.current
     androidx.compose.foundation.Image(
-        painter = androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher),
+        painter = androidx.compose.ui.res.painterResource(R.drawable.logo),
         contentDescription = null,
         modifier = Modifier.size(if (screenDp < 200) 44.dp else 56.dp),
     )

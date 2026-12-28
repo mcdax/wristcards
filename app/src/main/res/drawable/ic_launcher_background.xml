@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ring of the logo. It fills the whole area, so it reaches the edge whatever shape the launcher cuts out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <group
+        android:translateX="128"
+        android:translateY="128">
+        <path
+            android:pathData="M-128 -128h768v768h-768z"
+            android:fillColor="#C9CED8" />
+        <path
+            android:pathData="M256 256L856.00 256.00A600 600 0 0 1 680.26 680.26z"
+            android:fillColor="#2B8CFF" />
+        <path
+            android:pathData="M256 256L680.26 680.26A600 600 0 0 1 256.00 856.00z"
+            android:fillColor="#1FC85F" />
+        <path
+            android:pathData="M256 256L256.00 856.00A600 600 0 0 1 -168.26 680.26z"
+            android:fillColor="#FFB300" />
+        <path
+            android:pathData="M256 256L-168.26 680.26A600 600 0 0 1 -344.00 256.00z"
+            android:fillColor="#FF4242" />
+        <path
+            android:pathData="M256 256L856.00 256.00"
+            android:strokeColor="#12141A"
+            android:strokeWidth="10" />
+        <path
+            android:pathData="M256 256L680.26 680.26"
+            android:strokeColor="#12141A"
+            android:strokeWidth="10" />
+        <path
+            android:pathData="M256 256L256.00 856.00"
+            android:strokeColor="#12141A"
+            android:strokeWidth="10" />
+        <path
+            android:pathData="M256 256L-168.26 680.26"
+            android:strokeColor="#12141A"
+            android:strokeWidth="10" />
+        <path
+            android:pathData="M256 256L-344.00 256.00"
+            android:strokeColor="#12141A"
+            android:strokeWidth="10" />
+    </group>
+</vector>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark disc and the cards of the logo, on top of the ring. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <group
+        android:translateX="128"
+        android:translateY="128">
+        <path
+            android:pathData="M62 256a194 194 0 1 1 388 0a194 194 0 1 1 -388 0z"
+            android:fillColor="#12141A" />
+        <group
+            android:pivotX="246"
+            android:pivotY="256"
+            android:scaleX="1.05"
+            android:scaleY="1.05"
+            android:translateX="10">
+            <group
+                android:pivotX="246"
+                android:pivotY="256"
+                android:rotation="-13"
+                android:translateX="-9"
+                android:translateY="-29">
+                <path
+                    android:pathData="M157 176.4h178a24 24 0 0 1 24 24v111.3a24 24 0 0 1 -24 24h-178a24 24 0 0 1 -24 -24v-111.3a24 24 0 0 1 24 -24z"
+                    android:fillColor="#2B8CFF" />
+            </group>
+            <group
+                android:pivotX="246"
+                android:pivotY="256"
+                android:rotation="6"
+                android:translateX="4"
+                android:translateY="22">
+                <path
+                    android:pathData="M157 176.4h178a24 24 0 0 1 24 24v111.3a24 24 0 0 1 -24 24h-178a24 24 0 0 1 -24 -24v-111.3a24 24 0 0 1 24 -24z"
+                    android:fillColor="#FFFFFF"
+                    android:strokeColor="#12141A"
+                    android:strokeWidth="12" />
+            </group>
+        </group>
+    </group>
+</vector>
