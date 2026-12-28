@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
+import java.text.BreakIterator
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
@@ -178,6 +181,15 @@ internal abstract class GradeGeometry {
         while (scale > LABEL_MIN_SCALE && !labelBoxes(index, lines, scale).all { holds(index, it, padding) }) scale -= 0.01f
         return scale
     }
+
+    /** Whether words and times follow the display's edge: on the ring of a round display ([GradeBarGeometry.arcLines]). */
+    open val bendsLabels: Boolean get() = false
+}
+
+/** A line of a label bent around the display's [centre]: its line box lies between the radii [top] and [bottom], its middle at [angle]. */
+internal data class ArcLine(val centre: Offset, val angle: Float, val top: Float, val bottom: Float) {
+    /** Radius at which the letters keep the distances they have on a straight line. */
+    val middle get() = (top + bottom) / 2
 }
 
 /**
@@ -287,6 +299,44 @@ internal class GradeBarGeometry(
         if (beforeEnd * 180 / PI.toFloat() >= cornerTurn || r * cos(beforeEnd) >= centreAlongEnd) return false
         val centre = polar(GRADE_ARC_HALF - cornerTurn, cornerRadius)
         return hypot(cx + abs(dx) - centre.x, cy + dy - centre.y) > corner - padding
+    }
+
+    override val bendsLabels get() = round
+
+    /**
+     * A label's [lines] (sizes at full size) bent along the ring at [scale], stacked and centred in button [index]
+     * between the inner arc and the edge that content keeps to.
+     */
+    fun arcLines(index: Int, lines: List<Size>, scale: Float): List<ArcLine> {
+        val angle = (startAngle(index) + endAngle(index)) / 2
+        var top = (inner + contentOuter - lines.sumOf { it.height.toDouble() }.toFloat() * scale) / 2
+        return lines.map { line ->
+            val bent = ArcLine(Offset(cx, cy), angle, top, top + line.height * scale)
+            top = bent.bottom
+            bent
+        }
+    }
+
+    /** Whether the bent line, [width] long, keeps [padding] from every edge of button [index]. */
+    fun holds(index: Int, line: ArcLine, width: Float, padding: Float): Boolean {
+        if (line.top < inner + padding || line.bottom > contentOuter - padding) return false
+        val half = (endAngle(index) - startAngle(index)) / 2
+        val reach = width / 2 / line.middle * 180 / PI.toFloat()
+        return reach < half && listOf(line.top, line.bottom).all { r ->
+            r * sin((half - reach) * PI.toFloat() / 180) >= padding && listOf(-reach, reach).all { turn ->
+                val corner = polar(line.angle + turn, r)
+                !inCutCorner(corner.x - cx, corner.y - cy, padding)
+            }
+        }
+    }
+
+    /** Like [labelScale], for lines bent along the ring. */
+    fun arcLabelScale(index: Int, lines: List<Size>, padding: Float): Float {
+        var scale = 1f
+        while (scale > LABEL_MIN_SCALE &&
+            !arcLines(index, lines, scale).zip(lines).all { (bent, line) -> holds(index, bent, line.width * scale, padding) }
+        ) scale -= 0.01f
+        return scale
     }
 
     override fun centre(index: Int): Offset =
@@ -598,10 +648,11 @@ internal fun GradeBar(
     val containers = listOf(scheme.errorContainer) + hues.drop(1).map { tonalContainer(it, scheme.background) }
     val names = Grade.entries.map { stringResource(it.label) }
     val style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, lineHeight = TextUnit.Unspecified)
+    val label = gradeLabel(showLabels, showIntervals, showSymbols)
     val labels = buttons.map { grade ->
         val interval = intervals.getOrElse(grade.ordinal) { "" }
         val color = labelColor(hues[grade.ordinal])
-        when (gradeLabel(showLabels, showIntervals, showSymbols)) {
+        when (label) {
             GradeLabel.WORD_AND_TIME -> listOf(
                 LabelLine(names[grade.ordinal], style.copy(color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)),
                 LabelLine(interval, style.copy(color = color, fontSize = 11.sp, fontWeight = FontWeight.Normal)),
@@ -612,7 +663,7 @@ internal fun GradeBar(
             GradeLabel.NONE -> emptyList()
         }
     }
-    val measurer = rememberTextMeasurer(cacheSize = 32)
+    val measurer = rememberTextMeasurer(cacheSize = 96)
     val viewConfiguration = LocalViewConfiguration.current
     val exactNodes = remember(viewConfiguration) {
         object : ViewConfiguration by viewConfiguration {
@@ -655,20 +706,33 @@ internal fun GradeBar(
             val sizes = labels.map { lines ->
                 lines.map { Size(measurer.measure(it.text, it.style, maxLines = 1, softWrap = false).size.width.toFloat(), it.style.fontSize.toPx()) }
             }
-            val scales = evenScales(sizes.mapIndexed { i, lines -> bar.labelScale(i, lines, LABEL_PADDING.dp.toPx()) })
+            // Words and times follow the ring. Symbols stay upright: a turned cross is a plus.
+            val ring = (bar as? GradeBarGeometry)?.takeIf { it.bendsLabels && label != GradeLabel.SYMBOL }
+            val padding = LABEL_PADDING.dp.toPx()
+            val scales = evenScales(sizes.mapIndexed { i, lines -> ring?.arcLabelScale(i, lines, padding) ?: bar.labelScale(i, lines, padding) })
             val texts = labels.flatMapIndexed { i, lines ->
-                bar.labelBoxes(i, sizes[i], scales[i]).mapIndexed { k, box ->
-                    val fitted = measurer.measure(
-                        lines[k].text, lines[k].style.copy(fontSize = lines[k].style.fontSize * scales[i]), maxLines = 1, softWrap = false,
-                    )
-                    fitted to Offset(box.center.x - fitted.size.width / 2f, box.top + box.height * BASELINE - fitted.firstBaseline)
+                fun fitted(line: LabelLine, text: String = line.text) =
+                    measurer.measure(text, line.style.copy(fontSize = line.style.fontSize * scales[i]), maxLines = 1, softWrap = false)
+                if (ring != null) ring.arcLines(i, sizes[i], scales[i]).flatMapIndexed { k, arc ->
+                    val line = fitted(lines[k])
+                    // Every letter upright at the lowest point of the circle, then turned to its place.
+                    val baseline = arc.centre.y + arc.top + (arc.bottom - arc.top) * BASELINE
+                    letters(lines[k].text).map { range ->
+                        val letter = fitted(lines[k], lines[k].text.substring(range))
+                        val x = (line.getBoundingBox(range.first).left + line.getBoundingBox(range.last).right - line.size.width) / 2
+                        val turn = -(arc.angle + x / arc.middle * 180 / PI.toFloat())
+                        DrawnText(letter, Offset(arc.centre.x - letter.size.width / 2f, baseline - letter.firstBaseline), i, turn, arc.centre)
+                    }
+                } else bar.labelBoxes(i, sizes[i], scales[i]).mapIndexed { k, box ->
+                    val line = fitted(lines[k])
+                    DrawnText(line, Offset(box.center.x - line.size.width / 2f, box.top + box.height * BASELINE - line.firstBaseline), i)
                 }
             }
             // One layer for areas and words, so that both fade alike.
             val layer = if (transparency > 0) Paint().apply { alpha = 1f - transparency / 100f } else null
             val halo = if (transparency > 0 || mask != null) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
             // In the button's own colour on a fading bar, where the background's would stand out as a dark patch.
-            val haloColors = labels.flatMapIndexed { i, lines -> lines.map { if (mask != null) colors[i] else scheme.background } }
+            val haloColors = buttons.indices.map { if (mask != null) colors[it] else scheme.background }
             onDrawBehind {
                 extraPaths.forEachIndexed { i, path ->
                     val hue = hues[buttons[i].ordinal]
@@ -683,9 +747,9 @@ internal fun GradeBar(
                         if (pressed.value == i && layer == null) drawPath(path, hues[buttons[i].ordinal].copy(alpha = 0.2f))
                     }
                     // All outlines first, so that none of them cuts into a neighbouring line.
-                    if (halo != null) texts.forEachIndexed { k, (layout, topLeft) -> drawText(layout, haloColors[k], topLeft, drawStyle = halo) }
+                    if (halo != null) texts.forEach { rotate(it.turn, it.pivot) { drawText(it.layout, haloColors[it.button], it.topLeft, drawStyle = halo) } }
                     // Fill has to be named: a layout keeps the style it was last drawn with.
-                    texts.forEach { (layout, topLeft) -> drawText(layout, topLeft = topLeft, drawStyle = Fill) }
+                    texts.forEach { rotate(it.turn, it.pivot) { drawText(it.layout, topLeft = it.topLeft, drawStyle = Fill) } }
                     if (layer != null) canvas.restore()
                 }
                 // Outside the layer: even an invisible button shows that it was hit.
@@ -726,6 +790,25 @@ internal fun AppSettings.withGradeLabel(label: GradeLabel): AppSettings = copy(
 
 /** One line of a button's label. */
 private class LabelLine(val text: String, val style: TextStyle)
+
+/** A line of button [button]'s label, or one letter of a bent line: drawn at [topLeft], then turned by [turn] degrees around [pivot]. */
+private class DrawnText(
+    val layout: TextLayoutResult,
+    val topLeft: Offset,
+    val button: Int,
+    val turn: Float = 0f,
+    val pivot: Offset = Offset.Zero,
+)
+
+/**
+ * The ranges of [text]'s letters as a reader sees them: an accent stays with its letter. Bent labels are drawn letter
+ * by letter, which suits every language the app has; a script with joined letters (Arabic, Hindi) would fall apart.
+ */
+internal fun letters(text: String): List<IntRange> {
+    val breaks = BreakIterator.getCharacterInstance().apply { setText(text) }
+    return generateSequence(breaks.first()) { breaks.next().takeIf { it != BreakIterator.DONE } }
+        .zipWithNext { start, end -> start until end }.toList()
+}
 
 /** Where the baseline sits in a line box one font size high; leaves room for descenders and for tall scripts. */
 private const val BASELINE = 0.82f
