@@ -206,4 +206,10 @@
     <string name="setup_bad_message">うまくいきませんでした</string>
     <string name="setup_bad_server">サーバーアドレスが無効です。新しいコードを表示してアドレスを確認してください。</string>
     <string name="setup_update_app">ウォッチの Wristcards を更新してください</string>
+    <string name="setup_connecting_wifi">Wi-Fiに接続中…</string>
+    <string name="setup_on_wifi">同じWi-Fiで</string>
+    <string name="setup_over_internet">インターネット経由</string>
+    <string name="setup_show_wifi">Wi-Fiでログイン</string>
+    <string name="setup_trusted">信頼できるWi-Fiでのみ使用</string>
+    <string name="setup_no_wifi">Wi-Fiが見つかりません。ウォッチをスマホと同じWi-Fiに接続してください。</string>
 </resources>

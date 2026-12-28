@@ -39,7 +39,7 @@ runs:
       run: |
         # Content of everything that goes into the APK (not the commit): commits that only touch CI, docs
         # or tests reuse the APK of the previous commit.
-        content=$(git -C "${{ inputs.dir }}" ls-tree HEAD app gradle build.gradle.kts settings.gradle.kts gradle.properties gradlew \
+        content=$(git -C "${{ inputs.dir }}" ls-tree HEAD app setup-page gradle build.gradle.kts settings.gradle.kts gradle.properties gradlew \
           | sha256sum | cut -c1-16)
         settings=$(printf '%s|%s|%s' "${{ inputs.sync-endpoint }}" "${{ inputs.sync-user }}" "${{ inputs.sync-password }}" | sha256sum | cut -c1-12)
         echo "key=debug-apk-$content-$settings" >> "$GITHUB_OUTPUT"

@@ -33,7 +33,7 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 - Grade buttons with words, next interval, both, symbols or just colors, as a bar along the edge of the display or as round buttons; choose which, their order, size, distance to the edge, tap area and transparency, how far the bar fades inwards, or none
 - Grading by swipe (left = Again, right = Good, both can be changed or turned off), optionally by double tap, undo
 - Sign in from your phone: scan the QR code on the watch and enter your account in the browser. It is end-to-end
-  encrypted between phone and watch; signing in on the watch works too
+  encrypted between phone and watch, over the internet or directly in the same Wi-Fi; signing in on the watch works too
 - Sync in the background while you study; asks before a full sync could lose data
 - Watch face complication with due cards
 - 16 languages

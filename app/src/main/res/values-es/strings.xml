@@ -211,4 +211,10 @@
     <string name="setup_bad_message">No ha funcionado</string>
     <string name="setup_bad_server">La dirección del servidor no es válida. Muestra un código nuevo y revisa la dirección.</string>
     <string name="setup_update_app">Actualiza Wristcards en el reloj</string>
+    <string name="setup_connecting_wifi">Conectando al Wi-Fi…</string>
+    <string name="setup_on_wifi">En el mismo Wi-Fi</string>
+    <string name="setup_over_internet">Por internet</string>
+    <string name="setup_show_wifi">Iniciar sesión por Wi-Fi</string>
+    <string name="setup_trusted">Solo en un Wi-Fi de confianza</string>
+    <string name="setup_no_wifi">No hay Wi-Fi. Conecta el reloj al Wi-Fi que usa tu teléfono.</string>
 </resources>

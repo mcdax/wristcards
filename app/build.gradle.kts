@@ -1,4 +1,5 @@
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
@@ -114,6 +115,39 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// "On the same Wi-Fi" the watch serves the setup page itself: the files of setup-page/public, with the config of
+// setup-page/watch and what plain HTTP lacks.
+abstract class WatchPageAssets : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val files: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        fs.sync {
+            from(files) { into("setup") }
+            into(out)
+        }
+    }
+}
+
+val watchPageAssets = tasks.register<WatchPageAssets>("watchPageAssets") {
+    files.from(
+        fileTree(rootProject.file("setup-page/public")) { exclude("config.js", "_headers") },
+        fileTree(rootProject.file("setup-page/watch")),
+    )
+}
+
+androidComponents {
+    onVariants { it.sources.assets?.addGeneratedSourceDirectory(watchPageAssets, WatchPageAssets::out) }
 }
 
 dependencies {

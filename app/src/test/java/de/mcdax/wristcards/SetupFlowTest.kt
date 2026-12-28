@@ -409,4 +409,96 @@ class SetupFlowTest {
         assertTrue("no second setup meanwhile", failed.state is SetupState.SigningIn)
         assertEquals(SetupState.Idle, failed.send(SetupEvent.SignInFinished(failed.tag, SignInError.SERVER)).state)
     }
+
+    // ---- In the same Wi-Fi, without a relay ----
+
+    private val origin = "http://192.168.1.7:40123"
+
+    /** The code for the Wi-Fi is on the screen. */
+    private fun wifi(run: Run = Run().waiting()) = run.send(SetupEvent.Switch(SetupWay.WIFI)).also {
+        it.pageFound(origin).send(SetupEvent.SocketOpened(it.tag)).send(SetupEvent.SocketText(it.tag, "ready 600"))
+    }
+
+    @Test
+    fun `over the Wi-Fi the watch asks nobody`() {
+        val run = Run().waiting()
+        val session = (run.state as SetupState.Waiting).session
+        val old = run.tag
+        run.send(SetupEvent.Switch(SetupWay.WIFI)).closes(old, Farewell.CANCEL)
+        run.none<SetupEffect.FindRelays>()
+        run.none<SetupEffect.FindPage>()
+        val connect = run.effect<SetupEffect.Connect>()
+        assertEquals(LOCAL_RELAY, connect.relay)
+        assertNotEquals("the relay has never heard of this session", session.sid, connect.session.sid)
+        assertEquals(WIFI_MS, run.effects.filterIsInstance<SetupEffect.StartTimer>().single { it.timer == SetupTimer.ATTEMPT }.delayMs)
+        assertTrue(run.effects.any { it is SetupEffect.StartTimer && it.timer == SetupTimer.CONNECTING })
+        run.pageFound(origin).send(SetupEvent.SocketOpened(run.tag)).send(SetupEvent.SocketText(run.tag, "ready 600"))
+        val waiting = run.state as SetupState.Waiting
+        assertEquals(LOCAL_RELAY to origin, waiting.relay to waiting.page)
+        run.send(SetupEvent.SocketEnvelope(run.tag, seal(waiting.session, ""))).send(SetupEvent.Accept).effect<SetupEffect.SignIn>()
+    }
+
+    @Test
+    fun `without Wi-Fi the watch says so and looks for no relay`() {
+        fun switched() = Run().waiting().send(SetupEvent.Switch(SetupWay.WIFI))
+        val ends = listOf<(Run) -> Unit>(
+            { it.failed() },
+            { it.send(SetupEvent.TimerFired(it.tag, SetupTimer.ATTEMPT)) },
+            { it.send(SetupEvent.TimerFired(SetupTag(it.tag.gen, 1), SetupTimer.CONNECTING)) },
+        )
+        for (end in ends) switched().also(end).run {
+            problem(SetupProblem.NoWifi)
+            none<SetupEffect.FindRelays>()
+            none<SetupEffect.Connect>()
+        }
+        // The code names an address that is gone.
+        val lost = wifi()
+        val old = lost.tag
+        lost.failed().problem(SetupProblem.NoWifi)
+        lost.closes(old, Farewell.CANCEL)
+    }
+
+    @Test
+    fun `only the user changes the way`() {
+        val run = Run().connecting().failed().let { it.send(SetupEvent.RelaysFound(it.tag, null, reached = false)) }.failed()
+        run.problem(SetupProblem.Offline)
+        assertEquals(SetupWay.INTERNET, run.model.way)
+        run.send(SetupEvent.Switch(SetupWay.WIFI)).failed().problem(SetupProblem.NoWifi)
+        assertEquals("try again", LOCAL_RELAY, run.send(SetupEvent.NewCode).effect<SetupEffect.Connect>().relay)
+        run.send(SetupEvent.Switch(SetupWay.INTERNET)).effect<SetupEffect.FindRelays>()
+        run.none<SetupEffect.Connect>()
+        assertEquals("the start screen's button", Lookup.STORED, wifi().send(SetupEvent.Open).effect<SetupEffect.FindRelays>().lookup)
+    }
+
+    @Test
+    fun `in the background the watch goes on listening in the Wi-Fi`() {
+        val run = wifi()
+        val before = run.state as SetupState.Waiting
+        val socket = run.tag
+        assertTrue(run.send(SetupEvent.Hidden).effects.isEmpty())
+        assertTrue(run.model.paused)
+        assertTrue(run.send(SetupEvent.Shown).effects.isEmpty())
+        assertFalse(run.model.paused)
+        assertSame(before, run.state)
+        run.send(SetupEvent.Hidden).send(SetupEvent.SocketEnvelope(run.tag, seal(before.session, "")))
+        run.closes(socket, Farewell.ACK)
+        val confirm = run.state
+        assertTrue(confirm is SetupState.Confirm)
+        assertSame("asks when the user is back", confirm, run.send(SetupEvent.Shown).state)
+        run.send(SetupEvent.Hidden).problem(SetupProblem.Expired)
+
+        val connecting = Run().waiting().send(SetupEvent.Switch(SetupWay.WIFI))
+        assertTrue(connecting.send(SetupEvent.Hidden).effects.isEmpty())
+        connecting.failed().problem(SetupProblem.NoWifi)
+    }
+
+    @Test
+    fun `an expired code can still be exchanged for one of the other way`() {
+        val run = Run().waiting()
+        run.now += SESSION_MS
+        assertEquals(LOCAL_RELAY, run.send(SetupEvent.Switch(SetupWay.WIFI)).effect<SetupEffect.Connect>().relay)
+        val busy = Run().signingIn().send(SetupEvent.Switch(SetupWay.WIFI))
+        assertTrue(busy.state is SetupState.SigningIn)
+        assertTrue(busy.effects.isEmpty())
+    }
 }

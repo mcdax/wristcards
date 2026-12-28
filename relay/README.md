@@ -15,7 +15,7 @@ The protocol is specified in [PROTOCOL.md](PROTOCOL.md); this file covers the co
 | `src/protocol.js` | Constants and small helpers: canonical base64url, `sidForToken`, the capped body reader, limits, close codes. |
 | `wrangler.jsonc` | Worker configuration: name, address, Durable Object, rate limits, allowed page origins. No account id, no secrets. |
 | `test/*.test.js` | Tests; they run inside `workerd`, the Workers runtime (see below). |
-| `vectors-v1.txt` | Test vectors shared with the setup page and the app ([PROTOCOL.md](PROTOCOL.md#10-test-vectors)). |
+| `vectors-v1.txt` | Test vectors shared with the setup page and the app ([PROTOCOL.md](PROTOCOL.md#11-test-vectors)). |
 | `tools/make-vectors.mjs` | Generates and checks `vectors-v1.txt` (test-only crypto in both directions). |
 | `tools/probe-watch.mjs` | Post-deploy check: connects to a relay like a watch and expects `ready <n>`. |
 | `tools/sign-endpoints.sh`, `tools/verify-endpoints.sh` | Sign and check the list of relays and pages ([MANIFEST.md](MANIFEST.md)). |

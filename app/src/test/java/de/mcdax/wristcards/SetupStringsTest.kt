@@ -14,7 +14,7 @@ class SetupStringsTest {
         val folders = File("src/main/res").listFiles { dir -> dir.name.startsWith("values") && File(dir, "strings.xml").exists() }!!
         assertEquals(16, folders.size)
         val expected = names(File("src/main/res/values/strings.xml"))
-        assertTrue(expected.size >= 17)
+        assertTrue(expected.size >= 23)
         for (folder in folders) assertEquals(folder.name, expected, names(File(folder, "strings.xml")))
     }
 }

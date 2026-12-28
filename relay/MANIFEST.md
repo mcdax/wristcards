@@ -18,6 +18,7 @@ sig k1 <signature>
 - `expires`: Unix seconds, suggested 12 months ahead. CI warns 60 days before.
 - `relay <id> <address>`: 1 to 8 relays, the preferred one first. An id never changes its address: a relay that
   moves gets a new id. The setup page must know every relay before the list names it.
+  `w` is taken: it stands for the watch itself ([PROTOCOL.md](PROTOCOL.md#9-on-the-same-wi-fi)).
 - `page <address>`: 0 to 4 setup pages, after the relays, the preferred one first. The app only takes names right below
   the domain of its own page (`*.wristcards.mcdax.de`). Every relay must allow the page first (`PAGE_ORIGINS`).
 - `sig <key id> <signature>`: ECDSA P-256 with SHA-256 (DER, base64) over every byte before the first `sig` line.

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +37,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +70,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.IconButton
 import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.Text
@@ -124,7 +128,7 @@ internal fun PhoneSetupScreen(nav: NavController) {
     Box(Modifier.fillMaxSize().background(LocalAnkiColors.current.background)) {
         when (state) {
             SetupState.Idle, SetupState.Done -> {}
-            is SetupState.Connecting -> CentredNote(stringResource(R.string.setup_connecting))
+            is SetupState.Connecting -> CentredNote(stringResource(if (state.local) R.string.setup_connecting_wifi else R.string.setup_connecting))
             is SetupState.Waiting -> if (state.page == null) CentredNote(stringResource(R.string.setup_connecting)) else {
                 KeepScreenOn(state.session)
                 val url = remember(state.session, state.page) { setupUrl(state.page, state.relay.rid, state.session) }
@@ -132,14 +136,19 @@ internal fun PhoneSetupScreen(nav: NavController) {
                     SetupDebug.codeShown(context, url)
                     onDispose { SetupDebug.codeShown(context, null) }
                 }
-                CodePage(url, stringResource(if (state.connected) R.string.setup_waiting else R.string.setup_reconnecting))
+                val status = when {
+                    state.local -> R.string.setup_on_wifi
+                    state.connected -> R.string.setup_waiting
+                    else -> R.string.setup_reconnecting
+                }
+                CodePage(url, stringResource(status), state.local) { way -> dispatch(SetupEvent.Switch(way)) }
             }
             is SetupState.Confirm -> {
                 KeepScreenOn(state)
                 ConfirmPage(state, onDecline = { dispatch(SetupEvent.Decline) }, onAccept = { dispatch(SetupEvent.Accept) })
             }
             is SetupState.SigningIn -> CentredNote(stringResource(R.string.signing_in))
-            is SetupState.Problem -> ProblemPage(state.kind, onNewCode = { dispatch(SetupEvent.NewCode) }, signInOnWatch)
+            is SetupState.Problem -> ProblemPage(state.kind, onNewCode = { dispatch(SetupEvent.NewCode) }, onWay = { dispatch(SetupEvent.Switch(it)) }, signInOnWatch)
         }
     }
 }
@@ -177,9 +186,53 @@ private val STATUS_SIZE = 12.sp
 /** Smallest size of the two lines around the code, in sp at the normal system font. */
 private const val CODE_TEXT_MIN = 8f
 
-/** The code with a title above and [status] below, see [qrLayout]. Does not scroll: a scanner needs all of it. */
+/** The arrow under the status line: the page goes on. */
+private val CUE_HEIGHT = 5.dp
+private val CUE_GAP = 2.dp
+
+/**
+ * The code with a title above and [status] below, see [qrLayout]. A scanner needs all of it, so it has the whole
+ * display; the other way for the message ([local]: this one is the Wi-Fi) is offered further down.
+ */
 @Composable
-private fun CodePage(url: String, status: String) {
+private fun CodePage(url: String, status: String, local: Boolean, onWay: (SetupWay) -> Unit) {
+    val scroll = rememberScrollState()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screen = maxHeight
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxSize()
+                .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
+                .verticalScroll(scroll),
+        ) {
+            Code(url, status, Modifier.fillMaxWidth().height(screen))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = screen * 0.3f),
+            ) {
+                PillButton(
+                    stringResource(if (local) R.string.setup_over_internet else R.string.setup_on_wifi), ButtonDefaults.filledTonalButtonColors(),
+                    onClick = { onWay(if (local) SetupWay.INTERNET else SetupWay.WIFI) },
+                )
+                if (!local) TrustedNote()
+            }
+        }
+        ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))
+    }
+}
+
+/** The page comes to the phone over plain HTTP, see docs/privacy.md. */
+@Composable
+private fun TrustedNote() = Text(
+    stringResource(R.string.setup_trusted), color = LocalAnkiColors.current.textDim, fontSize = 12.sp * pageTextScale(), textAlign = TextAlign.Center,
+)
+
+@Composable
+private fun Code(url: String, status: String, modifier: Modifier) {
     val c = LocalAnkiColors.current
     val matrix = remember(url) { qrMatrix(url) }
     val title = stringResource(R.string.setup_scan_title)
@@ -189,17 +242,19 @@ private fun CodePage(url: String, status: String) {
     val statusStyle = TextStyle(color = c.accent, fontSize = STATUS_SIZE, textAlign = TextAlign.Center)
     val measurer = rememberTextMeasurer()
     val round = LocalConfiguration.current.isScreenRound
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    fun height(style: TextStyle) = measurer.measure("X", style, maxLines = 1).size.height
+    val statusHeight = height(statusStyle)
+    BoxWithConstraints(modifier) {
         val layout = remember(matrix, title, constraints, round, density, measurer) {
-            fun height(style: TextStyle) = measurer.measure("X", style, maxLines = 1).size.height
             with(density) {
                 qrLayout(
                     constraints.maxWidth, constraints.maxHeight, round, matrix.size,
                     titleHeight = height(titleStyle),
                     titleMinWidth = measurer.measure(title, titleStyle.copy(fontSize = minSize), maxLines = 1, softWrap = false).size.width + 1,
-                    statusHeight = height(statusStyle),
+                    statusHeight = statusHeight,
                     gap = 4.dp.roundToPx(),
                     margin = 4.dp.roundToPx(),
+                    below = (CUE_GAP + CUE_HEIGHT).roundToPx(),
                 )
             }
         }
@@ -229,6 +284,13 @@ private fun CodePage(url: String, status: String) {
                 // Without the dot, which is decoration.
                 .clearAndSetSemantics { text = AnnotatedString(status); liveRegion = LiveRegionMode.Polite },
         )
+        val cue = with(density) { Size((CUE_HEIGHT * 2).toPx(), CUE_HEIGHT.toPx()) }
+        val cueTop = with(density) { layout.statusTop + statusHeight + CUE_GAP.roundToPx() }
+        Canvas(Modifier.top(cueTop, cue.width.toInt()).size(CUE_HEIGHT * 2, CUE_HEIGHT)) {
+            val line = 1.5.dp.toPx()
+            val tip = Offset(size.width / 2, size.height - line / 2)
+            for (x in listOf(line / 2, size.width - line / 2)) drawLine(c.textDim, Offset(x, line / 2), tip, line, StrokeCap.Round)
+        }
     }
 }
 
@@ -300,24 +362,37 @@ private fun AnswerButton(glyph: String, label: String, hue: Color, onClick: () -
 }
 
 @Composable
-private fun ProblemPage(problem: SetupProblem, onNewCode: () -> Unit, onSignInOnWatch: () -> Unit) {
+private fun ProblemPage(problem: SetupProblem, onNewCode: () -> Unit, onWay: (SetupWay) -> Unit, onSignInOnWatch: () -> Unit) {
     val text = when (problem) {
         SetupProblem.Expired -> R.string.setup_expired
         SetupProblem.Offline -> R.string.setup_offline
         SetupProblem.Unavailable -> R.string.setup_unavailable
+        SetupProblem.NoWifi -> R.string.setup_no_wifi
         SetupProblem.BadMessage -> R.string.setup_bad_message
         SetupProblem.BadServer -> R.string.setup_bad_server
         SetupProblem.UpdateApp -> R.string.setup_update_app
         is SetupProblem.SignInFailed -> problem.error.text
     }
     val button = when (problem) {
-        SetupProblem.Offline, SetupProblem.Unavailable, SetupProblem.UpdateApp -> R.string.retry
+        SetupProblem.Offline, SetupProblem.Unavailable, SetupProblem.NoWifi, SetupProblem.UpdateApp -> R.string.retry
         else -> R.string.setup_new_code
     }
     val firstLine = remember { mutableFloatStateOf(0f) }
     EdgeButtonPage(
         stringResource(button), onNewCode, firstLineWidth = { firstLine.floatValue },
-        below = { TextLink(stringResource(R.string.sign_in_on_watch), onSignInOnWatch) },
+        below = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                when (problem) {
+                    SetupProblem.Offline, SetupProblem.Unavailable -> {
+                        TextLink(stringResource(R.string.setup_show_wifi)) { onWay(SetupWay.WIFI) }
+                        TrustedNote()
+                    }
+                    SetupProblem.NoWifi -> TextLink(stringResource(R.string.setup_over_internet)) { onWay(SetupWay.INTERNET) }
+                    else -> {}
+                }
+                TextLink(stringResource(R.string.sign_in_on_watch), onSignInOnWatch)
+            }
+        },
     ) {
         Text(
             stringResource(text), color = LocalAnkiColors.current.text, fontSize = 14.sp * pageTextScale(), textAlign = TextAlign.Center,

@@ -30,6 +30,8 @@ internal interface RelaySocket {
 internal sealed interface RelayEvent {
     data object Opened : RelayEvent
     class Text(val text: String) : RelayEvent
+    /** Only [LOCAL_RELAY]: where the page of this session is. */
+    class Page(val origin: String) : RelayEvent
     class Envelope(val bytes: ByteArray) : RelayEvent
     class Closed(val code: Int) : RelayEvent
     class Failed(val status: Int?) : RelayEvent

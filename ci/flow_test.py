@@ -20,6 +20,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import sqlite3
 import struct
 import subprocess
@@ -1607,13 +1608,15 @@ def on_watch(url):
 
 
 def setup_code(rid="b", other_than=None, page=PAGE):
-    """Waits for the code and returns (its text, session id, key). The text comes from a file only debug builds write."""
+    """Waits for the code and returns (its text, session id, key). The text comes from a file only debug builds write.
+    [page] None: any address of the watch itself."""
     wait_for(r"^QR code for setting up on the phone$", timeout=40, desc=True)
-    wait_for(r"^Waiting for your phone")
+    wait_for(r"On the same Wi-Fi$" if page is None else r"^Waiting for your phone")
+    address = r"http://[0-9.]+:[0-9]+" if page is None else re.escape(page)
     end = time.time() + 15
     while True:
         text = adb("exec-out", f"run-as {PKG} sh -c 'cat files/setup-code.txt 2>/dev/null; true'")
-        code = re.fullmatch(rf"{re.escape(page)}/#r={rid}&id=([A-Za-z0-9_-]{{22}})&key=([A-Za-z0-9_-]{{43}})", text)
+        code = re.fullmatch(rf"{address}/#r={rid}&id=([A-Za-z0-9_-]{{22}})&key=([A-Za-z0-9_-]{{43}})", text)
         if code and text != other_than:
             return text, code.group(1), code.group(2)
         if time.time() > end:
@@ -1622,11 +1625,61 @@ def setup_code(rid="b", other_than=None, page=PAGE):
         time.sleep(0.5)
 
 
-def phone(url, user, password):
+class WatchPort:
+    """The port of the watch behind a Wi-Fi code, on this machine. The emulator's Wi-Fi cannot be reached from outside
+    and the watch listens on nothing else, so every connection goes through nc on the watch."""
+
+    def __init__(self, url):
+        self.to = urllib.parse.urlsplit(url)
+        self.listener = socket.create_server(("127.0.0.1", 0))
+        self.address = f"http://127.0.0.1:{self.listener.getsockname()[1]}"
+        threading.Thread(target=self.accept, daemon=True).start()
+
+    def accept(self):
+        while True:
+            try:
+                client = self.listener.accept()[0]
+            except OSError:
+                return  # closed
+            threading.Thread(target=self.carry, args=(client,), daemon=True).start()
+
+    def carry(self, client):
+        # nc's input stays open until the whole answer is there: on Android 11 nc ends together with its input.
+        with client, subprocess.Popen(["adb", "-s", SERIAL, "shell", "-T", f"nc {self.to.hostname} {self.to.port}"],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0) as nc:
+            def ask():
+                try:
+                    while data := client.recv(65536):
+                        nc.stdin.write(data)
+                except OSError:
+                    pass  # one of the two has hung up
+
+            threading.Thread(target=ask, daemon=True).start()
+            try:
+                answer = b""
+                while data := nc.stdout.read(65536):
+                    client.sendall(data)
+                    answer += data
+                    head, _, body = answer.partition(b"\r\n\r\n")
+                    length = re.search(rb"(?i)\r\ncontent-length: *(\d+)", head)
+                    if length and len(body) >= int(length[1]):
+                        break
+            except OSError:
+                pass
+            nc.kill()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.listener.close()
+
+
+def phone(url, user, password, relay=None):
     """Starts the phone's side (ci/setup_send.mjs) for a code; phone_result waits for it. Input only on stdin."""
     tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "setup_send.mjs")
     process = subprocess.Popen(["node", tool], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    process.stdin.write(json.dumps({"url": url, "relay": RELAY, "endpoint": on_watch(ENDPOINT) + "/",
+    process.stdin.write(json.dumps({"url": url, "relay": relay or RELAY, "endpoint": on_watch(ENDPOINT) + "/",
                                     "user": user, "password": password}))
     process.stdin.close()
     return process
@@ -1862,6 +1915,36 @@ def phone_setup_fallback_page():
             server.server_close()
 
 
+def phone_setup_on_wifi():
+    # The other way is offered below the code: the watch serves the page and takes the message itself, no relay is
+    # involved. And back again.
+    def switch(label, **code):
+        tap(scroll_to(label, band=(0.1, 0.9)))
+        return setup_code(**code)
+
+    start_setup(f"b={on_watch(RELAY)}")
+    tap(wait_for(r"^Set up on phone$"))
+    first, old_sid, _ = setup_code()
+    switch(r"^On the same Wi-Fi$", rid="w", page=None)
+    if relay_state(old_sid) != "cancelled":
+        raise Failure("the code of the way over the internet still works")
+    switch(r"^Over the internet$", other_than=first)
+    url, sid, key = switch(r"^On the same Wi-Fi$", rid="w", page=None)
+    with WatchPort(url) as watch:
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for path, file in (("/", "public/index.html"), ("/app.js", "public/app.js"), ("/config.js", "watch/config.js"), ("/gcm.js", "watch/gcm.js")):
+            with urllib.request.urlopen(watch.address + path, timeout=30) as got, open(f"{here}/setup-page/{file}", "rb") as want:
+                if got.read() != want.read():
+                    raise Failure(f"the watch serves something else as {path}")
+        phone_result(phone(url, USER, PASSWORD, watch.address), "delivered")
+        await_confirmation(USER)
+        answer(r"^Sign in$")
+        wait_for(r"Geography", timeout=120)
+    if 'name="endpoint"' not in app_prefs("sync_auth"):
+        raise Failure("no account is stored")
+    not_logged(sid, key)
+
+
 def orientation_user_rotation():
     # Wear OS stores "crown on the left" as a user rotation of 180° with auto-rotate off. The app has to stand the
     # same way as the system then, with "Lock orientation" too (it used to pin the natural rotation: upside down).
@@ -1998,6 +2081,7 @@ step("phone setup: a wrong password shows and logs only its error class", with_r
 step("phone setup: without a relay the watch says so, signing in on it works", with_relay(phone_setup_without_relay))
 step("phone setup: the second relay steps in for the first", with_relay(phone_setup_fallback_relay))
 step("phone setup: the code leads to a setup page that answers", with_relay(phone_setup_fallback_page))
+step("phone setup: on the same Wi-Fi the watch takes the message itself", with_relay(phone_setup_on_wifi))
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
 step("\"Show tips again\" brings the tips back", tips_shown_again)

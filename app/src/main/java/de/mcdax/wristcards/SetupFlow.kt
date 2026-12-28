@@ -28,6 +28,8 @@ internal sealed interface SetupState {
         /** Origin of the setup page, once the watch has checked which one answers. */
         val page: String?,
     ) : SetupState {
+        /** Getting into the Wi-Fi, see [SetupWay.WIFI]. */
+        val local get() = queue.firstOrNull() == LOCAL_RELAY
         override fun toString() = "Connecting"
     }
 
@@ -41,6 +43,7 @@ internal sealed interface SetupState {
         val retries: Int,
         val page: String?,
     ) : SetupState {
+        val local get() = relay == LOCAL_RELAY
         override fun toString() = "Waiting"
     }
 
@@ -64,11 +67,23 @@ internal sealed interface SetupProblem {
     data object Expired : SetupProblem
     data object Offline : SetupProblem
     data object Unavailable : SetupProblem
+    /** Only in the Wi-Fi: the watch did not get into one, or lost it. */
+    data object NoWifi : SetupProblem
     data object BadMessage : SetupProblem
     data object BadServer : SetupProblem
     data object UpdateApp : SetupProblem
     data class SignInFailed(val error: SignInError) : SetupProblem
 }
+
+/**
+ * How the message gets from the phone to the watch: [INTERNET] through a relay, or [WIFI] straight to the watch, which
+ * then is page and relay itself ([LOCAL_RELAY], WifiServer.kt). Only the user changes the way: whoever controls the
+ * Wi-Fi could otherwise force it by blocking the relays, and over plain HTTP put a page of his own in its place.
+ */
+internal enum class SetupWay { INTERNET, WIFI }
+
+/** The watch itself in the code of [SetupWay.WIFI]; setup-page/watch/config.js knows the id. No relay may ever get it. */
+internal val LOCAL_RELAY = Relay("w", "")
 
 /** What a timer or a connection belongs to: the setup [gen] and the connection attempt [conn] that started it. */
 internal data class SetupTag(val gen: Int, val conn: Int)
@@ -80,6 +95,8 @@ internal sealed interface SetupEvent {
     /** The button on the start screen. */
     data object Open : SetupEvent
     data object NewCode : SetupEvent
+    /** A new code for the other [way]. */
+    data class Switch(val way: SetupWay) : SetupEvent
     data object Accept : SetupEvent
     data object Decline : SetupEvent
     /** The setup screen came to the front, went to the background, was left for good. */
@@ -128,7 +145,7 @@ internal enum class Farewell(val text: String) { ACK("ack"), CANCEL("cancel") }
 /**
  * [gen] counts setups (start button, "New code"), [conn] connection attempts and lookups. [sessionConn] is the first
  * attempt of the current session: a connection that opens late may only be cancelled at the relay if it belongs to
- * another session. [paused]: the screen is in the background.
+ * another session. [paused]: the screen is in the background. [way] stays the same for "New code" and "Try again".
  */
 internal class SetupModel(
     val state: SetupState = SetupState.Idle,
@@ -136,11 +153,12 @@ internal class SetupModel(
     val conn: Int = 0,
     val sessionConn: Int = 0,
     val paused: Boolean = false,
+    val way: SetupWay = SetupWay.INTERNET,
 ) {
     val tag get() = SetupTag(gen, conn)
 
     fun with(state: SetupState = this.state, conn: Int = this.conn, sessionConn: Int = this.sessionConn, paused: Boolean = this.paused) =
-        SetupModel(state, gen, conn, sessionConn, paused)
+        SetupModel(state, gen, conn, sessionConn, paused, way)
 }
 
 internal class SetupStep(val model: SetupModel, val effects: List<SetupEffect> = emptyList())
@@ -154,6 +172,9 @@ private const val READY_MARGIN_MS = 5_000L
 /** Per relay until `ready`, and for the whole "Connecting…". */
 internal const val ATTEMPT_MS = 6_000L
 internal const val CONNECTING_MS = 25_000L
+
+/** Until the watch is in the Wi-Fi: next to its phone it usually keeps it switched off. */
+internal const val WIFI_MS = 20_000L
 
 private val BACKOFF_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L)
 
@@ -177,12 +198,14 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
         if (deadline != null && now >= deadline) {
             val expired = end(model, SetupState.Problem(SetupProblem.Expired))
             // Leaving and asking for a new code still do what they say.
-            if (event != SetupEvent.Leave && event != SetupEvent.NewCode) return expired
+            if (event != SetupEvent.Leave && event != SetupEvent.NewCode && event !is SetupEvent.Switch) return expired
             val next = reduce(expired.model, event, now)
             return SetupStep(next.model, expired.effects + next.effects)
         }
         return when (event) {
-            SetupEvent.Open, SetupEvent.NewCode -> if (model.state is SetupState.SigningIn) SetupStep(model) else open(model, now)
+            SetupEvent.Open -> open(model, SetupWay.INTERNET, now)
+            SetupEvent.NewCode -> open(model, model.way, now)
+            is SetupEvent.Switch -> open(model, event.way, now)
             SetupEvent.Accept -> accept(model)
             SetupEvent.Decline -> if (model.state is SetupState.Confirm) end(model, SetupState.Idle) else SetupStep(model)
             SetupEvent.Shown -> shown(model, now)
@@ -253,17 +276,23 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
         }
     }
 
-    private fun open(model: SetupModel, now: Long): SetupStep {
+    private fun open(model: SetupModel, way: SetupWay, now: Long): SetupStep {
+        if (model.state is SetupState.SigningIn) return SetupStep(model)
         val left = end(model, SetupState.Idle)
-        val fresh = SetupModel(gen = model.gen + 1, conn = model.conn + 1)
+        val fresh = SetupModel(gen = model.gen + 1, conn = model.conn + 1, way = way)
         val state = SetupState.Connecting(
             session = null, deadline = now + SESSION_MS, queue = emptyList(), tried = emptySet(), stored = null,
             lookup = Lookup.STORED, fetched = false, answered = false, page = null,
         )
+        val phase = left.effects + SetupEffect.StartTimer(fresh.tag, SetupTimer.CONNECTING, CONNECTING_MS)
+        if (way == SetupWay.WIFI) {
+            // Nothing to look up: the watch names its page itself once it is in the Wi-Fi.
+            val step = attempt(fresh, state.copy(queue = listOf(LOCAL_RELAY), lookup = null, fetched = true), now)
+            return SetupStep(step.model, phase + step.effects)
+        }
         return SetupStep(
             fresh.with(state, sessionConn = fresh.conn),
-            left.effects + SetupEffect.StartTimer(fresh.tag, SetupTimer.CONNECTING, CONNECTING_MS) +
-                SetupEffect.FindRelays(fresh.tag, Lookup.STORED) + SetupEffect.FindPage(fresh.tag),
+            phase + SetupEffect.FindRelays(fresh.tag, Lookup.STORED) + SetupEffect.FindPage(fresh.tag),
         )
     }
 
@@ -287,9 +316,7 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
         val tag = SetupTag(model.gen, conn)
         val relay = s.queue.firstOrNull()
         if (relay == null) {
-            if (s.fetched) {
-                return end(model, SetupState.Problem(if (s.answered) SetupProblem.Unavailable else SetupProblem.Offline))
-            }
+            if (s.fetched) return end(model, unreachable(model, s))
             val state = s.copy(session = null, lookup = Lookup.MIRRORS)
             return SetupStep(
                 model.with(state, conn = conn, sessionConn = conn),
@@ -301,9 +328,13 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
         return SetupStep(model.with(state, conn = conn, sessionConn = conn), connect(tag, relay, session, WatchMode.CREATE, state.deadline, now))
     }
 
+    private fun unreachable(model: SetupModel, s: SetupState.Connecting) = SetupState.Problem(
+        if (model.way == SetupWay.WIFI) SetupProblem.NoWifi else if (s.answered) SetupProblem.Unavailable else SetupProblem.Offline,
+    )
+
     private fun connect(tag: SetupTag, relay: Relay, session: SetupSession, mode: WatchMode, deadline: Long, now: Long) = listOf(
         SetupEffect.StartTimer(tag, SetupTimer.DEADLINE, deadline - now),
-        SetupEffect.StartTimer(tag, SetupTimer.ATTEMPT, ATTEMPT_MS),
+        SetupEffect.StartTimer(tag, SetupTimer.ATTEMPT, if (relay == LOCAL_RELAY) WIFI_MS else ATTEMPT_MS),
         SetupEffect.Connect(tag, relay, session, mode),
     )
 
@@ -334,7 +365,8 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
                 SetupStep(step.model, listOf(SetupEffect.Close(model.tag, Farewell.CANCEL)) + step.effects)
             }
         }
-        is SetupState.Waiting -> {
+        // The address in the code leads nowhere any more.
+        is SetupState.Waiting -> if (model.way == SetupWay.WIFI) end(model, SetupState.Problem(SetupProblem.NoWifi)) else {
             val conn = model.conn + 1
             val tag = SetupTag(model.gen, conn)
             val state = s.copy(connected = false, retries = s.retries + 1)
@@ -361,9 +393,7 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
         return when (timer) {
             // Already under way when `ready` stopped it: the connection is fine.
             SetupTimer.ATTEMPT -> if (s is SetupState.Waiting && s.connected) SetupStep(model) else lost(model, now, answered = false)
-            SetupTimer.CONNECTING -> if (s !is SetupState.Connecting) SetupStep(model) else {
-                end(model, SetupState.Problem(if (s.answered) SetupProblem.Unavailable else SetupProblem.Offline))
-            }
+            SetupTimer.CONNECTING -> if (s !is SetupState.Connecting) SetupStep(model) else end(model, unreachable(model, s))
             SetupTimer.RECONNECT -> if (s is SetupState.Waiting) resume(model, s, now) else SetupStep(model)
             // Fired a little early (the deadline itself was checked above): once more for the rest.
             SetupTimer.DEADLINE -> {
@@ -403,8 +433,9 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
     }
 
     private fun hidden(model: SetupModel): SetupStep = when (val s = model.state) {
-        // The relay keeps the session, and a message sent meanwhile, until the watch is back.
-        is SetupState.Connecting, is SetupState.Waiting -> {
+        // The relay keeps the session, and a message sent meanwhile, until the watch is back. In the Wi-Fi the watch is
+        // the relay: it goes on, so the phone can still reach it.
+        is SetupState.Connecting, is SetupState.Waiting -> if (model.way == SetupWay.WIFI) SetupStep(model.with(paused = true)) else {
             val state = if (s is SetupState.Waiting) s.copy(connected = false, retries = 0) else s
             val next = model.with(state, conn = model.conn + 1, paused = true)
             val allButDeadline = SetupTimer.entries.toSet() - SetupTimer.DEADLINE
@@ -416,6 +447,7 @@ internal class SetupFlow(private val builtIn: List<Relay>, private val newSessio
 
     private fun shown(model: SetupModel, now: Long): SetupStep {
         if (!model.paused) return SetupStep(model)
+        if (model.way == SetupWay.WIFI) return SetupStep(model.with(paused = false))
         return when (val s = model.state) {
             is SetupState.Waiting -> resume(model, s, now)
             is SetupState.Connecting -> {

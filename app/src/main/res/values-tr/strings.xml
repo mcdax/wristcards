@@ -209,4 +209,10 @@
     <string name="setup_bad_message">Bu işe yaramadı</string>
     <string name="setup_bad_server">Sunucu adresi geçersiz. Yeni bir kod gösterip adresi kontrol edin.</string>
     <string name="setup_update_app">Saatteki Wristcards uygulamasını güncelleyin</string>
+    <string name="setup_connecting_wifi">Wi-Fi ağına bağlanıyor…</string>
+    <string name="setup_on_wifi">Aynı Wi-Fi ağında</string>
+    <string name="setup_over_internet">İnternet üzerinden</string>
+    <string name="setup_show_wifi">Wi-Fi ile giriş yap</string>
+    <string name="setup_trusted">Yalnızca güvendiğiniz bir Wi-Fi ağında</string>
+    <string name="setup_no_wifi">Wi-Fi bulunamadı. Saati telefonunuzun kullandığı Wi-Fi ağına bağlayın.</string>
 </resources>

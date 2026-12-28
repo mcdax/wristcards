@@ -19,7 +19,7 @@ import java.security.SecureRandom
  * setup are only ever in its state, in memory: never in preferences, files, saved instance state or the log. If the
  * process dies they are gone, and a restored setup screen finds [SetupState.Idle] and goes back to the start.
  */
-internal class PhoneSetup private constructor(private val repo: AnkiRepository, private val store: EndpointListStore) {
+internal class PhoneSetup private constructor(context: Context) {
     companion object {
         @Volatile private var instance: PhoneSetup? = null
 
@@ -32,17 +32,21 @@ internal class PhoneSetup private constructor(private val repo: AnkiRepository, 
         )
 
         fun get(context: Context): PhoneSetup = instance ?: synchronized(this) {
-            instance ?: PhoneSetup(AnkiRepository.get(context), EndpointListStore(context.applicationContext)).also { instance = it }
+            instance ?: PhoneSetup(context.applicationContext).also { instance = it }
         }
     }
 
+    private val repo = AnkiRepository.get(context)
+    private val store = EndpointListStore(context)
     private val transport: RelayTransport = OkHttpTransport()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val wifi = WifiRelay(context, scope, away = { model.paused })
     private val random = SecureRandom()
     private val _state = MutableStateFlow<SetupState>(SetupState.Idle)
     val state: StateFlow<SetupState> get() = _state
 
-    private var model = SetupModel()
+    // Changed only by dispatch().
+    @Volatile private var model = SetupModel()
     private val effects = Channel<SetupEffect>(Channel.UNLIMITED)
 
     // Used by the one coroutine that carries out the effects.
@@ -70,17 +74,20 @@ internal class PhoneSetup private constructor(private val repo: AnkiRepository, 
         when (effect) {
             is SetupEffect.Connect -> {
                 val tag = effect.tag
-                sockets[tag] = transport.connect(effect.relay, effect.session, effect.mode) { event ->
+                val onEvent = { event: RelayEvent ->
                     dispatch(
                         when (event) {
                             RelayEvent.Opened -> SetupEvent.SocketOpened(tag)
                             is RelayEvent.Text -> SetupEvent.SocketText(tag, event.text)
+                            is RelayEvent.Page -> SetupEvent.PageFound(tag, event.origin)
                             is RelayEvent.Envelope -> SetupEvent.SocketEnvelope(tag, event.bytes)
                             is RelayEvent.Closed -> SetupEvent.SocketClosed(tag, event.code)
                             is RelayEvent.Failed -> SetupEvent.SocketFailed(tag, event.status)
                         },
                     )
                 }
+                sockets[tag] = if (effect.relay == LOCAL_RELAY) wifi.connect(effect.session, onEvent)
+                else transport.connect(effect.relay, effect.session, effect.mode, onEvent)
             }
             is SetupEffect.Close -> sockets.remove(effect.tag)?.close(effect.farewell)
             is SetupEffect.StartTimer -> {

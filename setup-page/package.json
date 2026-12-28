@@ -8,11 +8,14 @@
   "type": "module",
   "engines": { "node": ">=22.19" },
   "scripts": {
+    "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",
     "test:browser": "playwright test"
   },
   "devDependencies": {
+    "@noble/ciphers": "2.5.0",
     "@playwright/test": "1.66.1",
+    "esbuild": "0.28.2",
     "wrangler": "4.176.1"
   }
 }

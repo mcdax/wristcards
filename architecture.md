@@ -20,6 +20,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `SetupProtocol.kt` | "Set up on phone" (issue #69): secrets, session id, content of the QR code, opening the message from the phone. Pure functions, covered by the JVM tests with `relay/vectors-v1.txt`. |
 | | `SetupEndpoints.kt` | Which relays and setup pages there are: built in (`gradle.properties`; no relay = the feature is hidden) or from a signed list; which page goes into the code. Pure functions, covered by the JVM tests. |
 | | `RelayClient.kt` | WebSocket to the relay; the only place that uses OkHttp. |
+| | `WifiRelay.kt`, `WifiServer.kt` | "On the same Wi-Fi": the watch takes the place of relay and setup page. The one finds the Wi-Fi and reports the same events as `RelayClient`; the other is the small HTTP server, covered by the JVM tests. |
 | State | `SetupFlow.kt` | "Set up on phone" as a pure state machine (state, event → state, effects), covered by the JVM tests. |
 | | `PhoneSetup.kt` | Carries out its effects in the process scope and keeps the last accepted signed list. The secrets stay in memory. |
 | | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
@@ -64,7 +65,8 @@ The signed list of relays and setup pages (`docs/endpoints-v1.txt` once publishe
 ## Setup page (`setup-page/`)
 
 Not part of the app: the static page the watch's QR code opens on the phone. It encrypts the sign-in and sends it
-through the relay. No framework, no build step, nothing loaded from elsewhere. Tests and deployment:
+through the relay. No framework, no build step for what is uploaded, nothing loaded from elsewhere. The app contains
+the page too, for "On the same Wi-Fi" (`watchPageAssets` in `app/build.gradle.kts`). Tests and deployment:
 [setup-page/README.md](setup-page/README.md).
 
 | File | Purpose |
@@ -73,6 +75,7 @@ through the relay. No framework, no build step, nothing loaded from elsewhere. T
 | `setup-page/public/protocol.js` | The page's side of the protocol: parses the code, encrypts, sends, reads the status. No DOM. |
 | `setup-page/public/config.js`, `_headers` | Relay table, and the security headers that allow exactly those relays. |
 | `setup-page/public/strings.js` | Texts in the app's languages; field names and button names are the app's. |
+| `setup-page/watch/`, `build.mjs` | What is different when the watch serves the page: its `config.js`, and AES-GCM for browsers without WebCrypto over plain HTTP. |
 | `setup-page/deploy.sh`, `ci/setup_page_verify.sh` | Upload to Cloudflare (`wrangler.jsonc`) with the commit in `version.txt`; comparison of the live page with that commit. |
 | `setup-page/Dockerfile`, `nginx.conf` | Container with the same page, the fallback on the maintainer's server. |
 | `ci/setup_send.mjs` | Sends a sign-in like the page, for the emulator test. |

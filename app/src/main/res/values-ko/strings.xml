@@ -206,4 +206,10 @@
     <string name="setup_bad_message">실패했습니다</string>
     <string name="setup_bad_server">서버 주소가 올바르지 않습니다. 새 코드를 표시하고 주소를 확인하세요.</string>
     <string name="setup_update_app">시계에서 Wristcards를 업데이트하세요</string>
+    <string name="setup_connecting_wifi">Wi-Fi에 연결 중…</string>
+    <string name="setup_on_wifi">같은 Wi-Fi에서</string>
+    <string name="setup_over_internet">인터넷으로</string>
+    <string name="setup_show_wifi">Wi-Fi로 로그인</string>
+    <string name="setup_trusted">신뢰하는 Wi-Fi에서만</string>
+    <string name="setup_no_wifi">Wi-Fi가 없습니다. 시계를 휴대폰과 같은 Wi-Fi에 연결하세요.</string>
 </resources>
