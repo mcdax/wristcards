@@ -15,6 +15,10 @@ keeps the collection on the watch and syncs directly with your Anki server.
 
 Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects Pty Ltd.
 
+## Video
+
+<a href="https://youtu.be/QwXJ83Jzsgg"><img src="docs/screenshots/video.jpg" width="720" alt="Watch the Wristcards video on YouTube (1 minute)"></a>
+
 ## Screenshots
 
 <table>
