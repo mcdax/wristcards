@@ -188,7 +188,7 @@ private const val CODE_TEXT_MIN = 8f
 
 /** The arrow under the status line: the page goes on. */
 private val CUE_HEIGHT = 5.dp
-private val CUE_GAP = 2.dp
+private val CUE_GAP = 4.dp
 
 /**
  * The code with a title above and [status] below, see [qrLayout]. A scanner needs all of it, so it has the whole
