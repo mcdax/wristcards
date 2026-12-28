@@ -1786,6 +1786,45 @@ def phone_setup_signs_in(relays=None):
     not_logged(sid, key)
 
 
+def sign_out_deletes():
+    # Nothing of the account stays on the watch, the start screen offers signing in again, and that starts from nothing:
+    # no question which version wins, although the server's collection is not the one of a new watch.
+    def files(folder):
+        return sh(f"run-as {PKG} sh -c 'ls {folder} 2>/dev/null; true'").split()
+
+    phone_setup_signs_in()
+    end = time.time() + 60
+    while not files("files/collection.media"):
+        if time.time() > end:
+            raise Failure("no media arrived; the step proves nothing")
+        time.sleep(1)
+    try:
+        set_settings('<set name="hiddenDecks"><string>1</string></set><string name="fontSize">LARGE</string>')
+        open_settings(r"^Sync")
+        tap(scroll_to(r"^Server & account"))
+        tap(scroll_to(r"^Sign out$"))
+        wait_for(r"^Set up on phone$")
+        wait_for(r"^Sign in on watch$")
+        no_account()
+        settings = app_prefs("settings")
+        if "<string>1</string>" in settings:
+            raise Failure("the hidden decks are still stored")
+        if ">LARGE<" not in settings:
+            raise Failure("the font size is gone, but settings stay")
+        if left := files("files/collection.media"):
+            raise Failure(f"{len(left)} media files are left")
+        if "signing-out" in files("files"):
+            raise Failure("signing out did not finish")
+        db = device_db()
+        left = [db.execute(f"select count(*) from {table}").fetchone()[0] for table in ("cards", "notes", "revlog")]
+        db.close()
+        if any(left):
+            raise Failure(f"cards, notes and reviews left: {left}")
+    finally:
+        set_settings()
+    phone_setup_signs_in()
+
+
 def phone_setup_in_background():
     # The message arrives while the app is not in front: the relay keeps it until the watch is back.
     user, password = throwaway_account()
@@ -2092,6 +2131,7 @@ part = "ui"
 step("phone setup: declining keeps the watch signed out", with_relay(phone_setup_declined))
 step("phone setup: a wrong key is refused, a new code is really new", with_relay(phone_setup_wrong_key))
 step("phone setup: signs in and syncs, leaves no secrets behind", with_relay(phone_setup_signs_in))
+step("signing out deletes everything and leads to the start screen", with_relay(sign_out_deletes))
 step("phone setup: a message sent with the app in the background arrives", with_relay(phone_setup_in_background))
 step("phone setup: a restarted process forgets the code", with_relay(phone_setup_process_restart))
 step("phone setup: a wrong password shows and logs only its error class", with_relay(phone_setup_wrong_password))

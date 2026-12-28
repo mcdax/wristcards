@@ -22,6 +22,7 @@ a service of the developer, encrypted so that only your watch can read it, or st
   Your password is never stored.
 
 This data stays on the watch. It is excluded from Android backups. Uninstalling the app deletes it.
+From version 1.1.3 on, signing out also deletes your collection, media files, account and sync key.
 
 ## What the app sends, and to whom
 

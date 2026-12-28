@@ -8,7 +8,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 
 | Layer | Files | Purpose |
 |---|---|---|
-| Data | `AnkiRepository.kt` | The only access to the core. All core calls are serialized via `lock` on `Dispatchers.IO`. Renders cards (with a small cache), rating, undo, sync, sign-in, deck list as `StateFlow`. |
+| Data | `AnkiRepository.kt` | The only access to the core. All core calls are serialized via `lock` on `Dispatchers.IO`. Renders cards (with a small cache), rating, undo, sync, sign-in, sign-out (deletes everything of the account; a marker file finishes it at the next start), deck list as `StateFlow`. |
 | | `SyncController.kt` | Starts syncs in the process scope (they survive an activity rebuild), holds `SyncState`. |
 | | `BackgroundSync.kt` | WorkManager: normal sync every 6 h and shortly after Anki's day rollover (no full sync, no media, not while the app is shown), then refreshes the complication; rollover planning as pure functions. |
 | | `CardText.kt` | HTML of a card page → `CardSide` made of `Block`s (text, image, IO image, audio). Pure functions. |
