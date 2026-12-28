@@ -76,9 +76,9 @@ import kotlin.math.sqrt
  * Play rejected 1.0.1 again: Wear's own transformation only looks at the edge of an item that is nearer to
  * the screen centre, so a tall item that starts just below the centre keeps its full width while its lower
  * corners already lie outside the circle. Here every item is additionally scaled down just as far as the
- * circle requires at the place where the item currently is ([edgeFit]), and its height in the list shrinks
- * by the same factor, so the gaps between items stay the same. In the middle of the screen items keep the
- * full width of Wear's default padding, so texts do not wrap earlier than on a square screen.
+ * circle requires at the place where the item currently is ([edgeFit]), but never below [MIN_FIT], and its
+ * height in the list shrinks by the same factor, so the gaps between items stay the same. In the middle of the
+ * screen items keep the full width of Wear's default padding, so texts do not wrap earlier than on a square screen.
  *
  * Plain texts ([ListText]: headings, hints, questions) are fitted line by line instead ([fitLines]): scaling a tall
  * text block as a whole lets its outermost line decide, so near the top every line got tiny, even those in the
@@ -92,10 +92,15 @@ import kotlin.math.sqrt
 private const val EDGE_MARGIN = 0.015f
 
 /**
- * Items are never scaled below this for the circle's sake: an item that is half scrolled out through the top
- * or bottom would otherwise shrink to a dot. Below this the edge cuts it off, as in every scrolling list.
+ * Items are never scaled below this for the circle's sake, so the list only narrows a little towards the top and
+ * bottom, like other lists on Wear OS. An item that would need less is already scrolling out through the edge,
+ * which then cuts it off, as in every scrolling list. In the rows beside the middle (up to 0.6 of the radius, what
+ * Play looked at) everything still has to lie inside the circle: ci/round_test.py.
  */
-private const val MIN_FIT = 0.5f
+internal const val MIN_FIT = 0.8f
+
+/** Corner radius of Material's buttons, the usual rows of the list; the corners that have to fit are round, not square. */
+private val ROW_CORNER = 26.dp
 
 /**
  * Lines of a [ListText] never shrink below this: a few tiny lines inside a paragraph of normal ones look broken.
@@ -129,42 +134,77 @@ private class Viewport(
  * Largest scale (at most [wearScale], the scale of Wear's own transformation) at which an item fits into the
  * round display at its current position.
  *
- * The item is [width] px wide (unscaled) and its centre lies [shift] px beside the screen centre. The list gives
- * its position as [progress]: top and bottom as fractions of the list height, computed with the unscaled
- * height. Items are laid out from the middle outwards, so the edge nearer to the centre is exact; the scaled
- * item starts there (top edge for items in the lower half, bottom edge in the upper half) and is s * height
- * tall. Its outer corners must stay inside the circle:
- * (shift + s * width/2)^2 + (c + s * height)^2 <= r^2, with c = signed distance of that exact edge from the
- * screen centre, positive towards the outside; solved for s.
+ * The item is [width] px wide (unscaled) with corners of radius [corner], and its centre lies [shift] px beside the
+ * screen centre. The list gives its position as [progress]: top and bottom as fractions of the list height, computed
+ * with the unscaled height, so only one of the two is where the item is really drawn. Items are laid out from the
+ * middle outwards: that is the bottom edge of an item above the centre, and the top edge of one below it. The item
+ * that covers the centre is laid out from its top edge too; there both ends can reach the circle.
  */
 private fun edgeFit(
     viewport: Viewport,
     progress: TransformingLazyColumnItemScrollProgress,
     width: Float,
     shift: Float,
+    corner: Float,
     wearScale: Float,
 ): Float {
     if (!viewport.round || viewport.height == 0 || progress.isUnspecified || width <= 0f) return wearScale
     val h = viewport.height.toFloat()
-    val top = progress.topOffsetFraction * h
-    val bottom = progress.bottomOffsetFraction * h
-    val c = if (top + bottom > h) top - h / 2 else h / 2 - bottom
     val r = min(viewport.width, viewport.height) / 2f * (1 - EDGE_MARGIN)
-    val a = bottom - top
-    val b = width / 2
-    // (a^2 + b^2) s^2 + 2 (c a + shift b) s + c^2 + shift^2 - r^2 = 0
-    val qa = a * a + b * b
-    val qb = c * a + shift * b
+    val top = progress.topOffsetFraction * h - h / 2
+    val bottom = progress.bottomOffsetFraction * h - h / 2
+    return min(wearScale, itemFit(top, bottom, width / 2, shift, r, corner).coerceAtLeast(MIN_FIT))
+}
+
+/** [edgeFit] with the item's unscaled [top] and [bottom] in px below the screen centre (negative: above it). */
+internal fun itemFit(top: Float, bottom: Float, halfWidth: Float, shift: Float, r: Float, corner: Float): Float {
+    val height = bottom - top
+    if (bottom <= 0f) return cornerFit(-bottom, height, halfWidth, shift, r, corner)
+    val fit = cornerFit(top, height, halfWidth, shift, r, corner)
+    return if (top >= 0f) fit else min(fit, fixedEdgeFit(-top, height, halfWidth, shift, r, corner))
+}
+
+/**
+ * Scale s at which the outer corner of an item touches the circle of radius [r]; 0 if there is none. The item starts
+ * at distance [c] from the screen centre and is s * [height] tall and s * [halfWidth] wide to each side of [shift].
+ * Its corners are rounded by s * [corner]. A corner's arc lies inside the circle if its centre is at least its
+ * radius away from it:
+ * (shift + s * (halfWidth - corner))^2 + (c + s * (height - corner))^2 <= (r - s * corner)^2, solved for s.
+ */
+internal fun cornerFit(c: Float, height: Float, halfWidth: Float, shift: Float, r: Float, corner: Float): Float {
+    val k = min(corner, min(height / 2, halfWidth))
+    val a = height - k
+    val b = halfWidth - k
+    // qa s^2 + 2 qb s + qc = 0; qc < 0 as long as the item starts inside the circle.
+    val qa = a * a + b * b - k * k
+    val qb = c * a + shift * b + r * k
     val qc = c * c + shift * shift - r * r
     val disc = qb * qb - qa * qc
-    val fit = if (disc <= 0f) 0f else (-qb + sqrt(disc)) / qa
-    return min(wearScale, fit.coerceAtLeast(MIN_FIT))
+    if (qc >= 0f || disc < 0f) return 0f
+    // Not (-qb + sqrt(disc)) / qa: qa is 0 for a circle-shaped item.
+    val d = qb + sqrt(disc)
+    return if (d > 0f) -qc / d else 0f
+}
+
+/**
+ * Like [cornerFit], for the corner at the edge that stays where it is while the item shrinks, at distance [edge]
+ * from the screen centre: (shift + s * (halfWidth - corner))^2 + (edge - s * corner)^2 <= (r - s * corner)^2.
+ */
+internal fun fixedEdgeFit(edge: Float, height: Float, halfWidth: Float, shift: Float, r: Float, corner: Float): Float {
+    val k = min(corner, min(height / 2, halfWidth))
+    val b = halfWidth - k
+    val qa = b * b
+    val qb = shift * b + k * (r - edge)
+    val qc = edge * edge + shift * shift - r * r
+    if (qc >= 0f) return 0f
+    val d = qb + sqrt(qb * qb - qa * qc)
+    return if (d > 0f) -qc / d else 0f
 }
 
 /**
  * Wear's transformation plus [edgeFit]: the item (container with its content) is scaled by the smaller of both
  * factors, and its height in the list by the same factor, so the gaps to the neighbours stay the same.
- * [indent]: left padding in px of an item that is otherwise as wide as the list.
+ * [indent]: left padding in px of an item that is otherwise as wide as the list. [corner]: its corner radius in px.
  * [wearShrink] false: the item does not take part in Wear's shrinking towards the top and bottom and only
  * shrinks when it would reach the round edge; it still fades like the other items. For plain text (headings,
  * hints: they would get small for nothing at the top of a page) and input fields (the keyboard opens on tap,
@@ -176,6 +216,7 @@ private class EdgeFitSpec(
     private val base: TransformationSpec,
     private val viewport: Viewport,
     private val indent: Float,
+    private val corner: Float,
     private val wearShrink: Boolean = true,
     private val fitItem: Boolean = true,
 ) : TransformationSpec {
@@ -183,7 +224,7 @@ private class EdgeFitSpec(
         val wear = if (wearShrink) wearScale else 1f
         if (measuredHeight <= 0 || !fitItem) return wear
         val w = viewport.width - viewport.sidePadding - indent
-        return edgeFit(viewport, progress, w, indent / 2, wear)
+        return edgeFit(viewport, progress, w, indent / 2, corner, wear)
     }
 
     override fun getTransformedHeight(measuredHeight: Int, scrollProgress: TransformingLazyColumnItemScrollProgress): Int {
@@ -275,28 +316,36 @@ internal fun RoundList(
 
 /** Transformation of one item: Wear's plus the circle fit; [indent] as in [itemTransformation]. */
 @Composable
-private fun TransformingLazyColumnItemScope.rememberItemSpec(indent: Dp, wearShrink: Boolean): TransformationSpec {
+private fun TransformingLazyColumnItemScope.rememberItemSpec(indent: Dp, wearShrink: Boolean, corner: Dp): TransformationSpec {
     val list = checkNotNull(LocalListSpec.current) { "only inside RoundList" }
     val px = with(LocalDensity.current) { indent.toPx() }
-    return remember(list, px, wearShrink) { EdgeFitSpec(list.wear, list.viewport, px, wearShrink) }
+    val cornerPx = with(LocalDensity.current) { corner.toPx() }
+    return remember(list, px, cornerPx, wearShrink) { EdgeFitSpec(list.wear, list.viewport, px, cornerPx, wearShrink) }
 }
 
 /**
  * Transformation for Material components (Button, SwitchButton, ...) and the helpers below.
  * [indent]: left padding of an item that is otherwise as wide as the list (subdecks), so the circle check
  * knows that its right corners lie further out. [wearShrink] false: only shrink where the round edge requires it
- * (input fields, see [EdgeFitSpec]). Pass the same to [itemModifier].
+ * (input fields, see [EdgeFitSpec]). [corner]: corner radius of the item. Pass the same to [itemModifier].
  */
 @Composable
-internal fun TransformingLazyColumnItemScope.itemTransformation(indent: Dp = 0.dp, wearShrink: Boolean = true): SurfaceTransformation {
-    val spec = rememberItemSpec(indent, wearShrink)
+internal fun TransformingLazyColumnItemScope.itemTransformation(
+    indent: Dp = 0.dp,
+    wearShrink: Boolean = true,
+    corner: Dp = ROW_CORNER,
+): SurfaceTransformation {
+    val spec = rememberItemSpec(indent, wearShrink, corner)
     return remember(spec) { SurfaceTransformation(spec) }
 }
 
 /** Root of every list item: its height follows the edge transformation. */
 @Composable
-internal fun TransformingLazyColumnItemScope.itemModifier(indent: Dp = 0.dp, wearShrink: Boolean = true): Modifier =
-    Modifier.transformedHeight(this, rememberItemSpec(indent, wearShrink))
+internal fun TransformingLazyColumnItemScope.itemModifier(
+    indent: Dp = 0.dp,
+    wearShrink: Boolean = true,
+    corner: Dp = ROW_CORNER,
+): Modifier = Modifier.transformedHeight(this, rememberItemSpec(indent, wearShrink, corner))
 
 /**
  * Plain text item (heading, hint, question): fades towards the edge like the other items, but is not scaled as a
@@ -331,7 +380,7 @@ internal fun TransformingLazyColumnItemScope.ListText(
     style: TextStyle = LocalTextStyle.current,
 ) {
     val list = checkNotNull(LocalListSpec.current) { "only inside RoundList" }
-    val spec = remember(list) { EdgeFitSpec(list.wear, list.viewport, 0f, wearShrink = false, fitItem = false) }
+    val spec = remember(list) { EdgeFitSpec(list.wear, list.viewport, 0f, 0f, wearShrink = false, fitItem = false) }
     val lines = remember { TextLines() }
     val scope = this
     Text(
@@ -367,8 +416,8 @@ private class TextLines(var layout: TextLayoutResult? = null, var coords: Layout
  * Largest scale (at most 1; 0 if even a point there lies outside) at which one line of text, scaled about its own
  * centre, fits into the round display: the line is 2 [hw] wide and 2 [hh] tall, its centre [dx], [dy] px beside
  * and above/below the screen centre. Its outer corner must stay inside the circle:
- * (dx + s hw)^2 + (dy + s hh)^2 <= r^2, solved for s (the same condition as [edgeFit], with the line's centre
- * instead of the item's inner edge).
+ * (dx + s hw)^2 + (dy + s hh)^2 <= r^2, solved for s (the condition of [cornerFit] for square corners, with the
+ * line's centre instead of the item's inner edge).
  */
 private fun lineFit(r: Float, dx: Float, dy: Float, hw: Float, hh: Float): Float {
     val qa = hw * hw + hh * hh
