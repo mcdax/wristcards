@@ -24,8 +24,8 @@ android {
         minSdk = 30
         targetSdk = 36
         // Raise versionCode for every upload to Google Play.
-        versionCode = 8
-        versionName = "1.1.2"
+        versionCode = 9
+        versionName = "1.2.0"
         // Google Play requires 64-bit (arm64-v8a); some watches like the Galaxy Watch Ultra 2 run a 32-bit
         // userspace (armeabi-v7a). x86_64 only for the emulator (debug build or -Pemulator). The app bundle
         // gives every watch only its own ABI.
