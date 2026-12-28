@@ -28,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -166,10 +164,9 @@ private fun <T : Enum<T>> PreviewChoiceScreen(
     }
 }
 
-/** A settings list that scrolls behind the real rating buttons. */
+/** A settings list that scrolls behind the real rating buttons and fades out towards them as a card does. */
 @Composable
 private fun PreviewList(s: AppSettings, start: Int = 0, content: TransformingLazyColumnScope.() -> Unit) {
-    val c = LocalAnkiColors.current
     val spec = gradeBarSpec(s)
     val pressed = rememberPressedGrade()
     val barHeight = gradeBarClearance(spec)
@@ -181,11 +178,8 @@ private fun PreviewList(s: AppSettings, start: Int = 0, content: TransformingLaz
             if (spec.count > 0) item { Spacer(Modifier.height(barHeight)) }
         }
         if (spec.count > 0) {
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barHeight + 12.dp)
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.3f to c.background.copy(alpha = 0.85f), 1f to c.background)),
-            )
-            PreviewBar(s, spec, pressed)
+            GradeFadeOut(spec, s.gradeTransparency, Modifier.align(Alignment.BottomCenter))
+            PreviewBar(s, spec, pressed, transparency = s.gradeTransparency)
         }
     }
 }
@@ -378,7 +372,7 @@ private fun SampleText(spec: GradeSpec, transparency: Int, modifier: Modifier) {
     GradeFadeOut(spec, transparency, modifier)
 }
 
-/** The rating bar as on a card, with sample intervals. Opaque except on the page that sets the [transparency]. */
+/** The rating bar as on a card, with sample intervals; opaque without [transparency]. */
 @Composable
 private fun PreviewBar(s: AppSettings, spec: GradeSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false, transparency: Int = 0) {
     GradeBar(
