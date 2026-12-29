@@ -152,17 +152,43 @@ def start(deck=None):
 
 def device_revlog():
     """(count, last ease) of the review log in the app's collection; the app is stopped first."""
-    db = device_db()
+    return read_revlog(device_db())
+
+
+def read_revlog(db):
     count, ease = db.execute(f"select count(*), (select ease from revlog where {REVIEWS} order by id desc limit 1)"
                              f" from revlog where {REVIEWS}").fetchone()
     db.close()
     return count, ease
 
 
+def expect_reviews(want, what, ease=None):
+    """Fails unless the review log has exactly `want` entries (and `ease` as the last one's). The app saves a moment
+    after the tap, and stopping it too early would lose the review: so it runs on until the entry is there, and for a
+    moment longer, in which nothing may follow. What counts is the log of the stopped app after that."""
+    end = time.time() + 10
+    while time.time() < end:
+        try:
+            if read_revlog(pull_collection("running.anki2"))[0] == want:
+                break
+        except sqlite3.Error:
+            pass  # copied while the app was writing
+        time.sleep(0.5)
+    time.sleep(2)
+    count, last = device_revlog()
+    if count != want or ease not in (None, last):
+        raise Failure(f"{what}: the review log has {count} entries (last ease {last});"
+                      f" want {want}" + (f" with ease {ease} last" if ease else ""))
+
+
 def device_db():
     """The app's collection, pulled from the device; the app is stopped first."""
     sh(f"am force-stop {PKG}")
-    local = os.path.join(TMP, "device.anki2")
+    return pull_collection("device.anki2")
+
+
+def pull_collection(name):
+    local = os.path.join(TMP, name)
     for suffix in ("", "-wal"):
         path = local + suffix
         if os.path.exists(path):
@@ -372,10 +398,7 @@ def undo():
     sh("input tap 227 180")
     tap(wait_for(r"^Good"))
     tap(wait_for(r"^Undo$", timeout=5, desc=True))
-    time.sleep(1.5)
-    count, _ = device_revlog()
-    if count != 1:
-        raise Failure(f"device review log has {count} entries after undo, want 1")
+    expect_reviews(1, "after undo")
 
 
 def toast_ends_on_next_answer():
@@ -914,9 +937,7 @@ def tip_tap_stays_on_tip():
         tap(good)
         wait_for(r"^Again")  # the buttons are back, the answer is still there
         absent(SWIPE_TIP, seconds=1)
-        count, _ = device_revlog()
-        if count != before:
-            raise Failure(f"the tap on the tip graded: the review log went from {before} to {count} entries")
+        expect_reviews(before, "the tap on the tip grades nothing")
         # Same on the tip about these buttons, which keeps them in view.
         set_tips(unseen=("buttons",))
         start("Spanish")
@@ -926,9 +947,7 @@ def tip_tap_stays_on_tip():
         tap(good)
         wait_for(r"^Again")
         absent(BUTTONS_TIP, seconds=1)
-        count, _ = device_revlog()
-        if count != before:
-            raise Failure(f"the tap on the tip about the buttons graded: {before} to {count} entries")
+        expect_reviews(before, "the tap on the tip about the buttons grades nothing")
         # Same on the question side: a tap on the back tip neither reveals the answer nor goes back.
         set_tips(unseen=("back",))
         start("Spanish")
@@ -992,10 +1011,7 @@ def swipe_on_swipe_tip_grades_once():
         tip_up(SWIPE_TIP)
         sh("input swipe 230 200 445 200 150")  # right from the middle: Good
         absent(SWIPE_TIP, seconds=2)
-        count, ease = device_revlog()
-        if (count, ease) != (before + 1, 3):
-            raise Failure(f"review log went from {before} to {count} entries (last ease {ease});"
-                          f" want exactly one more, graded Good (3)")
+        expect_one_more(before, 3)
     finally:
         set_tips()
 
@@ -1012,10 +1028,7 @@ def set_settings(entries="", note_seconds=30):
 
 
 def expect_one_more(before, ease):
-    count, last = device_revlog()
-    if (count, last) != (before + 1, ease):
-        raise Failure(f"review log went from {before} to {count} entries (last ease {last});"
-                      f" want exactly one more with ease {ease}")
+    expect_reviews(before + 1, "want exactly one more", ease)
 
 
 def chosen_buttons():
@@ -1144,9 +1157,7 @@ def image_above_thin_bar():
             raise Failure(f"the image {bounds} does not reach the tap at {x},{y}; the step proves nothing")
         sh(f"input tap {x} {y}")
         wait_for(r"^✕$", timeout=5)  # the enlarged image
-        count, _ = device_revlog()
-        if count != before + 1:
-            raise Failure(f"the tap on the image graded: {count} reviews, want {before + 1}")
+        expect_reviews(before + 1, "the tap on the image grades nothing")
     finally:
         set_settings()
 
@@ -1175,7 +1186,8 @@ def no_buttons():
 def expect_stored(entry):
     """Waits until `entry` (a piece of the XML) is in the app's stored settings."""
     end = time.time() + 10
-    while entry not in (stored := sh(f"run-as {PKG} cat shared_prefs/settings.xml")):
+    # While Android replaces the file, it is missing for a moment: app_prefs reads that as empty, not as an error.
+    while entry not in (stored := app_prefs("settings")):
         if time.time() > end:
             raise Failure(f"{entry!r} is not stored; settings: {stored}")
         time.sleep(1)
@@ -1425,9 +1437,7 @@ def card_menu_only_opens():
         sh("input keyevent BACK")
         wait_for(r"^Again", timeout=5)
         absent(r"^Undo$", seconds=1, desc=True)
-        count, _ = device_revlog()
-        if count != before:
-            raise Failure(f"the card menu graded: the review log went from {before} to {count} entries")
+        expect_reviews(before, "the card menu grades nothing")
     finally:
         set_settings()
 
@@ -1519,9 +1529,7 @@ def bury_and_suspend():
             wait_for(f"^{note}$", timeout=5)
             if (state := card_state(question))[1] != queue:
                 raise Failure(f"{action}: want queue {queue} for {question!r}, got {state}")
-        count, _ = device_revlog()
-        if count != before:
-            raise Failure(f"bury and suspend graded: the review log went from {before} to {count} entries")
+        expect_reviews(before, "bury and suspend grade nothing")
     finally:
         set_settings()
 
