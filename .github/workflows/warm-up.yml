@@ -261,7 +261,7 @@ jobs:
       !cancelled() && needs.plan.result == 'success' && needs.apk.result == 'success' &&
       needs.plan.outputs.screens != '' && needs.plan.outputs.screens != '[]'
     runs-on: ubuntu-latest
-    # Round takes 3 x 100 screenshots (the limit of screens.json) at 6 to 7 s each: about 32 min when all are new.
+    # Round takes 3 x 105 screenshots (the limit of screens.json) at 6 to 7 s each: about 34 min when all are new.
     timeout-minutes: 45
     permissions:
       contents: read
