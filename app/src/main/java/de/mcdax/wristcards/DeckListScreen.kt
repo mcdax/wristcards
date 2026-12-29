@@ -281,14 +281,14 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     FilledTonalButton(
         onClick = { onOpen(deck) },
         onLongClick = onLongPress, // long press opens DeckMenu
-        modifier = itemModifier(indent)
+        modifier = itemModifier()
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
             .padding(start = indent)
             // The first tip points at the first deck (TipOverlay).
             .then(if (tipTarget) Modifier.tipTarget(TipTargetKeys.DECK, onTap = { onOpen(deck) }, onLongPress = onLongPress) else Modifier)
             .heightIn(min = DECK_ROW_MIN_HEIGHT),
-        transformation = itemTransformation(indent),
+        transformation = itemTransformation(),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = if (sub) scheme.surfaceContainerLow else scheme.surfaceContainer,
             contentColor = scheme.onSurface,
