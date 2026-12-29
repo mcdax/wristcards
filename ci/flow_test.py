@@ -650,6 +650,11 @@ def close_keyboard(appear=4):
                 break
             time.sleep(0.5)
         else:
+            # It counts as hidden from the back key on, but its window stays for a moment and still takes keys:
+            # KEYCODE_MOVE_END got lost there, and what was behind the cursor stayed in the field.
+            end = time.time() + 5
+            while not re.search(r"mImeWindowVis=0\b", sh("dumpsys input_method")) and time.time() < end:
+                time.sleep(0.2)
             return
     raise Failure("the on-screen keyboard is still shown after three back keys")
 
@@ -671,8 +676,8 @@ def form_field(label):
 
 def type_into(label, text, masked=False):
     """Replaces the content of the field under the label (only letters, digits and :/.@ in text).
-    A keyboard that comes up after close_keyboard stopped waiting can swallow the typed keys (see password_eye):
-    then it is closed and the text typed again, up to three times."""
+    A keyboard that comes up after close_keyboard stopped waiting can swallow keys (see password_eye): so the text is
+    typed only into a field that is seen empty, and if it does not arrive, all of it is done again, up to three times."""
     want = "\u2022" * len(text) if masked else text
     shown = None
     for _ in range(3):
@@ -680,8 +685,14 @@ def type_into(label, text, masked=False):
         _, center = form_field(label)
         sh(f"input tap {center[0]} {center[1]}")
         close_keyboard()
-        sh("input keyevent KEYCODE_MOVE_END")
-        sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 80))
+        for _ in range(3):
+            sh("input keyevent KEYCODE_MOVE_END")
+            sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 80))
+            close_keyboard(appear=0)
+            if not (shown := form_field(label)[0]):
+                break
+        else:
+            continue
         if text:
             sh(f"input text '{text}'")
         end = time.time() + 8
