@@ -1457,22 +1457,30 @@ def flag_and_mark():
 
 
 def undo_only_what_it_names():
-    # A flag set after a rating is the collection's last step then: the pill must go, or it would undo the flag.
-    before, _ = device_revlog()
+    # A flag or mark set after a rating is the collection's last step then: the pill must go, or it would undo that.
     try:
-        french()
-        sh("input tap 227 180")
-        tap(wait_for(r"^Good"))
-        wait_for(r"^Undo$", timeout=5, desc=True)
-        question = wait_for(r"^(the cat|good morning|the book)$", timeout=5)[0]
-        long_press()
-        tap(wait_for(r"^Flag$", timeout=5))
-        tap(wait_for(r"^Red$", timeout=5, desc=True))
-        wait_for(r"^Flag: Red$", timeout=5, desc=True)
-        absent(r"^Undo$", seconds=1, desc=True)
-        expect_one_more(before, 3)
-        if (state := card_state(question))[0] != 1:
-            raise Failure(f"want flag 1 on {question!r}, got {state}")
+        for change in ("flag", "mark"):
+            before, _ = device_revlog()
+            french()
+            sh("input tap 227 180")
+            tap(wait_for(r"^Good"))
+            wait_for(r"^Undo$", timeout=5, desc=True)
+            question = wait_for(r"^(the cat|good morning|the book)$", timeout=5)[0]
+            long_press()
+            if change == "flag":
+                tap(wait_for(r"^Flag$", timeout=5))
+                tap(wait_for(r"^Red$", timeout=5, desc=True))
+                wait_for(r"^Flag: Red$", timeout=5, desc=True)
+            else:
+                tap(wait_for(r"^Mark$", timeout=5))
+                wait_for(r"^Marked$", timeout=5)
+                sh("input keyevent BACK")
+                wait_for(f"^{question}$", timeout=5)
+            absent(r"^Undo$", seconds=1, desc=True)
+            expect_one_more(before, 3)
+            flag, _, tags = card_state(question)
+            if (flag != 1) if change == "flag" else ("marked" not in tags):
+                raise Failure(f"the {change} on {question!r} is gone: flag {flag}, tags {tags}")
     finally:
         set_settings()
 
@@ -2324,7 +2332,7 @@ step("rating buttons and their height are changed in the settings", rating_bar_s
 step("the style and the values of the round buttons are changed in the settings", round_button_settings)
 step("a long press opens the card menu and does nothing else", card_menu_only_opens)
 step("flag and mark are saved, the card stays where it is", flag_and_mark)
-step("undo goes when a flag was set after the rating", undo_only_what_it_names)
+step("undo goes when a flag or mark was set after the rating", undo_only_what_it_names)
 step("bury and suspend take the card out, undo brings it back", bury_and_suspend)
 step("a long press on the menu tip opens the card menu", menu_tip_opens_menu)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
