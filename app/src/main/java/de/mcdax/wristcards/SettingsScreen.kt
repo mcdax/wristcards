@@ -419,7 +419,7 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 password = it
             }
         }
-        error?.let { msg -> item { ListText(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4) } }
+        error?.let { msg -> item { ListText(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center) } }
         item {
             Button(
                 onClick = {

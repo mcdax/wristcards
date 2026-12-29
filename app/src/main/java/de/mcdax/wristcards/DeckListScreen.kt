@@ -165,7 +165,7 @@ internal fun DeckList(
         }
         if (sync is SyncState.Failed) {
             item {
-                ListText(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3)
+                ListText(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         }
         // Conflict: one side has to win, only on explicit request. Uploading needs a second confirmation.
