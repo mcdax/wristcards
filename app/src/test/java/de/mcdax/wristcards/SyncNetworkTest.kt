@@ -26,7 +26,8 @@ class SyncNetworkTest {
 
     /** Everything that happens during one sync, in order; networks are named after their transport. */
     private inner class Watch(
-        val current: Transport? = Transport.PHONE,
+        /** What the system prefers; a phase can change it. */
+        var current: Transport? = Transport.PHONE,
         val wifi: Boolean = true,
         val cellularAllowed: Boolean = false,
         /** Networks over which the server cannot be reached. */
@@ -38,10 +39,12 @@ class SyncNetworkTest {
         val waiting = CompletableDeferred<Unit>()
         var bound: Transport? = null
         var released = 0
+        /** Networks the system no longer knows. */
+        val gone = mutableSetOf<Transport>()
         private var now = 0L
 
         override fun current() = current
-        override fun transport(network: Transport) = network
+        override fun transport(network: Transport) = network.takeUnless { it in gone }
         override suspend fun requestWifi(): Transport? {
             events += "ask"
             now += 4_000
@@ -144,6 +147,93 @@ class SyncNetworkTest {
         assertEquals(listOf("switch", "collection PHONE", "ask"), watch.events)
     }
 
+    @Test fun `a first sync over a Wi-Fi without internet goes on over the phone, once`() {
+        val watch = Watch(dead = setOf(Transport.WIFI))
+        assertEquals(null, watch.run { wifiFirst("full sync", watch.phase("full")) })
+        assertEquals(listOf("ask", "switch", "full WIFI", "switch", "full PHONE"), watch.events)
+
+        val neither = Watch(dead = setOf(Transport.WIFI, Transport.PHONE))
+        assertSame(unreachable, neither.run { wifiFirst("full sync", neither.phase("full")) })
+        assertEquals(listOf("ask", "switch", "full WIFI", "switch", "full PHONE"), neither.events)
+    }
+
+    @Test fun `a server that answers over Wi-Fi is not asked again over the phone`() {
+        val error = backend(BackendError.Kind.SYNC_AUTH_ERROR)
+        val watch = Watch()
+        assertSame(error, watch.run { wifiFirst("full sync") { throw error } })
+        assertEquals(listOf("ask", "switch"), watch.events)
+    }
+
+    @Test fun `a sync goes on over the phone if Wi-Fi is lost, and without another connection its error stays`() {
+        fun lost(next: Transport?, cellularAllowed: Boolean = false): Pair<Watch, Throwable?> {
+            val watch = Watch(current = Transport.WIFI, dead = setOf(Transport.WIFI), cellularAllowed = cellularAllowed)
+            val phase = watch.phase("collection")
+            return watch to watch.run {
+                atOnce("collection") {
+                    if (watch.bound == Transport.WIFI) {
+                        watch.gone += Transport.WIFI
+                        watch.current = next
+                    }
+                    phase()
+                }
+            }
+        }
+        val (phone, done) = lost(Transport.PHONE)
+        assertEquals(null, done)
+        assertEquals(listOf("switch", "collection WIFI", "switch", "collection PHONE"), phone.events)
+
+        assertSame(unreachable, lost(null).second)
+        // The watch's own cellular takes over: only with the setting.
+        val (off, error) = lost(Transport.CELLULAR)
+        assertSame(unreachable, error)
+        assertEquals(listOf("switch", "collection WIFI"), off.events)
+        assertEquals(null, lost(Transport.CELLULAR, cellularAllowed = true).second)
+    }
+
+    @Test fun `a phase does not stay on a network that is gone`() {
+        for (cellularAllowed in listOf(false, true)) {
+            val watch = Watch(current = Transport.WIFI, cellularAllowed = cellularAllowed)
+            assertEquals(null, watch.run {
+                atOnce("collection", watch.phase("collection"))
+                watch.gone += Transport.WIFI
+                watch.current = Transport.PHONE
+                atOnce("media check", watch.phase("check"))
+            })
+            assertEquals(listOf("switch", "collection WIFI", "switch", "check PHONE"), watch.events)
+        }
+    }
+
+    @Test fun `without cellular a VPN waits for Wi-Fi and is the way out without it`() {
+        val watch = Watch(current = Transport.VPN)
+        assertEquals(null, watch.run { atOnce("collection", watch.phase("collection")) })
+        assertEquals(listOf("ask", "switch", "collection WIFI"), watch.events)
+
+        val without = Watch(current = Transport.VPN, wifi = false)
+        assertEquals(null, without.run { atOnce("collection", without.phase("collection")); atOnce("media check", without.phase("check")) })
+        assertEquals(listOf("ask", "switch", "collection VPN", "check VPN"), without.events)
+
+        // A server that is only reachable through the VPN.
+        val inside = Watch(current = Transport.VPN, dead = setOf(Transport.WIFI))
+        assertEquals(null, inside.run { atOnce("collection", inside.phase("collection")) })
+        assertEquals(listOf("ask", "switch", "collection WIFI", "switch", "collection VPN"), inside.events)
+
+        val cellular = Watch(current = Transport.VPN_CELLULAR, wifi = false)
+        assertTrue(cellular.run { atOnce("collection", cellular.phase("collection")) } is NoNetworkException)
+        assertEquals(listOf("ask"), cellular.events)
+    }
+
+    @Test fun `with cellular a VPN is used at once, and Wi-Fi if the server is not reachable through it`() {
+        for (vpn in listOf(Transport.VPN, Transport.VPN_CELLULAR)) {
+            val watch = Watch(current = vpn, cellularAllowed = true)
+            assertEquals(null, watch.run { atOnce("collection", watch.phase("collection")) })
+            assertEquals(listOf("switch", "collection $vpn"), watch.events)
+
+            val home = Watch(current = vpn, cellularAllowed = true, dead = setOf(vpn))
+            assertEquals(null, home.run { atOnce("collection", home.phase("collection")) })
+            assertEquals(listOf("switch", "collection $vpn", "ask", "switch", "collection WIFI"), home.events)
+        }
+    }
+
     @Test fun `over Wi-Fi there is nothing else to try`() {
         val watch = Watch(current = Transport.WIFI, dead = setOf(Transport.WIFI))
         assertSame(unreachable, watch.run { atOnce("collection", watch.phase("collection")) })
@@ -241,10 +331,18 @@ class SyncNetworkTest {
     }
 
     @Test fun `the transport is the one that costs or saves most`() {
-        assertEquals(Transport.PHONE, transportOf(bluetooth = true, cellular = false, wifi = false))
-        // A VPN on top of cellular still is cellular.
-        assertEquals(Transport.CELLULAR, transportOf(bluetooth = false, cellular = true, wifi = true))
-        assertEquals(Transport.WIFI, transportOf(bluetooth = false, cellular = false, wifi = true))
-        assertEquals(Transport.OTHER, transportOf(bluetooth = false, cellular = false, wifi = false))
+        fun of(vararg on: String) = transportOf("vpn" in on, "bluetooth" in on, "cellular" in on, "wifi" in on)
+        assertEquals(Transport.PHONE, of("bluetooth"))
+        assertEquals(Transport.CELLULAR, of("cellular"))
+        assertEquals(Transport.CELLULAR, of("cellular", "wifi"))
+        assertEquals(Transport.WIFI, of("wifi"))
+        assertEquals(Transport.OTHER, of())
+        assertEquals(Transport.VPN, of("vpn", "wifi"))
+        assertEquals(Transport.VPN, of("vpn", "bluetooth"))
+        assertEquals(Transport.VPN, of("vpn"))
+        assertEquals(Transport.VPN_CELLULAR, of("vpn", "cellular"))
+        assertEquals(Transport.VPN_CELLULAR, of("vpn", "cellular", "wifi"))
+        // The phone's own cellular, as in 1.2.0.
+        assertEquals(Transport.VPN, of("vpn", "cellular", "bluetooth"))
     }
 }

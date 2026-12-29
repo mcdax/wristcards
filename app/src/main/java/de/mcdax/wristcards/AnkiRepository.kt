@@ -278,7 +278,7 @@ class AnkiRepository private constructor(private val context: Context) {
         refreshDueComplication(context)
     }
 
-    /** Under [lock]: the core's media thread must not write files anymore while they are being deleted. */
+    /** Under [lock]: the core's media thread must not go on while its files are deleted or its connection is given back. */
     private suspend fun stopMediaSync() {
         runCatching { backend.abortMediaSync() }
         withTimeoutOrNull(10_000) {
@@ -392,12 +392,13 @@ class AnkiRepository private constructor(private val context: Context) {
                 val upload = result.required == ChangesRequired.FULL_SYNC && resolve == ConflictChoice.USE_WATCH
                 // The core closes the collection itself for the full sync (like Anki's close_for_full_sync);
                 // it has to be reopened afterwards.
+                // Without the server's media number the core leaves the media alone: [sync] does them as a phase of
+                // its own, according to the setting and with a connection held until they are done.
                 try {
                     backend.fullUploadOrDownload(
                         FullUploadOrDownloadRequest.newBuilder()
                             .setAuth(auth)
                             .setUpload(upload)
-                            .setServerUsn(result.serverMediaUsn)
                             .build()
                     )
                 } finally {
@@ -431,7 +432,7 @@ class AnkiRepository private constructor(private val context: Context) {
         try {
             while (lock.withLock { backend.mediaSyncStatus().active }) kotlinx.coroutines.delay(500)
         } catch (e: kotlinx.coroutines.CancellationException) {
-            withContext(kotlinx.coroutines.NonCancellable) { lock.withLock { runCatching { backend.abortMediaSync() } } }
+            withContext(kotlinx.coroutines.NonCancellable) { lock.withLock { stopMediaSync() } }
             throw e
         }
         lock.withLock { if (auth != null) credentials.mediaUsn = media.serverUsn }

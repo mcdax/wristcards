@@ -18,10 +18,14 @@ import kotlin.coroutines.resume
  * The decisions are in [SyncConnection] (covered by the JVM tests), the system's part in [WatchNetworks].
  */
 
-/** What carries a connection. PHONE: Bluetooth, whatever the phone itself uses. */
-internal enum class Transport { WIFI, PHONE, CELLULAR, OTHER }
+/**
+ * What carries a connection. PHONE: Bluetooth, whatever the phone itself uses. A VPN is on top of another connection,
+ * which the system can change any time without a new network: VPN_CELLULAR is one that is on cellular right now.
+ */
+internal enum class Transport { WIFI, PHONE, CELLULAR, VPN, VPN_CELLULAR, OTHER }
 
-internal fun transportOf(bluetooth: Boolean, cellular: Boolean, wifi: Boolean): Transport = when {
+internal fun transportOf(vpn: Boolean, bluetooth: Boolean, cellular: Boolean, wifi: Boolean): Transport = when {
+    vpn -> if (cellular && !bluetooth) Transport.VPN_CELLULAR else Transport.VPN
     bluetooth -> Transport.PHONE
     cellular -> Transport.CELLULAR
     wifi -> Transport.WIFI
@@ -36,7 +40,7 @@ internal interface Networks<N : Any> {
     /** Null if the system no longer knows the network. */
     fun transport(network: N): Transport?
 
-    /** Asks for Wi-Fi and waits a while for it; null if none came. The request stays until [release]. */
+    /** Asks for Wi-Fi and waits a while for it; the request stays until [release]. Null if none came, request ended. */
     suspend fun requestWifi(): N?
 
     /** Sends everything the process does over [network] from now on; false if that network is gone. */
@@ -92,15 +96,20 @@ internal class SyncConnection<N : Any> private constructor(
 
     /**
      * Without waiting: on the connection of the phase before, else on the one the watch has. Over Wi-Fi if there is
-     * none that may be used, or if the server cannot be reached over it.
+     * none that may be used, or if the server cannot be reached over it. A VPN could move to cellular meanwhile: if
+     * that is not allowed, it is only the way out without Wi-Fi.
      */
     suspend fun <T> atOnce(phase: String, block: suspend () -> T): T {
-        val current = usable(bound) ?: usable(networks.current())
+        val current = usable(bound)
+            ?: usable(networks.current())?.takeUnless { networks.transport(it) == Transport.VPN && !allowCellular() }
         if (current == null || !bind(current)) return wifiFirst(phase, block)
+        // Asked before: a network that is lost during the phase has no transport anymore.
+        val onWifi = networks.transport(current) == Transport.WIFI
         return try {
             run(phase, current, block)
         } catch (e: Exception) {
-            if (!isConnectionFailure(e) || networks.transport(current) == Transport.WIFI) throw e
+            if (!isConnectionFailure(e)) throw e
+            if (onWifi) return elsewhere(phase, current, null, e, block)
             // Without Wi-Fi the first error stays the one to show.
             if (!bindWifi()) throw e
             run(phase, checkNotNull(wifi), block)
@@ -108,8 +117,8 @@ internal class SyncConnection<N : Any> private constructor(
     }
 
     /**
-     * Over Wi-Fi, or without it on the connection the watch has. If an earlier phase reached the server over another
-     * connection and Wi-Fi does not reach it, back to that one.
+     * Over Wi-Fi, or without it on the connection the watch has. If the server cannot be reached over Wi-Fi, over the
+     * connection of the phase before or the one the system prefers by now.
      */
     suspend fun <T> wifiFirst(phase: String, block: suspend () -> T): T {
         val before = bound
@@ -118,16 +127,24 @@ internal class SyncConnection<N : Any> private constructor(
             return try {
                 run(phase, wifi, block)
             } catch (e: Exception) {
-                if (!isConnectionFailure(e) || before == null || before == wifi) throw e
-                val back = usable(before)
-                if (back == null || !bind(back)) throw e
-                run(phase, back, block)
+                if (!isConnectionFailure(e)) throw e
+                elsewhere(phase, wifi, before, e, block)
             }
         }
         // Never fall back to an unbound socket (possibly cellular) if a network disappeared.
         val current = usable(networks.current())
         if (current == null || !bind(current)) throw noNetwork()
         return run(phase, current, block)
+    }
+
+    /**
+     * The second try after [error] over the Wi-Fi network [failed]: over the connection [before], else over the one the
+     * system prefers now, e.g. the phone if the Wi-Fi has no internet or is gone. Without another one [error] stays.
+     */
+    private suspend fun <T> elsewhere(phase: String, failed: N, before: N?, error: Exception, block: suspend () -> T): T {
+        val other = listOf(before, networks.current()).firstNotNullOfOrNull { n -> usable(n)?.takeIf { it != failed } }
+        if (other == null || !bind(other)) throw error
+        return run(phase, other, block)
     }
 
     /** Runs [block] and logs how long it took on the connection it had. */
@@ -145,8 +162,12 @@ internal class SyncConnection<N : Any> private constructor(
         }
     }
 
-    private fun usable(network: N?): N? =
-        network?.takeIf { n -> canUseNetwork(networks.transport(n)?.let { it == Transport.CELLULAR }, allowCellular()) }
+    /** [network] if it still exists and is not cellular against the setting. */
+    private fun usable(network: N?): N? = network?.takeIf { n ->
+        val transport = networks.transport(n)
+        transport != null &&
+            canUseNetwork(transport == Transport.CELLULAR || transport == Transport.VPN_CELLULAR, allowCellular())
+    }
 
     /** Asks for Wi-Fi once per sync; whether the sync is on it now. */
     private suspend fun bindWifi(): Boolean {
@@ -177,6 +198,7 @@ internal class WatchNetworks(context: Context) : Networks<Network> {
 
     override fun transport(network: Network): Transport? = cm.getNetworkCapabilities(network)?.let { caps ->
         transportOf(
+            vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
             bluetooth = caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH),
             cellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
             wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
@@ -199,14 +221,18 @@ internal class WatchNetworks(context: Context) : Networks<Network> {
                 cb,
             )
         }
+    }.also { if (it == null) endWifiRequest() }
+
+    private fun endWifiRequest() {
+        callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
+        callback = null
     }
 
     override fun bind(network: Network): Boolean = cm.bindProcessToNetwork(network)
 
     override fun release() {
         cm.bindProcessToNetwork(null)
-        callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
-        callback = null
+        endWifiRequest()
     }
 
     private companion object {
