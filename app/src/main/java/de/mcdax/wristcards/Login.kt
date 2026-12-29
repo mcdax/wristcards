@@ -62,8 +62,14 @@ class SyncCredentials(context: Context) {
             .putString("user", user)
             .putString("endpoint", endpoint)
             .remove("signedOut")
+            .remove("mediaUsn")
             .apply()
     }
+
+    /** The server's number of its last media change when the media were last synced; null before the first time. */
+    var mediaUsn: Int?
+        get() = if (prefs.contains("mediaUsn")) prefs.getInt("mediaUsn", 0) else null
+        set(value) = prefs.edit().apply { if (value != null) putInt("mediaUsn", value) else remove("mediaUsn") }.apply()
 
     /**
      * AnkiWeb assigns a fixed sync host during sync (e.g. sync21); it applies to this account from then on. Only

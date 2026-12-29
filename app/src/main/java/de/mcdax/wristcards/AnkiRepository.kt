@@ -3,10 +3,7 @@ package de.mcdax.wristcards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.Context
-import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import anki.decks.DeckTreeNode
 import anki.scheduler.CardAnswer
 import anki.scheduler.QueuedCards
@@ -14,7 +11,6 @@ import anki.sync.FullUploadOrDownloadRequest
 import anki.sync.SyncAuth
 import anki.sync.SyncCollectionResponse.ChangesRequired
 import anki.sync.SyncLoginRequest
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -22,7 +18,6 @@ import net.ankiweb.rsdroid.Backend
 import net.ankiweb.rsdroid.BackendFactory
 import net.ankiweb.rsdroid.exceptions.BackendInvalidInputException
 import java.io.File
-import kotlin.coroutines.resume
 
 /** A card as the watch shows it. */
 data class ReviewCard(
@@ -179,50 +174,18 @@ class AnkiRepository private constructor(private val context: Context) {
         }
     }
 
-    /**
-     * Wear OS otherwise routes traffic via the phone (Bluetooth), from where the home network
-     * is not necessarily reachable. So explicitly request Wi-Fi for the duration of the sync.
-     * This also applies to the Rust core's sockets, because the binding is process-wide.
-     */
-    private suspend fun <T> onWifi(block: suspend () -> T): T {
-        val cm = context.getSystemService(ConnectivityManager::class.java)
-        var callback: ConnectivityManager.NetworkCallback? = null
-        // Everything in try: even if cancelled while waiting, the Wi-Fi request must be released.
-        try {
-            val network = withTimeoutOrNull(15_000) {
-                suspendCancellableCoroutine<Network> { cont ->
-                    val cb = object : ConnectivityManager.NetworkCallback() {
-                        override fun onAvailable(network: Network) {
-                            if (cont.isActive) cont.resume(network)
-                        }
-                    }
-                    callback = cb
-                    cm.requestNetwork(
-                        NetworkRequest.Builder()
-                            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                            .build(),
-                        cb,
-                    )
-                }
-            }
-            // No Wi-Fi within 15 s: use the default network, usually the phone via Bluetooth.
-            // If that is the watch's own LTE, only with "Also sync over cellular".
-            val target = network ?: cm.activeNetwork?.also { fallback ->
-                val cellular = cm.getNetworkCapabilities(fallback)?.let { caps ->
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
-                        !caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)
-                }
-                if (!canUseNetwork(cellular, settings.current.cellularSync)) throw NoNetworkException(context.getString(R.string.no_wifi))
-            }
-            // Never silently fall back to an unbound socket (possibly LTE) if a network disappeared.
-            if (target == null || !cm.bindProcessToNetwork(target)) throw NoNetworkException(context.getString(R.string.no_wifi))
-            return block()
-        } finally {
-            cm.bindProcessToNetwork(null)
-            callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
-        }
-    }
+    /** [block] decides which connection each of its parts uses ([SyncConnection]); only under [networkLock]. */
+    private suspend fun <T> connected(block: suspend SyncConnection<Network>.() -> T): T = SyncConnection.use(
+        WatchNetworks(context),
+        allowCellular = { settings.current.cellularSync },
+        noNetwork = { NoNetworkException(context.getString(R.string.no_wifi)) },
+        // The core keeps its HTTP connections open for the next request, even if the process is on another network by
+        // then. Setting no certificate of our own is the way to give it a new HTTP client.
+        onSwitch = { lock.withLock { backend.setCustomCertificate("") } },
+        log = { android.util.Log.i("Wristcards", it) },
+        clock = android.os.SystemClock::elapsedRealtime,
+        block = block,
+    )
 
     // Order: stored host key, otherwise (never signed in) the BuildConfig values.
     private fun login(): SyncAuth = auth ?: credentials.load()?.also { auth = it } ?: run {
@@ -249,15 +212,17 @@ class AnkiRepository private constructor(private val context: Context) {
         }
         networkLock.withLock {
             try {
-                val result = onWifi {
-                    lock.withLock {
-                        backend.syncLogin(
-                            SyncLoginRequest.newBuilder()
-                                .setUsername(user)
-                                .setPassword(password)
-                                .apply { if (url.isNotEmpty()) setEndpoint(url) }
-                                .build()
-                        )
+                val result = connected {
+                    wifiFirst("sign-in") {
+                        lock.withLock {
+                            backend.syncLogin(
+                                SyncLoginRequest.newBuilder()
+                                    .setUsername(user)
+                                    .setPassword(password)
+                                    .apply { if (url.isNotEmpty()) setEndpoint(url) }
+                                    .build()
+                            )
+                        }
                     }
                 }
                 // The core returns the requested endpoint unchanged (sync_login_inner in rslib), and [save] stores
@@ -337,6 +302,7 @@ class AnkiRepository private constructor(private val context: Context) {
     /**
      * Normal sync; the first time (empty collection on the watch) a full sync as download.
      * A full upload from the watch is deliberately never triggered, it would overwrite the server.
+     * It starts at once on the connection the watch has; only what is large asks for Wi-Fi first ([SyncConnection]).
      * The core lock only covers the collection sync; waiting for Wi-Fi and the media sync
      * run alongside so you can keep studying meanwhile.
      * [background]: no full sync at all (also not the first download) and no media; the app does those when opened.
@@ -345,14 +311,27 @@ class AnkiRepository private constructor(private val context: Context) {
         networkLock.withLock {
             try {
                 if (background && !SyncController.canSyncInBackground(context)) return@withContext null
-                onWifi {
-                    val (result, auth) = lock.withLock {
-                        // The watch may have woken up while Wi-Fi was being requested.
-                        if (background && !SyncController.canSyncInBackground(context)) return@onWifi null
-                        invalidateRenderedCards()
-                        syncCollectionLocked(resolve, allowFullSync = !background)
+                // An empty collection gets everything from the server, a resolved conflict replaces one side: both are
+                // large and wait for Wi-Fi.
+                val large = !background && (resolve != null || lock.withLock { isEmptyLocked() })
+                connected {
+                    val collection: suspend () -> Pair<SyncResult?, MediaSync?> = {
+                        lock.withLock {
+                            // The watch may have woken up while Wi-Fi was being requested.
+                            if (background && !SyncController.canSyncInBackground(context)) return@withLock null to null
+                            invalidateRenderedCards()
+                            syncCollectionLocked(resolve, allowFullSync = !background).also { (result, _) ->
+                                // The new numbers show at once, not only when the media are there too.
+                                if (!background && result == SyncResult.Ok) runCatching { decksLocked(System.currentTimeMillis()) }
+                            }
+                        }
                     }
-                    if (!background && result == SyncResult.Ok && auth != null && settings.current.mediaMode != MediaMode.NONE) syncMedia(auth)
+                    val (result, media) = if (large) wifiFirst("full sync", collection) else atOnce("collection", collection)
+                    if (!background && media != null && settings.current.mediaMode != MediaMode.NONE) {
+                        // Nothing new on the server since the last time: only a short check, not worth waiting for Wi-Fi.
+                        if (media.serverUsn == credentials.mediaUsn) atOnce("media check") { syncMedia(media) }
+                        else wifiFirst("media") { syncMedia(media) }
+                    }
                     result
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -365,8 +344,18 @@ class AnkiRepository private constructor(private val context: Context) {
         }
     }
 
-    /** Collection sync under [lock]; also returns the sign-in (possibly switched to the AnkiWeb host). */
-    private fun syncCollectionLocked(resolve: ConflictChoice?, allowFullSync: Boolean): Pair<SyncResult, SyncAuth?> {
+    /**
+     * What the media sync after a collection sync needs: the sign-in (possibly switched to the AnkiWeb host) and the
+     * number of the last media change on the server.
+     */
+    private class MediaSync(val auth: SyncAuth, val serverUsn: Int)
+
+    /** Whether the watch has no card at all: then the server's collection replaces it ([ChangesRequired.FULL_DOWNLOAD]). */
+    private fun isEmptyLocked(): Boolean =
+        backend.fullQueryProto("select exists(select 1 from cards)", emptyArray()).result.rowsList.first().getFields(0).longValue == 0L
+
+    /** Collection sync under [lock]; also returns what the media sync needs if one may follow. */
+    private fun syncCollectionLocked(resolve: ConflictChoice?, allowFullSync: Boolean): Pair<SyncResult, MediaSync?> {
         var auth = login()
         val result = backend.syncCollection(auth, false)
         // On the first sync AnkiWeb names the responsible sync host. Full sync and media must go there,
@@ -429,15 +418,15 @@ class AnkiRepository private constructor(private val context: Context) {
             }.onFailure { android.util.Log.w("Wristcards", "Could not update rollover", it) }
             refreshDueComplication(context)
         }
-        return SyncResult.Ok to auth
+        return SyncResult.Ok to MediaSync(auth, result.serverMediaUsn)
     }
 
     /** The core syncs media in its own thread; here only start it and wait for the end. */
-    private suspend fun syncMedia(auth: SyncAuth) {
+    private suspend fun syncMedia(media: MediaSync) {
         lock.withLock {
             // Signed out since the collection sync: fetch nothing more for that account.
-            if (this.auth == null) return
-            backend.syncMedia(auth)
+            if (auth == null) return
+            backend.syncMedia(media.auth)
         }
         try {
             while (lock.withLock { backend.mediaSyncStatus().active }) kotlinx.coroutines.delay(500)
@@ -445,6 +434,7 @@ class AnkiRepository private constructor(private val context: Context) {
             withContext(kotlinx.coroutines.NonCancellable) { lock.withLock { runCatching { backend.abortMediaSync() } } }
             throw e
         }
+        lock.withLock { if (auth != null) credentials.mediaUsn = media.serverUsn }
     }
 
     private val _deckTree = kotlinx.coroutines.flow.MutableStateFlow<List<DeckTreeNode>>(emptyList())

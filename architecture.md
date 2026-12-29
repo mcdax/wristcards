@@ -10,6 +10,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 |---|---|---|
 | Data | `AnkiRepository.kt` | The only access to the core. All core calls are serialized via `lock` on `Dispatchers.IO`. Renders cards (with a small cache), rating, undo, sync, sign-in, sign-out (deletes everything of the account; a marker file finishes it at the next start), deck list as `StateFlow`. |
 | | `SyncController.kt` | Starts syncs in the process scope (they survive an activity rebuild), holds `SyncState`. |
+| | `SyncNetwork.kt` | Which connection a sync uses: a normal sync starts at once on the one the watch has (usually the phone) and tries Wi-Fi if the server is not reachable from there; a first or full sync and new media ask for Wi-Fi first. The watch's own cellular only with "Also sync over cellular". Logs duration and transport of each part. Decisions covered by the JVM tests. |
 | | `BackgroundSync.kt` | WorkManager: normal sync every 6 h and shortly after Anki's day rollover (no full sync, no media, not while the app is shown), then refreshes the complication; rollover planning as pure functions. |
 | | `CardText.kt` | HTML of a card page → `CardSide` made of `Block`s (text, image, IO image, audio). Pure functions. |
 | | `Ruby.kt` | Takes the readings of `<ruby>` (Anki's `{{furigana:Field}}`) out of the HTML and marks what they stand above. Pure functions, covered by the JVM tests. |
