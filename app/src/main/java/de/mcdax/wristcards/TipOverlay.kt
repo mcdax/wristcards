@@ -287,6 +287,8 @@ internal class TipFrame(
     val onDismiss: () -> Unit,
     val onBack: (() -> Unit)? = onDismiss,
     val action: TipAction? = null,
+    /** What a long press anywhere on the tip does besides closing it. */
+    val onLongPress: () -> Unit = {},
     val decoration: DrawScope.(TipGeometry) -> Unit = {},
     val texts: @Composable ColumnScope.(phase: () -> Float) -> Unit,
 )
@@ -469,7 +471,9 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, sharp: Path?, onTarge
                     },
                     onLongPress = { at ->
                         if (latestHit?.contains(at) == true) latestTarget(true)
-                        latestFrame.onDismiss()
+                        val shown = latestFrame
+                        shown.onDismiss()
+                        shown.onLongPress()
                     },
                 )
             }
@@ -866,6 +870,21 @@ internal fun backTip(onDismiss: () -> Unit): TipFrame {
         },
     )
 }
+
+/** Tip 8, question side: a finger resting on the card. Doing it right there closes the tip and opens the menu. */
+@Composable
+internal fun menuTip(onDismiss: () -> Unit, onOpenMenu: () -> Unit) = TipFrame(
+    tip = Tip.MENU,
+    anchor = 0.16f..0.42f,
+    onDismiss = onDismiss,
+    onBack = null,
+    onLongPress = onOpenMenu,
+    decoration = deco@{ g -> g.anchor?.let { drawTouch(it.center, g.phase, rings = 2) } },
+    texts = {
+        TipTitle(stringResource(R.string.tip_menu_title))
+        TipLine(stringResource(R.string.tip_menu_body))
+    },
+)
 
 /** Left edge of a round display at height [y]. */
 private fun edgeX(y: Float, width: Float, height: Float): Float {

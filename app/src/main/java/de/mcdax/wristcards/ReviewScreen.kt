@@ -10,12 +10,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +44,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
@@ -50,10 +53,13 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
@@ -75,6 +82,7 @@ import anki.scheduler.CardAnswer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @Composable
 internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard: Long? = null, onBack: () -> Unit = {}) {
@@ -101,12 +109,16 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val audio = remember { CardAudio(context) }
     var zoomed by remember { mutableStateOf<ImageBitmap?>(null) }
     var extraOpen by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     // Overlay after every rating, with undo, for as long as it is visible.
     var ratedNote by remember { mutableStateOf<RatedNote?>(null) }
     val ratedLabels = listOf(
         stringResource(R.string.rated_again), stringResource(R.string.rated_hard),
         stringResource(R.string.rated_good), stringResource(R.string.rated_easy),
     )
+    // Order as in Removal.
+    val removedLabels = listOf(stringResource(R.string.card_buried), stringResource(R.string.card_suspended))
+    val removedColor = MaterialTheme.colorScheme.onSurface
     // Intro tips (Tips.kt): at most one per side of a card. A side that has shown one shows no other; the gesture
     // handlers below route around a shown tip (Tips.performs).
     val tipStore = remember { TipStore.get(context) }
@@ -121,6 +133,11 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     var tipDoneOnSide by remember(sideKey) { mutableStateOf(false) }
     // Whether the chosen tip is really on screen (TipHost); gestures and the crown go by this.
     var tipVisible by remember(sideKey) { mutableStateOf(false) }
+    // The menu of the card shown (long press): down time of the touch that opened it (0 = screen reader), null = closed.
+    var menuOpenedBy by remember(sideKey) { mutableStateOf<Long?>(null) }
+    val menuOpen = menuOpenedBy != null
+    // Something lies over the card that takes all touches and the way back.
+    val covered = zoomed != null || menuOpen
     fun dismissTip() {
         val tip = shownTip ?: return
         tipStore.markSeen(tip)
@@ -139,9 +156,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     LaunchedEffect(session.revealed) {
         if (session.revealed) ratedNote = null
     }
+    // The message is on the card.
+    LaunchedEffect(session.error) { if (session.error == ReviewError.ChangeFailed) menuOpenedBy = null }
     val errorText = when (val e = session.error) {
         ReviewError.RateFailed -> stringResource(R.string.rating_failed)
         ReviewError.UndoFailed -> stringResource(R.string.undo_failed)
+        ReviewError.ChangeFailed -> stringResource(R.string.change_failed)
         is ReviewError.LoadFailed -> e.message
         null -> null
     }
@@ -220,16 +240,49 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         }
     }
 
+    fun deckDone() {
+        if (settings.vibrateOnDeckDone) vibrate(context, android.os.VibrationEffect.EFFECT_DOUBLE_CLICK)
+    }
     fun rate(current: ReviewCard, idx: Int) = session.rate(
         current, idx,
         onRated = {
             if (settings.ratedNoteSeconds > 0) {
-                ratedNote = RatedNote(ratedLabels[idx], listOf(c.again, c.hard, c.good, c.easy)[idx], current.queued.card.id)
+                ratedNote = RatedNote(
+                    ratedLabels[idx], listOf(c.again, c.hard, c.good, c.easy)[idx], UndoableStep(current.queued.card.id),
+                )
             }
             if (settings.vibrateOnRate) vibrate(context, android.os.VibrationEffect.EFFECT_TICK)
         },
-        onDeckDone = { if (settings.vibrateOnDeckDone) vibrate(context, android.os.VibrationEffect.EFFECT_DOUBLE_CLICK) },
+        onDeckDone = ::deckDone,
     )
+
+    /** Buries or suspends from the card menu, with the same note as after a rating. */
+    fun remove(current: ReviewCard, how: Removal) {
+        menuOpenedBy = null
+        debugLog(TAG) { "result $how" }
+        session.remove(
+            current, how,
+            onRemoved = { step ->
+                if (settings.ratedNoteSeconds > 0) ratedNote = RatedNote(removedLabels[how.ordinal], removedColor, step)
+            },
+            onDeckDone = ::deckDone,
+        )
+    }
+
+    // Flag and mark are the core's last step from then on. The note's undo would take them back instead of what the
+    // note names, so it goes.
+    fun setFlag(current: ReviewCard, flag: Int) {
+        menuOpenedBy = null
+        if (flag == current.flag) return
+        ratedNote = null
+        debugLog(TAG) { "result flag $flag" }
+        session.setFlag(current, flag)
+    }
+    fun setMarked(current: ReviewCard, marked: Boolean) {
+        ratedNote = null
+        debugLog(TAG) { "result marked $marked" }
+        session.setMarked(current, marked)
+    }
 
     /** Rates by a gesture on the card: swipe or double tap. */
     fun rateBySwipe(current: ReviewCard, action: SwipeAction) {
@@ -253,7 +306,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
 
     fun undo(note: RatedNote) {
         ratedNote = null
-        session.undo(note.cardId)
+        session.undo(note.step)
     }
 
     fun revealByTap() {
@@ -292,6 +345,15 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         leave()
     }
     var handledGesture by remember { mutableLongStateOf(0L) }
+    /** Opens the card menu; [byTouch]: with the finger still down, so this touch must do nothing else. */
+    fun openMenu(byTouch: Boolean): Boolean {
+        if (session.card == null || session.busy || zoomed != null || menuOpenedBy != null || shownTip != null && tipVisible) return false
+        if (byTouch) handledGesture = lastTouchDownTime
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        debugLog(TAG) { "result menu" }
+        menuOpenedBy = if (byTouch) lastTouchDownTime else 0L
+        return true
+    }
     fun swipedRight() {
         // Once per touch: after rating, the next card would be hidden and the same swipe a back.
         if (handledGesture == lastTouchDownTime) return
@@ -368,10 +430,10 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     // Lambdas instead of function references: those compare equal, so the state would never update.
     val latestSwipe by rememberUpdatedState({ swipedRight() })
     val latestLeftSwipe by rememberUpdatedState({ dx: Float -> swipedLeft(dx) })
-    DisposableEffect(zoomed == null) {
+    DisposableEffect(covered) {
         val handler = { latestSwipe() }
         val leftHandler = { dx: Float -> latestLeftSwipe(dx) }
-        if (zoomed == null) {
+        if (!covered) {
             onRightSwipe = handler
             onLeftSwipe = leftHandler
         }
@@ -380,7 +442,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             if (onLeftSwipe === leftHandler) onLeftSwipe = null
         }
     }
-    androidx.activity.compose.PredictiveBackHandler(enabled = zoomed == null) { progress ->
+    androidx.activity.compose.PredictiveBackHandler(enabled = !covered) { progress ->
         var swiped = false
         var lastX = 0f
         var maxX = 0f
@@ -399,11 +461,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             throw e
         }
     }
-    // Which tip this side shows, if any. Only on a card that is fully there: not while rating, zoomed or failed.
+    // Which tip this side shows, if any. Only on a card that is fully there: not while rating, covered or failed.
     val minImage = with(LocalDensity.current) { 32.dp.toPx() }
-    val undoShown = ratedNote != null && tipTargets[TipTargetKeys.UNDO] != null
+    // The undo tip speaks of a rating.
+    val undoShown = ratedNote?.let { it.step.removal == null } == true && tipTargets[TipTargetKeys.UNDO] != null
     val zoomable = revealed && (tipTargets[TipTargetKeys.IMAGE]?.bounds?.height ?: 0f) >= minImage
-    val tipReady = previewCard == null && session.loaded && current != null && !session.busy && zoomed == null && session.error == null
+    val tipReady = previewCard == null && session.loaded && current != null && !session.busy && !covered && session.error == null
     val tipCandidate = when {
         !tipReady -> null
         revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, settings.gradeButtons.isNotEmpty(), tipInVisit = tipDoneOnSide || shownTip != null)
@@ -417,14 +480,15 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         Tip.SWIPE -> swipeTip(settings.swipeLeft, settings.swipeRight, hasButtons = settings.gradeButtons.isNotEmpty(), ::dismissTip)
         Tip.UNDO -> undoTip(::dismissTip)
         Tip.BACK -> backTip(::dismissTip)
+        Tip.MENU -> menuTip(::dismissTip, onOpenMenu = { openMenu(byTouch = true) })
         Tip.ZOOM -> zoomTip(::dismissTip)
         Tip.BUTTONS -> buttonsTip(gradeBarSpec(settings), ::dismissTip)
         else -> null
     }
     val tipOnScreen = activeTip != null && tipVisible
-    // The tip had the crown; give it back to the card.
-    LaunchedEffect(tipOnScreen) {
-        if (!tipOnScreen && session.loaded && session.card != null) runCatching { focus.requestFocus() }
+    // The tip or the menu had the crown; give it back to the card.
+    LaunchedEffect(tipOnScreen, menuOpen) {
+        if (!tipOnScreen && !menuOpen && session.loaded && session.card != null) runCatching { focus.requestFocus() }
     }
     // A chosen tip whose target is gone again (an image scrolled out of view) is dropped, not counted as seen; it
     // comes back at its next occasion.
@@ -439,7 +503,9 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     // upright display has its full width everywhere and needs only a small gap to the edge.
     val round = LocalConfiguration.current.isScreenRound
     val sideMargin = if (round) 28.dp else 12.dp
-    val topMargin = if (round) 36.dp else 16.dp
+    // Card flags sit above the text, where a square display has no room without a wider margin.
+    val shownFlag = current?.let { CardFlag.of(it.flag) }
+    val topMargin = if (round) 36.dp else if (shownFlag != null) 26.dp else 16.dp
     val gradeBar = gradeBarSpec(settings)
     val pressedGrade = rememberPressedGrade()
     val barHeight = gradeBarClearance(gradeBar)
@@ -454,20 +520,41 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     // With an interaction source of its own the ripple is set up along with the question. Otherwise that happens on the
     // first touch of every card and delays that tap on a slow device.
     val cardPress = remember { MutableInteractionSource() }
+    val menuLabel = stringResource(R.string.menu_card)
+    val density = LocalDensity.current
     val doubleTapDistance = with(LocalDensity.current) { DOUBLE_TAP_DISTANCE.toPx() }
     TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
     Box(
         Modifier.fillMaxSize().background(c.background).gradeBarTaps(
-            gradeBar, enabled = revealed && current != null && !session.busy && zoomed == null && !tipVisible, pressedGrade,
+            gradeBar, enabled = revealed && current != null && !session.busy && !covered && !tipVisible, pressedGrade,
         ) { position ->
             val grade = settings.gradeButtons.getOrNull(position)
             session.card?.let { card -> grade?.let { rateByButton(card, it) } }
-        },
+        }.then(
+            // Behind the menu the card is out of reach, for screen readers too.
+            if (menuOpen) Modifier.clearAndSetSemantics { } else Modifier,
+        ),
     ) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
         if (session.loaded) Column(
             modifier = Modifier
                 .fillMaxSize()
+                .cardLongPress(
+                    // Not on a rating button, not on a touch that stops the scrolling text.
+                    accepts = { down, size ->
+                        val onButton = revealed && gradeBar.count > 0 && density
+                            .gradeBarGeometry(gradeBar, size.width.toFloat(), size.height.toFloat())
+                            .drawnAt(down.position.x, down.position.y)
+                        !onButton && !scroll.isScrollInProgress
+                    },
+                    // A card that came up under the finger is not the one meant.
+                    onLongPress = { down -> down.uptimeMillis >= sideShownAt && openMenu(byTouch = true) },
+                )
+                .then(
+                    if (current != null) Modifier.semantics {
+                        onLongClick(label = menuLabel) { openMenu(byTouch = false) }
+                    } else Modifier,
+                )
                 .rotaryScrollable(RotaryScrollableDefaults.behavior(scrollableState = scroll), focus)
                 .verticalScroll(scroll)
                 .then(
@@ -615,6 +702,20 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             else -> Unit
         }
 
+        // The card's flag, at the top above the text; it scrolls along.
+        if (shownFlag != null && session.loaded && !session.busy) {
+            Icon(
+                painterResource(R.drawable.ic_flag),
+                contentDescription = stringResource(R.string.flag_shown, stringResource(shownFlag.label)),
+                tint = shownFlag.color,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = if (round) 15.dp else 6.dp)
+                    .offset { IntOffset(0, -scroll.value) }
+                    .size(18.dp),
+            )
+        }
+
         val barShown = revealed && current != null && gradeBar.count > 0
         if (barShown) {
             GradeFadeOut(gradeBar, settings.gradeTransparency, Modifier.align(Alignment.BottomCenter))
@@ -639,7 +740,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             exit = androidx.compose.animation.fadeOut(),
             // Low on the screen, below the card text: after rating, the next card is hidden, so there are no
             // buttons there. The single-row pill is narrow enough for the round edge.
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = NOTE_BOTTOM.dp),
         ) {
             val note = ratedNote
             if (note != null) {
@@ -648,11 +749,13 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 // Wear Material 3 has no toast or snackbar, so the bar stays our own; shape, colour roles and
                 // label style are Material's, as on the buttons.
                 val scheme = MaterialTheme.colorScheme
+                val style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
+                val noteWidth = with(LocalConfiguration.current) { ratedNoteWidth(screenWidthDp.toFloat(), isScreenRound) }.dp
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .widthIn(max = TOAST_MAX_WIDTH)
-                        .height(32.dp)
+                        .widthIn(max = noteWidth)
+                        .height(NOTE_HEIGHT.dp)
                         .tipTarget(TipTargetKeys.UNDO_NOTE)
                         .clip(ButtonDefaults.shape)
                         .background(scheme.surfaceContainer.copy(alpha = 0.97f)),
@@ -660,8 +763,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     Text(
                         note.text,
                         color = note.color,
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
-                        fontWeight = FontWeight.Medium,
+                        // "Suspended" is longer than any rating, in some languages much longer.
+                        style = style.copy(fontSize = fittingSize(listOf(note.text), style, noteWidth - NOTE_WITHOUT_TEXT)),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).padding(start = 14.dp, end = 8.dp),
@@ -687,14 +790,42 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             }
         }
     }
+    val menuCard = session.card
+    menuOpenedBy?.takeIf { menuCard != null }?.let { openedBy ->
+        CardMenu(
+            flag = menuCard!!.flag,
+            marked = menuCard.marked,
+            openedBy = openedBy,
+            onFlag = { setFlag(menuCard, it) },
+            onMark = { setMarked(menuCard, it) },
+            onRemove = { remove(menuCard, it) },
+            onClose = { menuOpenedBy = null },
+        )
+    }
     }
 }
 
-/** Overlay after a rating; cardId for undo. */
-private data class RatedNote(val text: String, val color: Color, val cardId: Long)
+/** Overlay after a rating, bury or suspend; [step] is what its undo takes back. */
+private data class RatedNote(val text: String, val color: Color, val step: UndoableStep)
 
+private const val NOTE_BOTTOM = 22f
+private const val NOTE_HEIGHT = 32f
+/** Paddings, divider and arrow of the note. */
+private val NOTE_WITHOUT_TEXT = 61.dp
 
+/** Largest width (dp) of the note after a rating: on a round display its rounded ends have to stay inside the circle. */
+internal fun ratedNoteWidth(display: Float, round: Boolean): Float {
+    if (!round) return NOTE_MAX_WIDTH
+    val end = NOTE_HEIGHT / 2
+    val radius = display / 2
+    val reach = radius - end - 4f
+    val down = radius - NOTE_BOTTOM - end
+    return minOf(NOTE_MAX_WIDTH, 2 * (sqrt(reach * reach - down * down) + end))
+}
 
+private const val NOTE_MAX_WIDTH = 150f
+/** Paddings of the undo button on the finished screen and the gap after its arrow. */
+private val DONE_UNDO_PADDING = 36.dp
 
 /**
  * The line "N cards studied in <deck>" on the finished screen. With a large system font it is left out, so that the
@@ -704,7 +835,7 @@ internal fun showsDoneCount(fontScale: Float) = fontScale < 1.15f
 
 /**
  * End of a deck: what has been done, "Back to decks" as the button of [EdgeButtonPage] and, as long as
- * the toast would have been shown, a compact button to undo the last rating.
+ * the toast would have been shown, a compact button to undo the last rating, bury or suspend.
  */
 @Composable
 private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: RatedNote?, onUndo: (RatedNote) -> Unit) {
@@ -717,6 +848,9 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
     // and "Back to decks" while it is shown or fading out.
     val undoVisible = remember { androidx.compose.animation.core.MutableTransitionState(rated != null) }
     undoVisible.targetState = rated != null
+    // Burying or suspending the last card finishes the deck as well, also without a rating before.
+    val justFinished = remember { rated != null }
+    val finished = studied > 0 || justFinished
     val undo: (@Composable () -> Unit)? = if (undoVisible.currentState || undoVisible.targetState) {
         {
             androidx.compose.animation.AnimatedVisibility(
@@ -726,8 +860,12 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
             ) {
                 // Keeps the last note while fading out.
                 val note = remember { mutableStateOf(rated) }.apply { if (rated != null) value = rated }.value
-                if (note != null) {
-                    // Material's compact button: undo arrow and the rating word in its colour.
+                if (note != null) BoxWithConstraints {
+                    val iconSize = 16.dp * undoScale
+                    val style = MaterialTheme.typography.labelSmall.let {
+                        it.copy(fontSize = it.fontSize * undoScale, letterSpacing = 0.sp)
+                    }
+                    // Material's compact button: undo arrow and the word of the note in its colour.
                     CompactButton(
                         onClick = { onUndo(note) },
                         icon = {
@@ -735,7 +873,7 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
                                 painterResource(R.drawable.ic_undo),
                                 contentDescription = stringResource(R.string.undo),
                                 tint = scheme.primary,
-                                modifier = Modifier.size(16.dp * undoScale),
+                                modifier = Modifier.size(iconSize),
                             )
                         },
                         colors = ButtonDefaults.filledTonalButtonColors(),
@@ -743,9 +881,9 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
                         Text(
                             note.text,
                             color = note.color,
-                            style = MaterialTheme.typography.labelSmall.let {
-                                it.copy(fontSize = it.fontSize * undoScale, letterSpacing = 0.sp)
-                            },
+                            style = style.copy(
+                                fontSize = fittingSize(listOf(note.text), style, this@BoxWithConstraints.maxWidth - iconSize - DONE_UNDO_PADDING),
+                            ),
                             maxLines = 1,
                         )
                     }
@@ -755,9 +893,9 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
     } else null
     EdgeButtonPage(stringResource(R.string.back_to_decks), onBack, below = undo) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (studied > 0) "✓" else "☕", color = c.good, fontSize = 20.sp * scale)
+            Text(if (finished) "✓" else "☕", color = c.good, fontSize = 20.sp * scale)
             Text(
-                if (studied > 0) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
+                if (finished) stringResource(R.string.done_title) else stringResource(R.string.nothing_due),
                 color = scheme.onSurface,
                 fontSize = 16.sp * scale,
                 // Titles and button labels in medium weight, other text normal (see AnkiTheme).

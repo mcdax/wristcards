@@ -17,6 +17,8 @@ internal enum class Tip(val key: String) {
     UNDO("undo"),
     /** Question side of the first study session: swipe from the left edge or press back to go back. */
     BACK("back"),
+    /** Question side after the tips above: long-press the card for its menu. */
+    MENU("menu"),
     /** Answer side with a zoomable image: tap it to enlarge, then the crown zooms. */
     ZOOM("zoom"),
     /** Answer side after the swipe tip: the rating buttons can be set up under Settings › Rating. */
@@ -63,6 +65,7 @@ internal object Tips {
         // The note goes away after a few seconds, the way back stays: undo first.
         undoShown && Tip.UNDO !in seen -> Tip.UNDO
         Tip.BACK !in seen -> Tip.BACK
+        Tip.MENU !in seen -> Tip.MENU
         else -> null
     }
 

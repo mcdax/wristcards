@@ -8,6 +8,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import anki.decks.DeckTreeNode
+import anki.scheduler.BuryOrSuspendCardsRequest
 import anki.scheduler.CardAnswer
 import anki.scheduler.QueuedCards
 import anki.sync.FullUploadOrDownloadRequest
@@ -19,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ankiweb.rsdroid.Backend
+import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.BackendFactory
 import net.ankiweb.rsdroid.exceptions.BackendInvalidInputException
 import java.io.File
@@ -32,7 +34,19 @@ data class ReviewCard(
     // Intervals for Again/Hard/Good/Easy, e.g. "<1m", "6m", "1d", "4d"
     val intervals: List<String>,
     val shownAtMillis: Long,
+    /** Anki's flag, 1 to 7 ([CardFlag]); 0 = none. */
+    val flag: Int = 0,
+    /** Whether the note has Anki's tag "marked". */
+    val marked: Boolean = false,
 )
+
+/** Takes a card out of the queue without rating it (Anki's own operations). */
+enum class Removal {
+    /** Until the next Anki day. */
+    BURY,
+    /** Until it is unsuspended in Anki. */
+    SUSPEND,
+}
 
 /** Result of a sync or sign-in. */
 sealed interface SyncResult {
@@ -120,8 +134,10 @@ class AnkiRepository private constructor(private val context: Context) {
     // for Wi-Fi and the media sync do not block studying.
     private val networkLock = Mutex()
 
-    // Undo step of the last rating; undo reverts exactly that one.
+    // Undo step of the last rating, bury or suspend; undo reverts exactly that one.
     private var lastAnswerStep = -1
+    // The card the last undo brought back, until something is done with it, see [answer].
+    private var restoredCard: Long? = null
 
     // Prepared display only, never stored scheduler states.
     // Read/write only under lock; keep small for the ARM32 watch.
@@ -553,6 +569,8 @@ class AnkiRepository private constructor(private val context: Context) {
             // Always fresh: no scheduled states/intervals from the preload buffer.
             intervals = backend.describeNextStates(queued.states),
             shownAtMillis = System.currentTimeMillis(),
+            flag = queued.card.flags and FLAG_BITS,
+            marked = isMarked(backend.getNote(queued.card.noteId).tagsList),
         )
     }
 
@@ -566,27 +584,70 @@ class AnkiRepository private constructor(private val context: Context) {
             else -> states.good
         }
         val now = System.currentTimeMillis()
-        backend.answerCard(
-            CardAnswer.newBuilder()
-                .setCardId(card.queued.card.id)
-                .setCurrentState(states.current)
-                .setNewState(newState)
-                .setRating(rating)
-                .setAnsweredAtMillis(now)
-                .setMillisecondsTaken((now - card.shownAtMillis).coerceAtMost(60_000).toInt())
-                .build()
-        )
+        val answer = CardAnswer.newBuilder()
+            .setCardId(card.queued.card.id)
+            .setCurrentState(states.current)
+            .setNewState(newState)
+            .setRating(rating)
+            .setAnsweredAtMillis(now)
+            .setMillisecondsTaken((now - card.shownAtMillis).coerceAtMost(60_000).toInt())
+            .build()
+        try {
+            backend.answerCard(answer)
+        } catch (e: BackendException) {
+            // The core only takes the card on top of its queue. A card brought back by undoing a bury or suspend is
+            // sorted in where it belongs, which can be further down. The refused answer changed nothing and dropped
+            // the queue, and without a queue the core takes any card.
+            if (card.queued.card.id != restoredCard) throw e
+            android.util.Log.i("AnkiPerf", "Restored card was not on top, answering again")
+            backend.answerCard(answer)
+        }
+        restoredCard = null
+        lastAnswerStep = backend.getUndoStatus().lastStep
+    }
+
+    /** Buries or suspends the card, as Anki's reviewer does. [undoAnswer] takes it back like a rating. */
+    suspend fun remove(card: ReviewCard, how: Removal) = io {
+        val id = card.queued.card.id
+        renderedCards.remove(id)
+        val mode = when (how) {
+            Removal.BURY -> BuryOrSuspendCardsRequest.Mode.BURY_USER
+            Removal.SUSPEND -> BuryOrSuspendCardsRequest.Mode.SUSPEND
+        }
+        backend.buryOrSuspendCards(listOf(id), emptyList(), mode)
+        restoredCard = null
         lastAnswerStep = backend.getUndoStatus().lastStep
     }
 
     /**
-     * Undo the last rating (Anki's own undo); then show the card again.
-     * Only if the last undoable action really is this rating.
+     * Sets the card's flag (0 removes it). It becomes the core's last undoable step, so the rating before it can no
+     * longer be undone here: that would take back the flag instead.
+     */
+    suspend fun setFlag(card: ReviewCard, flag: Int): ReviewCard = io {
+        lastAnswerStep = -1
+        renderedCards.remove(card.queued.card.id)
+        backend.setFlag(listOf(card.queued.card.id), flag)
+        card.copy(flag = flag)
+    }
+
+    /** Adds or removes the note's tag "marked", as Anki's "Mark note" does. For undo the same as [setFlag]. */
+    suspend fun setMarked(card: ReviewCard, marked: Boolean): ReviewCard = io {
+        lastAnswerStep = -1
+        renderedCards.remove(card.queued.card.id)
+        val note = listOf(card.queued.card.noteId)
+        if (marked) backend.addNoteTags(note, MARKED_TAG) else backend.removeNoteTags(note, MARKED_TAG)
+        card.copy(marked = marked)
+    }
+
+    /**
+     * Undo the last rating, bury or suspend (Anki's own undo); then show the card again.
+     * Only if the last undoable action really is that one.
      */
     suspend fun undoAnswer(cardId: Long): ReviewCard = io {
         check(lastAnswerStep >= 0 && backend.getUndoStatus().lastStep == lastAnswerStep) { "Nothing to undo" }
         backend.undo()
         lastAnswerStep = -1
+        restoredCard = cardId
         renderedCards.remove(cardId)
         build(
             QueuedCards.QueuedCard.newBuilder()
@@ -596,3 +657,12 @@ class AnkiRepository private constructor(private val context: Context) {
         )
     }
 }
+
+/** The part of a card's flags that is the color; the rest is reserved by Anki. */
+private const val FLAG_BITS = 0b111
+
+/** The tag behind "Mark note" in every Anki client. */
+internal const val MARKED_TAG = "marked"
+
+/** Whether a note with [tags] is marked; Anki ignores upper and lower case here. */
+internal fun isMarked(tags: List<String>) = tags.any { it.equals(MARKED_TAG, ignoreCase = true) }
