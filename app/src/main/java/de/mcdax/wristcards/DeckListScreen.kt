@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import androidx.compose.ui.text.AnnotatedString
@@ -109,6 +110,13 @@ internal fun DeckList(
     LaunchedEffect(confirmUpload, sync) {
         if (sync == SyncState.NeedsConfirmation) listState.animateScrollToItem(0)
     }
+    // The error message is a row of its own below the status, and the list holds on to its middle row when a row is
+    // added: at the top this pushed "Sync failed" out of the round display, and the next pull only scrolled back
+    // instead of syncing. A list that was at the top stays there; one scrolled further down is left alone.
+    val wasAtTop = remember(sync) { Snapshot.withoutReadObservation { !listState.canScrollBackward } }
+    LaunchedEffect(sync) {
+        if (sync is SyncState.Failed && wasAtTop) listState.scrollToItem(0)
+    }
     // Only re-sort when decks or settings change, not on every sync status or pull-down.
     val entries = remember(decks, settings) { arrangeDecks(decks, settings) }
     Box(Modifier.fillMaxSize()) {
@@ -157,7 +165,7 @@ internal fun DeckList(
         }
         if (sync is SyncState.Failed) {
             item {
-                ListText(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 3)
+                ListText(sync.message, color = c.textDim, fontSize = 11.sp, textAlign = TextAlign.Center)
             }
         }
         // Conflict: one side has to win, only on explicit request. Uploading needs a second confirmation.
@@ -281,14 +289,14 @@ private fun TransformingLazyColumnItemScope.DeckRow(
     FilledTonalButton(
         onClick = { onOpen(deck) },
         onLongClick = onLongPress, // long press opens DeckMenu
-        modifier = itemModifier(indent)
+        modifier = itemModifier()
             .fillMaxWidth()
             // Subdecks: indented, slightly darker and with an accent bar on the left so the hierarchy is clear.
             .padding(start = indent)
             // The first tip points at the first deck (TipOverlay).
             .then(if (tipTarget) Modifier.tipTarget(TipTargetKeys.DECK, onTap = { onOpen(deck) }, onLongPress = onLongPress) else Modifier)
             .heightIn(min = DECK_ROW_MIN_HEIGHT),
-        transformation = itemTransformation(indent),
+        transformation = itemTransformation(),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = if (sub) scheme.surfaceContainerLow else scheme.surfaceContainer,
             contentColor = scheme.onSurface,

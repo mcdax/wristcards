@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -376,8 +377,8 @@ private fun DeckPickScreen(decks: List<DeckTreeNode>) {
                     store.update { it.copy(hiddenDecks = it.hiddenDecks.toggle(deck.deckId)) }
                 },
                 colors = switchColors(),
-                modifier = itemModifier(indent).fillMaxWidth().padding(start = indent),
-                transformation = itemTransformation(indent),
+                modifier = itemModifier().fillMaxWidth().padding(start = indent),
+                transformation = itemTransformation(),
                 label = { Text(deck.name, maxLines = 2) },
             )
         }
@@ -402,7 +403,7 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     SettingsList {
-        item { Header(R.string.set_account) }
+        item { Header(R.string.set_account, spaceBelow = false) } // the status belongs to it
         item {
             val status = when (val a = account) {
                 is Account.SignedIn -> stringResource(R.string.account_signed_in_as, a.user, a.endpoint.ifEmpty { "AnkiWeb" })
@@ -418,7 +419,7 @@ private fun AccountScreen(repo: AnkiRepository, onDone: () -> Unit) {
                 password = it
             }
         }
-        error?.let { msg -> item { ListText(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 4) } }
+        error?.let { msg -> item { ListText(msg, color = c.again, fontSize = 12.sp, textAlign = TextAlign.Center) } }
         item {
             Button(
                 onClick = {
@@ -498,9 +499,12 @@ internal fun SettingsList(start: Int = 0, content: TransformingLazyColumnScope.(
 }
 
 @Composable
-internal fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
+internal fun TransformingLazyColumnItemScope.Header(@StringRes title: Int, spaceBelow: Boolean = true) {
     // Looks like Wear's ListHeader, but as a plain text item: only lines that would reach the round edge shrink
     // (ListHeader would shrink with the whole row width at the top of the page).
+    // No extra space around it on small round watches (below Wear's breakpoint of 225 dp): the first two rows then
+    // stand high enough to be readable as soon as the page opens, instead of the round edge cutting the second one.
+    val small = LocalConfiguration.current.let { it.isScreenRound && it.screenHeightDp < 225 }
     ListText(
         stringResource(title),
         color = LocalAnkiColors.current.text,
@@ -508,7 +512,8 @@ internal fun TransformingLazyColumnItemScope.Header(@StringRes title: Int) {
         textAlign = TextAlign.Center,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.semantics { heading() }.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 12.dp),
+        modifier = Modifier.semantics { heading() }
+            .padding(start = 14.dp, end = 14.dp, top = if (small) 0.dp else 16.dp, bottom = if (small || !spaceBelow) 0.dp else 12.dp),
     )
 }
 
@@ -592,12 +597,10 @@ private fun TransformingLazyColumnItemScope.Field(
     onChange: (String) -> Unit,
 ) {
     val c = LocalAnkiColors.current
-    // Only as small as the round edge requires: a shrunken field makes the value hard to read.
-    val corner = 15.dp
-    val t = itemTransformation(wearShrink = false, corner = corner)
-    val shape = RoundedCornerShape(corner)
+    val t = itemTransformation()
+    val shape = RoundedCornerShape(15.dp)
     // Label and field shrink together towards the round edge.
-    androidx.compose.foundation.layout.Column(itemModifier(wearShrink = false, corner = corner).fillMaxWidth().transformedContainer(t)) {
+    androidx.compose.foundation.layout.Column(itemModifier().fillMaxWidth().transformedContainer(t)) {
         Text(stringResource(label), color = c.textDim, fontSize = 11.sp, modifier = Modifier.transformedContent(t).padding(start = 12.dp, bottom = 2.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
