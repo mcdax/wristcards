@@ -9,6 +9,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | Layer | Files | Purpose |
 |---|---|---|
 | Data | `AnkiRepository.kt` | The only access to the core. All core calls are serialized via `lock` on `Dispatchers.IO`. Renders cards (with a small cache), rating, bury and suspend, undo, flag and mark, sync, sign-in, sign-out (deletes everything of the account; a marker file finishes it at the next start), deck list as `StateFlow`. |
+| | `UndoSteps.kt` | The one step undo may take back (the app's last rating, bury or suspend) and what ends it. No core access, covered by the JVM tests. |
 | | `SyncController.kt` | Starts syncs in the process scope (they survive an activity rebuild), holds `SyncState`. |
 | | `BackgroundSync.kt` | WorkManager: normal sync every 6 h and shortly after Anki's day rollover (no full sync, no media, not while the app is shown), then refreshes the complication; rollover planning as pure functions. |
 | | `CardText.kt` | HTML of a card page → `CardSide` made of `Block`s (text, image, IO image, audio). Pure functions. |
@@ -23,7 +24,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `WifiRelay.kt`, `WifiServer.kt` | "On the same Wi-Fi": the watch takes the place of relay and setup page. The one finds the Wi-Fi and reports the same events as `RelayClient`; the other is the small HTTP server, covered by the JVM tests. |
 | State | `SetupFlow.kt` | "Set up on phone" as a pure state machine (state, event → state, effects), covered by the JVM tests. |
 | | `PhoneSetup.kt` | Carries out its effects in the process scope and keeps the last accepted signed list. The secrets stay in memory. |
-| | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, bury and suspend, undo, flag and mark, errors. |
+| | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, bury and suspend, undo, flag and mark, errors; one write at a time. Gets the cards through `ReviewCards`, so the JVM tests run it without the core. |
 | UI | `MainActivity.kt` | Activity, touch interception for the right swipe (`dispatchTouchEvent`), constants of the swipe logic. |
 | | `Orientation.kt` | Orientation the activity requests, from "Lock orientation" and the system's auto-rotate. Pure function, covered by the JVM tests. |
 | | `AppNav.kt` | Startup (with error screen), navigation, connection to sync and deck list. |

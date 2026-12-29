@@ -58,8 +58,9 @@ These are binding.
   (watch empty) runs automatically.
 - Rating: saving the rating and removing the card run together in `NonCancellable`. If only the reload fails
   afterwards, the view shows "Try again", which only reloads and does not rate again.
-- Undo only reverts what its pill names: the app's own last rating, bury or suspend (`lastAnswerStep` against the core's
-  undo status). A flag or mark change moves the core's undo step, so it withdraws the pill.
+- Undo only reverts what its pill names: the app's own last rating, bury or suspend (`UndoSteps`, checked against the
+  core's undo status). A flag or mark change moves the core's undo step and a sync clears its history, so both withdraw
+  the pill. Undoing and loading the card again are separate, as with rating: if only the load fails, only that is repeated.
 - If an IOE mask is missing, show no image (otherwise the answer would be on the question).
 - File access (e.g. `mediaFile`) only on the IO dispatcher; audio files are already resolved during rendering.
 - The swipe logic (`dispatchTouchEvent`, `swipedRight`, `BACK_ZONE`, `RATE_LOCK_MS`, `PredictiveBackHandler` in

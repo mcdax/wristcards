@@ -11,6 +11,7 @@ import anki.scheduler.CardAnswer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,8 +26,23 @@ internal sealed interface ReviewError {
     data class LoadFailed(val message: String?) : ReviewError
 }
 
+/** What studying needs of the collection; [AnkiRepository], in the JVM tests a stand-in. */
+interface ReviewCards {
+    /** The step [undoAnswer] can take back at the moment, null = none. */
+    val undoStep: StateFlow<UndoStep?>
+    suspend fun selectDeck(deckId: Long)
+    suspend fun nextCard(): ReviewCard?
+    suspend fun cardById(cardId: Long): ReviewCard
+    suspend fun answer(card: ReviewCard, rating: CardAnswer.Rating): UndoStep
+    suspend fun remove(card: ReviewCard, how: Removal): UndoStep
+    suspend fun setFlag(card: ReviewCard, flag: Int): ReviewCard
+    suspend fun setMarked(card: ReviewCard, marked: Boolean): ReviewCard
+    suspend fun undoAnswer(step: UndoStep, cardId: Long)
+}
+
 /** What undo takes back: the last card that was rated, buried or suspended. */
 internal class UndoableStep(
+    val undo: UndoStep,
     val cardId: Long,
     /** null: it was rated. */
     val removal: Removal? = null,
@@ -44,7 +60,7 @@ internal class UndoableStep(
  */
 @Stable
 internal class ReviewSession(
-    private val repo: AnkiRepository,
+    private val repo: ReviewCards,
     private val deckId: Long?,
     private val previewCard: Long?,
     private val scope: CoroutineScope,
@@ -61,6 +77,9 @@ internal class ReviewSession(
     /** Rating, burying, suspending, reloading or undo is running; buttons are locked then. */
     var busy by mutableStateOf(false)
         private set
+    // A flag or mark is being saved. Not [busy], which would take the card off the screen and with it the place in
+    // the text. The two exclude each other: whatever writes next must start from the card as it is after that.
+    private var changing = false
     var error by mutableStateOf<ReviewError?>(null)
         private set
     /** Cards rated in this session, for the summary. */
@@ -74,14 +93,21 @@ internal class ReviewSession(
     /** Hint "Tap for the answer" for the very first reveals. */
     val showRevealHint get() = showsRevealHint(revealed, revealsSeen)
 
-    /** Loads the first (or after an error the next) card. */
+    // Choosing the deck writes to the collection, so only once: after a failed load, undo must still be possible.
+    private var deckSelected = false
+    // The card undo brought back, until it is on the screen.
+    private var restoring: Long? = null
+
+    /** Loads the first (or after an error the next) card, after undo the one it brought back. */
     suspend fun load() {
         error = null
         card = try {
-            if (previewCard != null) {
-                repo.cardById(previewCard)
+            val id = restoring ?: previewCard
+            if (id != null) {
+                repo.cardById(id).also { restoring = null }
             } else {
-                deckId?.let { repo.selectDeck(it) }
+                if (!deckSelected) deckId?.let { repo.selectDeck(it) }
+                deckSelected = true
                 repo.nextCard()
             }
         } catch (e: CancellationException) {
@@ -95,7 +121,15 @@ internal class ReviewSession(
     }
 
     fun retryLoad() {
-        scope.launch { load() }
+        if (busy || changing) return
+        busy = true
+        scope.launch {
+            try {
+                load()
+            } finally {
+                busy = false
+            }
+        }
     }
 
     /** Covers the answer again and returns to the question (back swipe on a revealed card). */
@@ -114,32 +148,37 @@ internal class ReviewSession(
 
     /**
      * Rates [current] with index [idx] (Again, Hard, Good, Easy). [onRated] only comes after the
-     * rating is saved (overlay, vibration), [onDeckDone] when nothing is due afterwards.
+     * rating is saved (overlay with undo, vibration), [onDeckDone] when nothing is due afterwards.
      */
-    fun rate(current: ReviewCard, idx: Int, onRated: () -> Unit, onDeckDone: () -> Unit) = nextAfter(
+    fun rate(current: ReviewCard, idx: Int, onRated: (UndoableStep) -> Unit, onDeckDone: () -> Unit) = nextAfter(
         failed = ReviewError.RateFailed,
         commit = { repo.answer(current, GRADES[idx]) },
         onSaved = {
             studied++
-            onRated()
+            onRated(UndoableStep(it, current.queued.card.id))
         },
         onDeckDone = onDeckDone,
     )
 
-    /** Buries or suspends [current] and goes on with the next card. [onRemoved] gets what undo needs. */
-    fun remove(current: ReviewCard, how: Removal, onRemoved: (UndoableStep) -> Unit, onDeckDone: () -> Unit) {
-        val step = UndoableStep(current.queued.card.id, how, revealed)
-        nextAfter(
+    /**
+     * Buries or suspends [current] and goes on with the next card. [onRemoved] gets what undo needs.
+     * Returns whether it was started, like all functions here that write: not while another one is still writing.
+     */
+    fun remove(current: ReviewCard, how: Removal, onRemoved: (UndoableStep) -> Unit, onDeckDone: () -> Unit): Boolean {
+        val side = revealed
+        return nextAfter(
             failed = ReviewError.ChangeFailed,
             commit = { repo.remove(current, how) },
-            onSaved = { onRemoved(step) },
+            onSaved = { onRemoved(UndoableStep(it, current.queued.card.id, how, side)) },
             onDeckDone = onDeckDone,
         )
     }
 
     /** Saves with [commit] what happens to the card shown and loads the next one. */
-    private fun nextAfter(failed: ReviewError, commit: suspend () -> Unit, onSaved: () -> Unit, onDeckDone: () -> Unit) {
-        if (busy) return
+    private fun nextAfter(
+        failed: ReviewError, commit: suspend () -> UndoStep, onSaved: (UndoStep) -> Unit, onDeckDone: () -> Unit,
+    ): Boolean {
+        if (busy || changing) return false
         busy = true
         // Set before starting: the swipe lock must already apply to the gesture that is rating right now.
         ratedAt = android.os.SystemClock.uptimeMillis()
@@ -149,11 +188,12 @@ internal class ReviewSession(
                 if (previewCard != null) return@launch
                 // The native write access is not cancellable. Commit and removal
                 // of the old card belong together, even if the view is closed.
-                try {
+                val step = try {
                     withContext(NonCancellable) {
-                        commit()
-                        card = null
-                        revealed = false
+                        commit().also {
+                            card = null
+                            revealed = false
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -162,7 +202,7 @@ internal class ReviewSession(
                     error = failed
                     return@launch
                 }
-                onSaved()
+                onSaved(step)
                 // It is saved now; if only reloading fails, only that is repeated.
                 try {
                     card = repo.nextCard()
@@ -180,6 +220,7 @@ internal class ReviewSession(
                 busy = false
             }
         }
+        return true
     }
 
     /** Sets the flag of [current] (0 removes it); the card stays where it is. */
@@ -189,46 +230,55 @@ internal class ReviewSession(
     fun setMarked(current: ReviewCard, marked: Boolean) =
         change(current, preview = { it.copy(marked = marked) }) { repo.setMarked(current, marked) }
 
-    /**
-     * Not [busy], which would take the card off the screen and with it the place in the text. A rating started in the
-     * meantime waits for the core and has replaced the card by then; the changed copy must not bring the old one back.
-     */
-    private fun change(current: ReviewCard, preview: (ReviewCard) -> ReviewCard, save: suspend () -> ReviewCard) {
-        if (busy) return
+    /** Saves a change to the card shown. Not from an outdated copy of it: that would bring back what has changed since. */
+    private fun change(current: ReviewCard, preview: (ReviewCard) -> ReviewCard, save: suspend () -> ReviewCard): Boolean {
+        if (busy || changing || current !== card) return false
+        changing = true
         scope.launch {
             try {
                 // A preview changes nothing in the collection.
-                val changed = if (previewCard != null) preview(current) else withContext(NonCancellable) { save() }
-                if (card === current) card = changed
+                card = if (previewCard != null) preview(current) else withContext(NonCancellable) { save() }
                 error = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w(TAG, "Card not changed", e)
                 error = ReviewError.ChangeFailed
+            } finally {
+                changing = false
             }
         }
+        return true
     }
 
     /** Reverts [step] and shows its card again, on the side it was on. */
-    fun undo(step: UndoableStep) {
-        if (busy) return
+    fun undo(step: UndoableStep): Boolean {
+        if (busy || changing) return false
         busy = true
         scope.launch {
             try {
-                card = withContext(NonCancellable) { repo.undoAnswer(step.cardId) }
+                try {
+                    withContext(NonCancellable) {
+                        repo.undoAnswer(step.undo, step.cardId)
+                        studied = step.studiedAfterUndo(studied)
+                        restoring = step.cardId
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w(TAG, "Undo failed", e)
+                    error = ReviewError.UndoFailed
+                    return@launch
+                }
+                // It is undone now; if only loading the card fails, only that is repeated. The side changes together
+                // with the card, or the card before it would show (and read out) its answer.
+                load()
                 revealed = step.revealed
-                studied = step.studiedAfterUndo(studied)
-                error = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.w(TAG, "Undo failed", e)
-                error = ReviewError.UndoFailed
             } finally {
                 busy = false
             }
         }
+        return true
     }
 }
 

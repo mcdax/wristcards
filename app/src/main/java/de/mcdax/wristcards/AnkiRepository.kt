@@ -80,7 +80,7 @@ enum class ConflictChoice {
  * Suspending core calls run serialized on Dispatchers.IO.
  * Initialization also happens on IO (app and complication).
  */
-class AnkiRepository private constructor(private val context: Context) {
+class AnkiRepository private constructor(private val context: Context) : ReviewCards {
     companion object {
         @Volatile private var instance: AnkiRepository? = null
 
@@ -134,8 +134,9 @@ class AnkiRepository private constructor(private val context: Context) {
     // for Wi-Fi and the media sync do not block studying.
     private val networkLock = Mutex()
 
-    // Undo step of the last rating, bury or suspend; undo reverts exactly that one.
-    private var lastAnswerStep = -1
+    // Undo reverts exactly the last rating, bury or suspend.
+    private val undoSteps = UndoSteps()
+    override val undoStep get() = undoSteps.current
     // The card the last undo brought back, until something is done with it, see [answer].
     private var restoredCard: Long? = null
 
@@ -143,7 +144,9 @@ class AnkiRepository private constructor(private val context: Context) {
     // Read/write only under lock; keep small for the ARM32 watch.
     private val renderedCards = linkedMapOf<Long, Pair<CardSide, CardSide>>()
     private var renderGeneration = 0L
+    /** Before a sync and whatever else replaces the collection's content: the core forgets its undo history then too. */
     private fun invalidateRenderedCards() {
+        undoSteps.drop()
         renderedCards.clear()
         renderGeneration++
     }
@@ -321,7 +324,6 @@ class AnkiRepository private constructor(private val context: Context) {
                 openCollection()
             }
             invalidateRenderedCards()
-            lastAnswerStep = -1
             _deckTree.value = emptyList()
             CardImages.trim()
             _accountState.value = credentials.account
@@ -520,15 +522,17 @@ class AnkiRepository private constructor(private val context: Context) {
     }
 
     /** Once when choosing a deck; writes the config, so not per card. */
-    suspend fun selectDeck(deckId: Long) = io { backend.setCurrentDeck(deckId) }
+    override suspend fun selectDeck(deckId: Long) {
+        io { backend.setCurrentDeck(deckId) }
+    }
 
-    suspend fun nextCard(): ReviewCard? = io {
+    override suspend fun nextCard(): ReviewCard? = io {
         val queued = backend.getQueuedCards(1, false).cardsList.firstOrNull() ?: return@io null
         build(queued)
     }
 
-    /** Only for emulator tests: show a specific card (adb ... --el card <id>). */
-    suspend fun cardById(cardId: Long): ReviewCard = io {
+    /** A specific card: the one undo brought back, in emulator tests any (adb ... --el card <id>). */
+    override suspend fun cardById(cardId: Long): ReviewCard = io {
         build(
             QueuedCards.QueuedCard.newBuilder()
                 .setCard(backend.getCard(cardId))
@@ -574,7 +578,7 @@ class AnkiRepository private constructor(private val context: Context) {
         )
     }
 
-    suspend fun answer(card: ReviewCard, rating: CardAnswer.Rating) = io {
+    override suspend fun answer(card: ReviewCard, rating: CardAnswer.Rating): UndoStep = io {
         renderedCards.remove(card.queued.card.id)
         val states = card.queued.states
         val newState = when (rating) {
@@ -603,11 +607,11 @@ class AnkiRepository private constructor(private val context: Context) {
             backend.answerCard(answer)
         }
         restoredCard = null
-        lastAnswerStep = backend.getUndoStatus().lastStep
+        undoSteps.record(backend.getUndoStatus().lastStep)
     }
 
     /** Buries or suspends the card, as Anki's reviewer does. [undoAnswer] takes it back like a rating. */
-    suspend fun remove(card: ReviewCard, how: Removal) = io {
+    override suspend fun remove(card: ReviewCard, how: Removal): UndoStep = io {
         val id = card.queued.card.id
         renderedCards.remove(id)
         val mode = when (how) {
@@ -616,23 +620,23 @@ class AnkiRepository private constructor(private val context: Context) {
         }
         backend.buryOrSuspendCards(listOf(id), emptyList(), mode)
         restoredCard = null
-        lastAnswerStep = backend.getUndoStatus().lastStep
+        undoSteps.record(backend.getUndoStatus().lastStep)
     }
 
     /**
      * Sets the card's flag (0 removes it). It becomes the core's last undoable step, so the rating before it can no
      * longer be undone here: that would take back the flag instead.
      */
-    suspend fun setFlag(card: ReviewCard, flag: Int): ReviewCard = io {
-        lastAnswerStep = -1
+    override suspend fun setFlag(card: ReviewCard, flag: Int): ReviewCard = io {
+        undoSteps.drop()
         renderedCards.remove(card.queued.card.id)
         backend.setFlag(listOf(card.queued.card.id), flag)
         card.copy(flag = flag)
     }
 
     /** Adds or removes the note's tag "marked", as Anki's "Mark note" does. For undo the same as [setFlag]. */
-    suspend fun setMarked(card: ReviewCard, marked: Boolean): ReviewCard = io {
-        lastAnswerStep = -1
+    override suspend fun setMarked(card: ReviewCard, marked: Boolean): ReviewCard = io {
+        undoSteps.drop()
         renderedCards.remove(card.queued.card.id)
         val note = listOf(card.queued.card.noteId)
         if (marked) backend.addNoteTags(note, MARKED_TAG) else backend.removeNoteTags(note, MARKED_TAG)
@@ -640,21 +644,14 @@ class AnkiRepository private constructor(private val context: Context) {
     }
 
     /**
-     * Undo the last rating, bury or suspend (Anki's own undo); then show the card again.
-     * Only if the last undoable action really is that one.
+     * Undoes [step], the last rating, bury or suspend (Anki's own undo), which was done to the card [cardId].
+     * Only if the last undoable action really is that one. [cardById] then loads the card.
      */
-    suspend fun undoAnswer(cardId: Long): ReviewCard = io {
-        check(lastAnswerStep >= 0 && backend.getUndoStatus().lastStep == lastAnswerStep) { "Nothing to undo" }
-        backend.undo()
-        lastAnswerStep = -1
+    override suspend fun undoAnswer(step: UndoStep, cardId: Long) = io {
+        undoSteps.undo(step, backend.getUndoStatus().lastStep) { backend.undo() }
         restoredCard = cardId
         renderedCards.remove(cardId)
-        build(
-            QueuedCards.QueuedCard.newBuilder()
-                .setCard(backend.getCard(cardId))
-                .setStates(backend.getSchedulingStates(cardId))
-                .build()
-        )
+        Unit
     }
 }
 

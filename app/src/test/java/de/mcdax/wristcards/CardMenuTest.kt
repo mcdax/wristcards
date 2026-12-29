@@ -77,14 +77,16 @@ class CardMenuTest {
         assertFalse(isMarked(listOf("marked::later", "unmarked")))
     }
 
+    private fun undoable(removal: Removal? = null, revealed: Boolean = true) = UndoableStep(UndoStep(1), 1, removal, revealed)
+
     @Test fun `undoing counts back only a rating`() {
-        assertEquals(4, UndoableStep(1).studiedAfterUndo(5))
-        assertEquals(0, UndoableStep(1).studiedAfterUndo(0))
-        for (how in Removal.entries) assertEquals(5, UndoableStep(1, how, revealed = false).studiedAfterUndo(5))
+        assertEquals(4, undoable().studiedAfterUndo(5))
+        assertEquals(0, undoable().studiedAfterUndo(0))
+        for (how in Removal.entries) assertEquals(5, undoable(how, revealed = false).studiedAfterUndo(5))
     }
 
     @Test fun `undoing a rating shows the answer again`() {
-        assertTrue(UndoableStep(1).revealed)
+        assertTrue(undoable().revealed)
     }
 
     @Test fun `the note after a rating stays inside a round display`() {

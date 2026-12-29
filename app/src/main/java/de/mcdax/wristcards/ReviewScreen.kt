@@ -79,6 +79,7 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 import anki.scheduler.CardAnswer
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -151,6 +152,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             kotlinx.coroutines.delay(settings.ratedNoteSeconds * 1000L)
             ratedNote = null
         }
+    }
+    // Or as soon as its step can no longer be undone, e.g. because a sync has started.
+    LaunchedEffect(ratedNote) {
+        val note = ratedNote ?: return@LaunchedEffect
+        repo.undoStep.first { it !== note.step.undo }
+        ratedNote = null
     }
     // At the latest when the next card's answer is shown: undo then refers to a card no longer in view.
     LaunchedEffect(session.revealed) {
@@ -245,11 +252,9 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     }
     fun rate(current: ReviewCard, idx: Int) = session.rate(
         current, idx,
-        onRated = {
+        onRated = { step ->
             if (settings.ratedNoteSeconds > 0) {
-                ratedNote = RatedNote(
-                    ratedLabels[idx], listOf(c.again, c.hard, c.good, c.easy)[idx], UndoableStep(current.queued.card.id),
-                )
+                ratedNote = RatedNote(ratedLabels[idx], listOf(c.again, c.hard, c.good, c.easy)[idx], step)
             }
             if (settings.vibrateOnRate) vibrate(context, android.os.VibrationEffect.EFFECT_TICK)
         },
@@ -258,30 +263,33 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
 
     /** Buries or suspends from the card menu, with the same note as after a rating. */
     fun remove(current: ReviewCard, how: Removal) {
-        menuOpenedBy = null
-        debugLog(TAG) { "result $how" }
-        session.remove(
+        val started = session.remove(
             current, how,
             onRemoved = { step ->
                 if (settings.ratedNoteSeconds > 0) ratedNote = RatedNote(removedLabels[how.ordinal], removedColor, step)
             },
             onDeckDone = ::deckDone,
         )
+        // While the change before is still being saved, the menu stays open and the tap does nothing.
+        if (!started) return
+        menuOpenedBy = null
+        debugLog(TAG) { "result $how" }
     }
 
     // Flag and mark are the core's last step from then on. The note's undo would take them back instead of what the
     // note names, so it goes.
     fun setFlag(current: ReviewCard, flag: Int) {
+        if (flag != current.flag) {
+            if (!session.setFlag(current, flag)) return
+            ratedNote = null
+            debugLog(TAG) { "result flag $flag" }
+        }
         menuOpenedBy = null
-        if (flag == current.flag) return
-        ratedNote = null
-        debugLog(TAG) { "result flag $flag" }
-        session.setFlag(current, flag)
     }
     fun setMarked(current: ReviewCard, marked: Boolean) {
+        if (!session.setMarked(current, marked)) return
         ratedNote = null
         debugLog(TAG) { "result marked $marked" }
-        session.setMarked(current, marked)
     }
 
     /** Rates by a gesture on the card: swipe or double tap. */
@@ -305,8 +313,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     }
 
     fun undo(note: RatedNote) {
-        ratedNote = null
-        session.undo(note.step)
+        // Only the note that is there now, not one that is fading out.
+        if (ratedNote === note && session.undo(note.step)) ratedNote = null
     }
 
     fun revealByTap() {
@@ -865,9 +873,13 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
                     val style = MaterialTheme.typography.labelSmall.let {
                         it.copy(fontSize = it.fontSize * undoScale, letterSpacing = 0.sp)
                     }
-                    // Material's compact button: undo arrow and the word of the note in its colour.
+                    // Material's compact button: undo arrow and the word of the note in its colour. While fading out
+                    // it is only a picture of itself.
+                    val container = ButtonDefaults.filledTonalButtonColors().containerColor
                     CompactButton(
                         onClick = { onUndo(note) },
+                        enabled = rated != null,
+                        modifier = if (rated != null) Modifier else Modifier.clearAndSetSemantics { },
                         icon = {
                             Icon(
                                 painterResource(R.drawable.ic_undo),
@@ -876,7 +888,7 @@ private fun DoneNote(deckName: String, studied: Int, onBack: () -> Unit, rated: 
                                 modifier = Modifier.size(iconSize),
                             )
                         },
-                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        colors = ButtonDefaults.filledTonalButtonColors(disabledContainerColor = container),
                     ) {
                         Text(
                             note.text,
