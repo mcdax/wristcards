@@ -318,8 +318,9 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
 
             SettingsPage.DECKS -> {
                 item { Toggle(R.string.set_legend, s.showLegend) { v -> store.update { it.copy(showLegend = v) } } }
-                item { Toggle(R.string.set_confirm_exit, s.confirmExit, R.string.set_confirm_exit_hint) { v -> store.update { it.copy(confirmExit = v) } } }
                 item { Toggle(R.string.set_hide_empty, s.hideEmptyDecks) { v -> store.update { it.copy(hideEmptyDecks = v) } } }
+                // Not second: with its hint it is the tallest row, and the round edge would cut it as the page opens.
+                item { Toggle(R.string.set_confirm_exit, s.confirmExit, R.string.set_confirm_exit_hint) { v -> store.update { it.copy(confirmExit = v) } } }
                 item {
                     // New default: individually toggled decks follow the default again.
                     Toggle(R.string.set_collapse, s.collapseSubdecks) { v -> store.update { it.copy(collapseSubdecks = v, toggledDecks = emptySet()) } }
@@ -512,8 +513,9 @@ internal fun TransformingLazyColumnItemScope.Header(@StringRes title: Int, space
         textAlign = TextAlign.Center,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.semantics { heading() }
-            .padding(start = 14.dp, end = 14.dp, top = if (small) 0.dp else 16.dp, bottom = if (small || !spaceBelow) 0.dp else 12.dp),
+        modifier = Modifier
+            .padding(start = 14.dp, end = 14.dp, top = if (small) 0.dp else 16.dp, bottom = if (small || !spaceBelow) 0.dp else 12.dp)
+            .semantics { heading() },
     )
 }
 
