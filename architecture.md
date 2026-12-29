@@ -8,7 +8,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 
 | Layer | Files | Purpose |
 |---|---|---|
-| Data | `AnkiRepository.kt` | The only access to the core. All core calls are serialized via `lock` on `Dispatchers.IO`. Renders cards (with a small cache), rating, undo, sync, sign-in, sign-out (deletes everything of the account; a marker file finishes it at the next start), deck list as `StateFlow`. |
+| Data | `AnkiRepository.kt` | The only access to the core. All core calls are serialized via `lock` on `Dispatchers.IO`. Renders cards (with a small cache), rating, bury and suspend, undo, flag and mark, sync, sign-in, sign-out (deletes everything of the account; a marker file finishes it at the next start), deck list as `StateFlow`. |
 | | `SyncController.kt` | Starts syncs in the process scope (they survive an activity rebuild), holds `SyncState`. |
 | | `BackgroundSync.kt` | WorkManager: normal sync every 6 h and shortly after Anki's day rollover (no full sync, no media, not while the app is shown), then refreshes the complication; rollover planning as pure functions. |
 | | `CardText.kt` | HTML of a card page → `CardSide` made of `Block`s (text, image, IO image, audio). Pure functions. |
@@ -23,19 +23,20 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `WifiRelay.kt`, `WifiServer.kt` | "On the same Wi-Fi": the watch takes the place of relay and setup page. The one finds the Wi-Fi and reports the same events as `RelayClient`; the other is the small HTTP server, covered by the JVM tests. |
 | State | `SetupFlow.kt` | "Set up on phone" as a pure state machine (state, event → state, effects), covered by the JVM tests. |
 | | `PhoneSetup.kt` | Carries out its effects in the process scope and keeps the last accepted signed list. The secrets stay in memory. |
-| | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, undo, errors. |
+| | `ReviewSession.kt` | Study flow of a deck without UI: card, revealed, rate, bury and suspend, undo, flag and mark, errors. |
 | UI | `MainActivity.kt` | Activity, touch interception for the right swipe (`dispatchTouchEvent`), constants of the swipe logic. |
 | | `Orientation.kt` | Orientation the activity requests, from "Lock orientation" and the system's auto-rotate. Pure function, covered by the JVM tests. |
 | | `AppNav.kt` | Startup (with error screen), navigation, connection to sync and deck list. |
 | | `DeckListScreen.kt`, `DeckListPrefs.kt` | Deck list, legend, conflict prompt; filtering/pinning/collapsing. |
-| | `ReviewScreen.kt` | Study view: gestures (swipe, double tap), overlay with undo, done screen. |
+| | `ReviewScreen.kt` | Study view: gestures (swipe, double tap, long press), overlay with undo, done screen. |
+| | `CardMenu.kt` | The card's menu (long press): flag with its ring of colors, mark, bury, suspend; its layout per display size (pure functions, covered by the JVM tests) and the long press on a card (`cardLongPress`). |
 | | `GradeBar.kt` | Rating buttons: what both styles have in common (`GradeSpec`, `GradeGeometry`), the geometry of the bar (ring segments on a round display, a row on others), drawing, taps (`gradeBarTaps`, on the container so scrolling and swiping still start there; in the invisible room around the buttons the card's own controls come first), screen reader nodes. |
 | | `RoundButtons.kt` | The other style, separate round buttons: their geometry, and `fitRoundButtons`, the only place that limits size and distance to the edge to what the display has room for. |
 | | `GradeBarSettings.kt` | The rating buttons' settings pages (which buttons in which order, style, what is written on them, how far the bar's colour fades inwards, and per style height or size, distance to the edge, tap area and transparency) with the real buttons as a live preview. |
 | | `CardBlocks.kt` | Rendering of the blocks (text, images, zoom, audio button, hint). |
 | | `RubyText.kt` | Text with readings above it (ruby, furigana): makes room for them and draws them. |
 | | `Tips.kt` | Intro mode: which one-time tip shows on which screen visit, which gestures a tip lets through, where its text goes. Pure functions, covered by the JVM tests. |
-| | `TipOverlay.kt` | Intro mode on screen: seen tips (`TipStore`, in the UI hints next to the reveal counter), targets measured from the layout (`tipTarget`), the overlay (`TipHost`: blur/scrim, ring, text, touch handling) and the six tips. |
+| | `TipOverlay.kt` | Intro mode on screen: seen tips (`TipStore`, in the UI hints next to the reveal counter), targets measured from the layout (`tipTarget`), the overlay (`TipHost`: blur/scrim, ring, text, touch handling) and the tips. |
 | | `SettingsScreen.kt`, `CommonUi.kt`, `RoundList.kt`, `Theme.kt` | Settings pages, shared building blocks, round scrolling lists, colors. |
 | | `PhoneSetupScreen.kt`, `QrCode.kt` | "Set up on phone": code, confirmation, problems; the QR code's modules and its place on the display (pure functions, covered by the JVM tests). |
 | | `FlatTransformation.kt`, `ScrollBar.kt` | Lists without edge effects and a straight scroll bar on displays that are not round. |
