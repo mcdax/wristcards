@@ -25,7 +25,8 @@ and fading, and the edge cuts it off there. So three rules of their own apply to
 - Near the edge (ROWS_EDGE) the plain surface of a row may be cut, but still no text, anywhere in the band.
 - When the page opens, before any scrolling, text must be whole in a larger band (OPENING_BAND, normal font size only):
   this is what a reviewer sees first. Only a row that is just coming into view, beyond that band, may be cut.
-- Every text of the list must be completely inside the display at some scroll position, the first and last too.
+- Every text of the list must be completely inside the display at some scroll position. "ends" names the first and the
+  last text of the page: they must have been on screen, so a list that cannot be scrolled to its end fails.
 Failing frames are saved with the offending pixels in red.
 """
 import difflib
@@ -36,6 +37,7 @@ import os
 import re
 import sys
 import time
+from collections import Counter
 
 from PIL import Image
 
@@ -57,9 +59,9 @@ def settings_page(name, page, steps=(), **more):
     return {"name": f"settings {name}", "route": f"settings/page/{page}", "steps": list(steps), **more}
 
 
-def settings_list(name, page, steps=()):
-    """A settings page that is a list of rows."""
-    return settings_page(name, page, steps, rows=True)
+def settings_list(name, page, first, last, steps=()):
+    """A settings page that is a list of rows, with its first and last text."""
+    return settings_page(name, page, steps, rows=True, ends=(first, last))
 
 
 def round_settings(name, page, extras="", at_edge=False, **more):
@@ -74,7 +76,7 @@ def round_answer(name, extras="", at_edge=False):
 
 
 SCREENS = [
-    {"name": "sign in", "signed_out": True, "rows": True, "steps": [["tap_text", "^Sign in( on watch)?$"]]},
+    {"name": "sign in", "signed_out": True, "rows": True, "ends": ("Server & account", "Sign in"), "steps": [["tap_text", "^Sign in( on watch)?$"]]},
     {"name": "welcome", "signed_out": True, "steps": [], "shows": r"^Set up on phone$"},
     # "Set up on phone": single states without a network (app/src/debug).
     *({"name": f"setup {state}", "signed_out": True, "extras": f"--es setup {state}",
@@ -82,26 +84,26 @@ SCREENS = [
       for state, shows in (("qr", r"^Waiting for your phone"), ("confirm", r"^Sign in\?$"), ("confirm-long", r"^Sign in\?$"),
                            ("expired", r"^The code has expired$"),
                            ("qr-wifi", r"On the same Wi-Fi$"), ("no-wifi", r"^No Wi-Fi found"), ("offline", r"^No connection$"))),
-    {"name": "deck list", "rows": True, "steps": []},
-    {"name": "sync conflict", "rows": True, "extras": "--ez conflict true", "steps": []},
-    {"name": "settings", "rows": True, "steps": TO_SETTINGS},
-    settings_list("cards", "CARDS"),
-    settings_list("text size", "CARDS", [["tap_text", "^Card text size$"]]),
-    settings_list("rating", "RATING"),
-    settings_list("rating buttons", "BUTTONS"),
+    {"name": "deck list", "rows": True, "ends": ("↻ Sync", "⚙ Settings"), "steps": []},
+    {"name": "sync conflict", "rows": True, "ends": ("⚠ Sync paused", "⚙ Settings"), "extras": "--ez conflict true", "steps": []},
+    {"name": "settings", "rows": True, "ends": ("Settings", "Show tips again"), "steps": TO_SETTINGS},
+    settings_list("cards", "CARDS", "Cards", "Lock orientation"),
+    settings_list("text size", "CARDS", "Card text size", "Large", [["tap_text", "^Card text size$"]]),
+    settings_list("rating", "RATING", "Rating", "Vibrate when deck is finished"),
+    settings_list("rating buttons", "BUTTONS", "Answer buttons", "All off"),
     settings_page("button height", "HEIGHT"),
     settings_page("tap area", "TAPAREA", extras="--ei barHeight 46 --ei tapExtra 24"),
-    settings_list("sound", "SOUND"),
-    settings_list("sync", "SYNC"),
-    settings_list("account", "SYNC", [["tap_text", "^Server & account$"]]),
-    settings_list("deck list", "DECKS"),
+    settings_list("sound", "SOUND", "Sound", "Only on tap"),
+    settings_list("sync", "SYNC", "Sync", "Keeps the watch face up to date"),
+    settings_list("account", "SYNC", "Server & account", "Sign out", [["tap_text", "^Server & account$"]]),
+    settings_list("deck list", "DECKS", "Deck list", "Long-press a deck to pin or hide it."),
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
     # The round buttons, also where they touch the edge (the largest always do), and their drawn tap area.
     # Opens at the chosen row, so its title is above the display ("from_top" scrolls there after the opening state).
-    round_settings("button style", "STYLE", rows=True, from_top=True),
-    round_settings("button labels", "LABELS", rows=True),
+    round_settings("button style", "STYLE", rows=True, ends=("Button style", "Round buttons"), from_top=True),
+    round_settings("button labels", "LABELS", rows=True, ends=("Button labels", "Colors only")),
     round_settings("round button size", "ROUNDSIZE", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
     round_settings("round button distance", "ROUNDDISTANCE", "--ei roundDistance 0", at_edge=True),
     round_settings("round tap area", "ROUNDTAPAREA", "--ei roundSize 60 --ei roundDistance 0 --ei roundTapExtra 24", at_edge=True),
@@ -133,8 +135,11 @@ MARGIN = 0.01        # fraction of the radius
 BAND = 0.6           # rows checked: |y - centre| <= BAND * radius
 ROWS_EDGE = 0.4      # lists: a row's surface may be cut where |y - centre| > ROWS_EDGE * radius
 OPENING_BAND = 0.75  # lists: like BAND, for the state right after opening
-ROW_SURFACE = 48     # lists: the rows' surface is at most this bright (0x22), their text much brighter, also faded
+ROW_SURFACE = 48     # lists: the plain surface of a row is at most this bright (0x22), except in a signal colour
+ROW_SHADE = 10       # lists: max difference to the row's plain surface; more is text, also a dim or faded one
 BOUNDS_SLACK = 0.05  # lists: how far a readable text's bounds, larger than its letters, may reach out of the display
+WORD_SPACE = 0.05    # lists: the space between two words at most, fraction of the radius
+LINE_SLACK = 28      # lists: px by which the space above and below a centred text may differ (a line has at least 32)
 TOLERANCE = 28       # max channel difference that still counts as background (JPEG-free PNG, so only AA noise)
 BAR_HALF_ANGLE = 63  # the rating bar's reach to each side of the lowest point (GRADE_ARC_HALF), and its smoothed end
 # The same for grey pixels below the band: card text scrolls out through the edge under the round buttons there, faded.
@@ -169,17 +174,38 @@ def surface(px, x, y, cx, cy, radius, bg):
     return all(min(a, b) - TOLERANCE <= c <= max(a, b) + TOLERANCE for c, a, b in zip(px[x, y], inner, bg))
 
 
-def row_surface(px, x, y, cx, cy, radius, bg):
-    """Whether the pixel at the display's edge only continues the plain surface of a list's row: dark, or for a row in
-    a signal colour the same colour all the way at PLAIN further in (or between that and the background: the smoothed
-    edge). The strokes of a letter are thinner than that."""
+def row_shades(img, bg):
+    """For each line of pixels the plain surface of the list's row there: the most common colour apart from the
+    background, if it is dark and wide enough; None between the rows and beside plain texts."""
+    w, h = img.size
+    c = (w - 1) / 2
+    data = list(img.getdata())
+    shades = []
+    for y in range(h):
+        half = int(math.sqrt(max(0, (w / 2) ** 2 - (y - c) ** 2)))
+        line = Counter(data[y * w + w // 2 - half:y * w + w // 2 + half])
+        line.pop(bg, None)
+        color, n = line.most_common(1)[0] if line else (bg, 0)
+        shades.append(color if n >= half / 4 and max(color) <= ROW_SURFACE else None)
+    return shades
+
+
+def plain(p, shade, bg, slack=ROW_SHADE):
+    """Whether the pixel has the colour of the surface, of the background, or one between them (a smoothed edge)."""
+    return all(min(a, b) - slack <= c <= max(a, b) + slack for c, a, b in zip(p, shade or bg, bg))
+
+
+def row_surface(px, x, y, cx, cy, radius, bg, shade):
+    """Whether the pixel at the display's edge only continues the plain surface of a list's row ([row_shades]), or for
+    a row in a signal colour the same colour all the way at PLAIN further in (or between that and the background: the
+    smoothed edge). The strokes of a letter are thinner than that."""
     p = px[x, y]
-    if max(p) <= ROW_SURFACE:
+    if plain(p, shade, bg):
         return True
     near, *further = [px[round(cx + (x - cx) * f), round(cy + (y - cy) * f)]
                       for f in (at * radius / math.hypot(x - cx, y - cy) for at in PLAIN)]
-    return all(abs(a - b) <= TOLERANCE for other in further for a, b in zip(near, other)) \
-        and all(min(a, b) - TOLERANCE <= c <= max(a, b) + TOLERANCE for c, a, b in zip(p, near, bg))
+    return max(near) > ROW_SURFACE and all(abs(a - b) <= TOLERANCE for other in further for a, b in zip(near, other)) \
+        and plain(p, near, bg, TOLERANCE)
 
 
 def outside(img, round_buttons=False, at_edge=False, rows=False, opening=False):
@@ -193,6 +219,7 @@ def outside(img, round_buttons=False, at_edge=False, rows=False, opening=False):
     cx, cy, r = (w - 1) / 2, (h - 1) / 2, min(w, h) / 2 * (1 - MARGIN)
     bg = background(img)
     px = img.load()
+    shades = row_shades(img, bg) if rows else None
     bad = []
     for y in range(h):
         dy = y - cy
@@ -205,7 +232,7 @@ def outside(img, round_buttons=False, at_edge=False, rows=False, opening=False):
         xs = [x for x in range(w) if abs(x - cx) > half]
         for x in xs:
             p = px[x, y]
-            if surface_may_be_cut and row_surface(px, x, y, cx, cy, min(w, h) / 2, bg):
+            if surface_may_be_cut and row_surface(px, x, y, cx, cy, min(w, h) / 2, bg, shades[y]):
                 continue
             faded_text = round_buttons and dy > BAND * r and max(p) - min(p) <= GREY
             tolerance = FADED_TOLERANCE if faded_text else TOLERANCE
@@ -216,13 +243,15 @@ def outside(img, round_buttons=False, at_edge=False, rows=False, opening=False):
 
 
 def list_texts(xml):
-    """The texts inside the scrolling list of a UI dump, from top to bottom: (text, bounds as x1, y1, x2, y2)."""
+    """The texts inside the scrolling list of a UI dump, from top to bottom: (text, bounds as x1, y1, x2, y2). For a
+    text field the bounds of its content, a node of its own without text: the field itself includes its surface."""
     found = []
 
     def walk(node, in_list):
         in_list = in_list or node.get("scrollable") == "true"
         if in_list and node.get("text"):
-            found.append((node.get("text"), tuple(map(int, re.findall(r"-?\d+", node.get("bounds"))))))
+            box = node[0] if node.get("class") == "android.widget.EditText" and len(node) else node
+            found.append((node.get("text"), tuple(map(int, re.findall(r"-?\d+", box.get("bounds"))))))
         for child in node:
             walk(child, in_list)
 
@@ -230,25 +259,33 @@ def list_texts(xml):
     return found
 
 
-def cut_text(img):
-    """The rows' text pixels on and beyond the edge of the (shrunk) display circle, anywhere on the screen."""
+def text_pixels(img):
+    """Everything in the lists that is not plain (text, but also a switch or a surface in a signal colour), as
+    (x, y, distance from the centre as a fraction of the radius)."""
     img = img.convert("RGB")
     w, h = img.size
-    c, r = (w - 1) / 2, w / 2 * (1 - MARGIN)
-    px = img.load()
-    return [(x, y) for y in range(h) for x in range(w)
-            if (x - c) ** 2 + (y - c) ** 2 > r * r and max(px[x, y]) > ROW_SURFACE]
+    c, bg = (w - 1) / 2, background(img)
+    shades = row_shades(img, bg)
+    return [(i % w, i // w, math.hypot(i % w - c, i // w - c) / (w / 2)) for i, p in enumerate(img.getdata())
+            if p != bg and not plain(p, shades[i // w], bg)]
 
 
-def readable(bounds, size, cut):
-    """Whether a text with these bounds is completely inside the display: not cut off at the top or bottom, no pixel of
-    it in [cut_text], and no corner of its bounds outside the circle: a whole word out there would leave no pixel on
-    the edge. A centred text always would, and its bounds can be much wider than its lines, so its corners don't count."""
+def readable(bounds, size, drawn):
+    """Whether a text with these bounds is completely inside the display, judged by what is drawn of it ([text_pixels]).
+    None of it may touch the edge. A word completely beyond the edge leaves no pixel there, so also:
+    no corner of the bounds may be outside the circle. A centred text's bounds can be much wider than its lines, so
+    there instead no word may end so close to the edge that another one could follow it unseen, and the space above
+    and below the lines must be the same (else the first or last one is missing)."""
     x1, y1, x2, y2 = bounds
-    if min(x2 - x1, y2 - y1) <= 0 or y1 <= 0 or y2 >= size or any(x1 <= x <= x2 and y1 <= y <= y2 for x, y in cut):
+    if min(x2 - x1, y2 - y1) <= 0 or y1 <= 0 or y2 >= size:
         return False
-    c, limit = size / 2, size / 2 * (1 + BOUNDS_SLACK)
-    return abs((x1 + x2) / 2 - c) <= 2 or all(math.hypot(x - c, y - c) <= limit for x in (x1, x2) for y in (y1, y2))
+    own = [(y, d) for x, y, d in drawn if x1 <= x <= x2 and y1 <= y <= y2]
+    c, furthest = size / 2, max((d for _, d in own), default=2)
+    if abs((x1 + x2) / 2 - c) <= 2:
+        above, below = own and own[0][0] - y1, own and y2 - own[-1][0]
+        return furthest <= 1 - WORD_SPACE and abs(above - below) <= LINE_SLACK
+    limit = size / 2 * (1 + BOUNDS_SLACK)
+    return furthest <= 1 - MARGIN and all(math.hypot(x - c, y - c) <= limit for x in (x1, x2) for y in (y1, y2))
 
 
 class Rows:
@@ -259,7 +296,7 @@ class Rows:
         self.previous = []   # those of them on the previous frame
         self.covered = []    # those that vanished in the lower half: something covers them (the round buttons)
 
-    def add(self, found, size, cut):
+    def add(self, found, size, drawn):
         """The texts of the next frame ([list_texts]). What is in the same order as on the previous frame is the same
         text; that tells equal ones (e.g. the same card counts of two decks) apart. A new one that was covered before
         is the same text too; what vanished in the upper half has left the display for good."""
@@ -275,13 +312,16 @@ class Rows:
                 entries[i] = self.covered.pop(back) if back is not None else [text, False, 0]
                 if back is None:
                     self.all.append(entries[i])
-            entries[i][1] |= readable(bounds, size, cut)
+            entries[i][1] |= readable(bounds, size, drawn)
             entries[i][2] = (bounds[1] + bounds[3]) / 2
         self.covered += [entry for entry in self.previous if id(entry) not in here and entry[2] > size / 2]
         self.previous = entries
 
     def never_readable(self):
         return [entry[0] for entry in self.all if not entry[1]]
+
+    def never_seen(self, ends):
+        return [text for text in ends if all(entry[0] != text for entry in self.all)]
 
 
 def mark(img, bad, band=BAND):
@@ -353,7 +393,7 @@ def main():
                                   rows is not None, opening)
                     checked += 1
                     if rows is not None:
-                        rows.add(list_texts(screens.ui_dump()), size, cut_text(img))
+                        rows.add(list_texts(screens.ui_dump()), size, text_pixels(img))
                     if len(bad) >= MIN_PIXELS:
                         worst = max(worst, len(bad))
                         name = f"round-fail-{screens.slug(display['name'])}-{screens.slug(screen['name'])}-{frame:02d}.png"
@@ -370,6 +410,10 @@ def main():
                 if rows is not None and not rows.all:
                     failures.append(f"{label}: no list on screen")
                     worst = 1
+                missing = rows.never_seen(screen["ends"]) if rows is not None and rows.all else []
+                if missing:
+                    worst = max(worst, 1)
+                    failures.append(f"{label}: never on screen, first or last of the list: {missing}")
                 if hidden:
                     worst = max(worst, 1)
                     failures.append(f"{label}: never completely inside the display: {hidden}")
