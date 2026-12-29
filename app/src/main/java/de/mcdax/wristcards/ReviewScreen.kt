@@ -518,12 +518,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val pressedGrade = rememberPressedGrade()
     val barHeight = gradeBarClearance(gradeBar)
     // Without buttons the answer keeps the same margin at the bottom as at the top.
-    // On an upright display the fade covers the full width right above the bar, so the last line has to end above it.
-    val answerBottom = when {
-        gradeBar.count == 0 -> topMargin
-        gradeBar.round -> barHeight + GRADE_BAR_GAP
-        else -> gradeBarFade(gradeBar).top.dp
-    }
+    val answerBottom = if (gradeBar.count == 0) topMargin else barHeight + GRADE_BAR_GAP
     val gradeActions = if (settings.gradeButtons.isEmpty()) Grade.entries.map { it to stringResource(it.label) } else emptyList()
     // With an interaction source of its own the ripple is set up along with the question. Otherwise that happens on the
     // first touch of every card and delays that tap on a slow device.
@@ -636,7 +631,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 .padding(horizontal = sideMargin)
                 // Short text centered, longer text starts at the top and scrolls. Question and answer both sit in
                 // the middle of the screen, so the text does not jump when the answer appears; an answer that
-                // would reach the rating buttons moves up just enough. With the answer shown, the text runs faded
+                // would reach the rating buttons moves up just enough. With the answer shown, the text runs on
                 // behind the buttons (so you see that it continues) and can be scrolled until its last line is
                 // fully above them.
                 .centeredOnScreen(
@@ -725,10 +720,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         }
 
         val barShown = revealed && current != null && gradeBar.count > 0
-        if (barShown) {
-            GradeFadeOut(gradeBar, settings.gradeTransparency, Modifier.align(Alignment.BottomCenter))
-        }
-        // Indicates that the card continues (text under the buttons); above the fade, so it stays visible there.
+        // Indicates that the card continues (text under the buttons).
         // Only if something is really out of sight; every card is minimally scrollable because of the minimum height.
         if (settings.showScrollbar && session.loaded && current != null && scroll.maxValue > with(LocalDensity.current) { 60.dp.toPx() }) {
             ScrollBar(scroll, Modifier.align(Alignment.CenterEnd))

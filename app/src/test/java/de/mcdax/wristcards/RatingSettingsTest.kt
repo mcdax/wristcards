@@ -126,7 +126,7 @@ class RatingSettingsTest {
     }
 
     @Test fun `a fade begins clear and ends in the full colour at the rim`() {
-        (listOf(FADE_SHARES) + (10..100 step 10).map { colorShares(it / 100f) }).forEach { shares ->
+        (10..100 step 10).map { colorShares(it / 100f) }.forEach { shares ->
             assertEquals(0f, shares.first(), 0f)
             assertEquals(1f, shares.last(), 0f)
             assertEquals(shares.sorted(), shares)

@@ -14,7 +14,7 @@ whose panel is a little smaller relative to the layout than the emulator's).
 Exception: the rating bar's plain surface may run through that band up to the edge of the display (surface());
 labels and lines on it may not, and nothing may be drawn beyond the edge.
 Screens with the round rating buttons ("round_buttons") are checked without that exception and down to the lowest
-row: those buttons lie below the band of rows that counts elsewhere. Where they are set to touch the edge
+row: those buttons lie below the band of rows that counts elsewhere (grey text there does not count). Where they are set to touch the edge
 ("at_edge"), they may use the safety band too, but only in the lower half and never beyond the edge itself.
 Only the band of rows within BAND of the radius around the centre counts: at the top and bottom, list content
 scrolls in and out through the edge, which every scrolling list does and the review accepts. What Play
@@ -142,11 +142,9 @@ WORD_SPACE = 0.05    # lists: the space between two words at most, fraction of t
 LINE_SLACK = 28      # lists: px by which the space above and below a centred text may differ (a line has at least 32)
 TOLERANCE = 28       # max channel difference that still counts as background (JPEG-free PNG, so only AA noise)
 BAR_HALF_ANGLE = 63  # the rating bar's reach to each side of the lowest point (GRADE_ARC_HALF), and its smoothed end
-# The same for grey pixels below the band: card text scrolls out through the edge under the round buttons there, faded.
-# On the circle itself text and fade are both half covered (smoothed edge), so up to 255 * a * (1 - 0.92 * a) = 69 is
-# left. The buttons are coloured, so TOLERANCE still counts for them.
-FADED_TOLERANCE = 72
-GREY = 6             # max difference between the channels of a grey pixel
+# Grey pixels below the band are card text that scrolls out through the edge behind the round buttons, as it does behind
+# the bar, where those rows are not checked at all. The buttons are coloured, so they still count there.
+GREY = 10            # max difference between the channels of a grey pixel
 MIN_PIXELS = 4       # fewer offending pixels are rounding noise of an edge that just touches the band
 PLAIN = (0.98, 0.96, 0.94, 0.92)  # lists: where row_surface() looks for the colour, fractions of the radius
 SURFACE_AT = 0.98    # where surface() looks for the colour, fraction of the radius: outside the labels' reach
@@ -176,7 +174,8 @@ def surface(px, x, y, cx, cy, radius, bg):
 
 def row_shades(img, bg):
     """For each line of pixels the plain surface of the list's row there: the most common colour apart from the
-    background, if it is dark and wide enough; None between the rows and beside plain texts."""
+    background, if it is dark and wide enough; None between the rows and beside plain texts. A grey one goes first: the
+    round buttons in front of the row can cover more of the line than is left of it."""
     w, h = img.size
     c = (w - 1) / 2
     data = list(img.getdata())
@@ -185,8 +184,8 @@ def row_shades(img, bg):
         half = int(math.sqrt(max(0, (w / 2) ** 2 - (y - c) ** 2)))
         line = Counter(data[y * w + w // 2 - half:y * w + w // 2 + half])
         line.pop(bg, None)
-        color, n = line.most_common(1)[0] if line else (bg, 0)
-        shades.append(color if n >= half / 4 and max(color) <= ROW_SURFACE else None)
+        wide = [color for color, n in line.most_common() if n >= half / 4 and max(color) <= ROW_SURFACE]
+        shades.append(next((color for color in wide if max(color) - min(color) <= GREY), wide[0] if wide else None))
     return shades
 
 
@@ -225,8 +224,7 @@ def outside(img, round_buttons=False, at_edge=False, rows=False, opening=False):
         dy = y - cy
         if dy < -band * r or (dy > band * r and not round_buttons):
             continue
-        # Under the round buttons the rows have faded out: there only the buttons are left to check.
-        surface_may_be_cut = rows and (dy < -ROWS_EDGE * r or (dy > ROWS_EDGE * r and not round_buttons))
+        surface_may_be_cut = rows and abs(dy) > ROWS_EDGE * r
         reach = min(w, h) / 2 + 1 if at_edge and dy > 0 else r
         half = math.sqrt(max(0, reach * reach - dy * dy))
         xs = [x for x in range(w) if abs(x - cx) > half]
@@ -234,9 +232,9 @@ def outside(img, round_buttons=False, at_edge=False, rows=False, opening=False):
             p = px[x, y]
             if surface_may_be_cut and row_surface(px, x, y, cx, cy, min(w, h) / 2, bg, shades[y]):
                 continue
-            faded_text = round_buttons and dy > BAND * r and max(p) - min(p) <= GREY
-            tolerance = FADED_TOLERANCE if faded_text else TOLERANCE
-            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > tolerance \
+            if round_buttons and dy > BAND * r and max(p) - min(p) <= GREY:
+                continue
+            if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > TOLERANCE \
                     and (round_buttons or not surface(px, x, y, cx, cy, min(w, h) / 2, bg)):
                 bad.append((x, y))
     return bad

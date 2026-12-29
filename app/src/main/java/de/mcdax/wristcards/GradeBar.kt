@@ -7,7 +7,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -116,16 +115,7 @@ internal sealed interface GradeSpec {
 
     /** Height in dp the buttons take at the bottom of a display of [width] x [height] dp. The card text keeps this much free. */
     fun top(width: Int, height: Int): Float
-
-    /** How the card's text fades out towards the buttons on such a display. */
-    fun fade(width: Int, height: Int): GradeFade
 }
-
-/** Heights in dp above the bottom edge: up to [solid] text is hardly visible, from [top] on it is untouched. */
-internal data class GradeFade(val solid: Float, val top: Float)
-
-/** Height in dp of the fade above the buttons on upright displays; the text's last line ends above it. */
-internal const val FLAT_BAR_FADE = 20f
 
 /** Where the rating buttons are and which taps belong to them. Button 0 is always the leftmost. */
 internal abstract class GradeGeometry {
@@ -154,9 +144,6 @@ internal abstract class GradeGeometry {
 
     /** How opaque the colour of a fading bar is; null if it is opaque throughout. */
     open fun colorFade(): Brush? = null
-
-    /** How far a fading bar hides the card behind its words; null if its colour hides it anyway. */
-    open fun cardFade(): Brush? = null
 
     /** Outline of the room that takes taps for button [index] as well ([hit]), [inset] inside the display; empty if there is none. */
     abstract fun tapExtraPath(index: Int, inset: Float): Path
@@ -208,9 +195,6 @@ internal data class GradeBarSpec(
     }
 
     override fun top(width: Int, height: Int) = gradeBarTop(width, this)
-
-    /** Inside the arc of a round display text stays readable for longer: the thinner the bar, the further down. */
-    override fun fade(width: Int, height: Int) = GradeFade(this.height.toFloat(), this.height + if (round) 48f else FLAT_BAR_FADE)
 }
 
 /** The buttons of [spec] on a display of [width] x [height] pixels. */
@@ -380,7 +364,8 @@ internal class GradeBarGeometry(
 
     override fun path(index: Int): Path = Path().apply {
         if (round) {
-            arc(outer, startAngle(index), endAngle(index))
+            // One pixel beyond the display: the smoothed edge would let what is behind the bar shine through at the rim.
+            arc(outer + 1, startAngle(index), endAngle(index))
             innerEdge(index)
             close()
         } else {
@@ -390,13 +375,6 @@ internal class GradeBarGeometry(
 
     /** Clear at the inner edge and at the arc's ends, and over the whole height, so that no solid band is left at the rim. */
     override fun colorFade(): Brush? = if (fadeShare <= 0) null else fade(colorShares(fadeShare), thickness, fadeEnd)
-
-    /** Reaches its full strength by half the height: the words lie there, and the colour alone would let the card through. */
-    override fun cardFade(): Brush? {
-        if (fadeShare <= 0) return null
-        val share = minOf(fadeShare, 0.5f)
-        return fade(FADE_SHARES, thickness * share, fadeEnd * share)
-    }
 
     /** Opacity by [shares] from the inner edge over [depth] and from the arc's ends over [endDepth]. */
     private fun fade(shares: List<Float>, depth: Float, endDepth: Float): Brush {
@@ -483,9 +461,6 @@ private class FadeMask(private val brush: GradeGeometry.() -> Brush?) {
     }
 }
 
-/** Opacity along a fade in equal steps from 0 to 1, slow at both ends: a plain gradient would show where it begins. */
-internal val FADE_SHARES = List(9) { i -> easeInOut(i / 8f) }
-
 /**
  * Opacity of a bar's colour from its inner edge to the rim, in equal steps. The larger [fadeShare] (up to 1), the further
  * out the colour gathers.
@@ -495,6 +470,7 @@ internal fun colorShares(fadeShare: Float): List<Float> = List(25) { i ->
     easeInOut((t / (0.5f * fadeShare)).coerceAtMost(1f)) * t.pow(1.5f * fadeShare)
 }
 
+/** Slow at both ends: a plain gradient would show where it begins. */
 private fun easeInOut(t: Float) = t * t * (3 - 2 * t)
 
 /**
@@ -539,33 +515,6 @@ internal fun gradeBarSpec(settings: AppSettings): GradeSpec = settings.gradeSpec
 @Composable
 @ReadOnlyComposable
 internal fun gradeBarClearance(spec: GradeSpec): Dp = gradeDisplay().let { spec.top(it.width, it.height) }.dp
-
-/** [GradeSpec.fade] on this display. */
-@Composable
-@ReadOnlyComposable
-internal fun gradeBarFade(spec: GradeSpec): GradeFade = gradeDisplay().let { spec.fade(it.width, it.height) }
-
-/**
- * Lets the card's text fade out towards the buttons, across the bottom of the display. With [transparency] in percent it
- * fades less by as much, or nothing would be left to show through the buttons. Behind a bar that fades inwards the text
- * stays as it is: the card is meant to be seen there.
- */
-@Composable
-internal fun GradeFadeOut(spec: GradeSpec, transparency: Int, modifier: Modifier = Modifier) {
-    if (spec is GradeBarSpec && spec.fadePercent > 0) return
-    val fade = gradeBarFade(spec)
-    val background = LocalAnkiColors.current.background
-    val opacity = 1f - transparency / 100f
-    Box(
-        modifier.fillMaxWidth().height(fade.top.dp).background(
-            Brush.verticalGradient(
-                0f to Color.Transparent,
-                1f - fade.solid / fade.top to background.copy(alpha = 0.92f * opacity),
-                1f to background.copy(alpha = opacity),
-            ),
-        ),
-    )
-}
 
 /** The button under the finger, shared by [gradeBarTaps] and [GradeBar]. */
 @Composable
@@ -639,7 +588,6 @@ internal fun GradeBar(
 ) {
     if (buttons.isEmpty()) return
     val fade = remember(spec, LocalDensity.current) { FadeMask { colorFade() } }
-    val cardFade = remember(spec, LocalDensity.current) { FadeMask { cardFade() } }
     val c = LocalAnkiColors.current
     val scheme = MaterialTheme.colorScheme
     // "Again" is Material's error role; Hard, Good and Easy have no Material role and keep Anki's colours. The
@@ -695,8 +643,9 @@ internal fun GradeBar(
             val paths = buttons.indices.map(bar::path)
             // Disabled only for a moment while a rating is saved; dimming the words too would flicker.
             val mask = fade.mask(bar, size)
-            // Without words there is nothing to keep legible, and the card may show through the colour.
-            val cardMask = if (labels.any { it.isNotEmpty() }) cardFade.mask(bar, size) else null
+            // Behind words the card runs out just as the colour comes in: darkened any faster, it would leave a black
+            // band. Without words there is nothing to keep legible, and the card may show through the colour.
+            val cardMask = if (labels.any { it.isNotEmpty() }) mask else null
             val colors = buttons.map {
                 if (enabled) containers[it.ordinal] else tonalContainer(hues[it.ordinal], scheme.background, TONAL_DISABLED_ALPHA)
             }

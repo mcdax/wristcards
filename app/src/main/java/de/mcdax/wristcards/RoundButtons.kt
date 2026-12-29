@@ -96,13 +96,6 @@ internal data class RoundButtonsSpec(
     private fun tops(width: Int, height: Int) = centresInDp(count, size, distance, width, height, round).map { height - it.y + size / 2f }
 
     override fun top(width: Int, height: Int) = tops(width, height).maxOrNull() ?: 0f
-
-    /** Dark up to the top of the lowest button, and clear just above the highest one. */
-    override fun fade(width: Int, height: Int): GradeFade {
-        val tops = tops(width, height)
-        val solid = tops.minOrNull() ?: 0f
-        return GradeFade(solid, maxOf((tops.maxOrNull() ?: 0f) + 8f, solid + FLAT_BAR_FADE))
-    }
 }
 
 /** Where the round buttons are ([roundButtonCentres]) and which taps belong to them. All lengths share one unit. */
