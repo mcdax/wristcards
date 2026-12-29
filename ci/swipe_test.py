@@ -48,7 +48,7 @@ PREFS_NO_BUTTONS = PREFS_DOUBLE_TAP.replace("AGAIN", "NONE").replace("GOOD", "NO
     "</map>", "<string name=\"gradeButtons\"></string></map>")
 EXPECTED = {"back": "back", "good": "rate GOOD", "again": "rate AGAIN", "none": "none", "good+back": "rate GOOD+back",
             "reveal": "reveal", "hide": "hide", "hard": "rate HARD", "hard+reveal": "rate HARD+reveal",
-            "button good": "button GOOD", "button easy": "button EASY"}
+            "button good": "button GOOD", "button easy": "button EASY", "menu": "menu"}
 
 
 class AdbError(Exception):
@@ -372,6 +372,10 @@ run("thumb arc scroll", True, [path((330, 340), (320, 300), (305, 260), (290, 22
                                     (215, 140), step_ms=30)], "none")
 run("diagonal scroll 40deg", False, [swipe(330, 330, 200, 150, 300)], "none")
 run("diagonal swipe 20deg", True, [swipe(200, 150, 420, 230, 200)], "good")
+# A long press opens the card menu; the drag that follows with the same finger is not a swipe any more.
+HOLD_AND_DRAG = path(*[(200, 200)] * 45, *[(x, 200) for x in range(220, 441, 20)])
+run("long press, then a swipe", True, [HOLD_AND_DRAG], "menu")
+run("long press, then a swipe, covered", False, [HOLD_AND_DRAG], "menu")
 # Rating lock: a second swipe right after a rating belongs to it.
 run("double center+center", True, [swipe(200, 200, 440, 200, 80), second(200)], "good")
 run("double center+edge", True, [swipe(200, 200, 440, 200, 80), second(5)], "good")
