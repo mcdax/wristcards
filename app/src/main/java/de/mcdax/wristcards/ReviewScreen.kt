@@ -127,7 +127,6 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     // handlers below route around a shown tip (Tips.performs).
     val tipStore = remember { TipStore.get(context) }
     val tipsSeen by tipStore.seen.collectAsState()
-    val ratings by tipStore.ratings.collectAsState()
     val tipTargets = remember { TipTargets() }
     val sideKey = Triple(session.card?.queued?.card?.id, session.card?.queued?.card?.reps, session.revealed)
     // Since when this side is on screen: the tap that revealed it is no part of a double tap.
@@ -141,20 +140,19 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     // The menu of the card shown (long press): down time of the touch that opened it (0 = screen reader), null = closed.
     var menuOpenedBy by remember(sideKey) { mutableStateOf<Long?>(null) }
     val menuOpen = menuOpenedBy != null
-    // The question what the buttons should show (LabelsQuestion.kt), once in place of a tip.
-    var askingLabels by remember(sideKey) { mutableStateOf(false) }
+    // The assistant for the buttons (ButtonWizard.kt), once in place of a tip.
+    var wizardOpen by remember(sideKey) { mutableStateOf(false) }
     // Something lies over the card that takes all touches and the way back.
-    val covered = zoomed != null || menuOpen || askingLabels
+    val covered = zoomed != null || menuOpen || wizardOpen
     fun dismissTip() {
         val tip = shownTip ?: return
         tipStore.markSeen(tip)
         shownTip = null
         tipDoneOnSide = true
     }
-    // The question about the buttons covers the note, so its time starts again when that is closed.
     val noCard = session.card == null
-    LaunchedEffect(ratedNote, askingLabels, noCard) {
-        if (ratedNote != null && !askingLabels) {
+    LaunchedEffect(ratedNote, noCard) {
+        if (ratedNote != null) {
             kotlinx.coroutines.delay(ratedNoteSeconds(settings.ratedNoteSeconds, noCard) * 1000L)
             ratedNote = null
         }
@@ -260,7 +258,6 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     fun rate(current: ReviewCard, idx: Int) = session.rate(
         current, idx,
         onRated = { step ->
-            tipStore.rated()
             undoable = step
             if (settings.ratedNoteSeconds > 0) {
                 ratedNote = RatedNote(ratedLabels[idx], listOf(c.again, c.hard, c.good, c.easy)[idx], step)
@@ -525,11 +522,11 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val tipCandidate = when {
         !tipReady -> null
         revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, settings.gradeButtons.isNotEmpty(), tipInVisit = tipDoneOnSide || shownTip != null)
-        else -> Tips.question(tipsSeen, settings.asksForLabels(ratings), tipInVisit = tipDoneOnSide || shownTip != null)
+        else -> Tips.question(tipsSeen, tipInVisit = tipDoneOnSide || shownTip != null)
     }
     LaunchedEffect(tipCandidate) {
         if (tipCandidate == null || shownTip != null || tipDoneOnSide) return@LaunchedEffect
-        if (tipCandidate == Tip.LABELS) askingLabels = true else shownTip = tipCandidate
+        if (tipCandidate == Tip.WIZARD) wizardOpen = true else shownTip = tipCandidate
     }
     val activeTip = shownTip.takeIf { tipReady }
     val tipFrame = when (activeTip) {
@@ -540,9 +537,9 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         else -> null
     }
     val tipOnScreen = activeTip != null && tipVisible
-    // The tip, the menu or the question had the crown; give it back to the card.
-    LaunchedEffect(tipOnScreen, menuOpen, askingLabels) {
-        if (!tipOnScreen && !menuOpen && !askingLabels && session.loaded && session.card != null) runCatching { focus.requestFocus() }
+    // The tip, the menu or the assistant had the crown; give it back to the card.
+    LaunchedEffect(tipOnScreen, menuOpen, wizardOpen) {
+        if (!tipOnScreen && !menuOpen && !wizardOpen && session.loaded && session.card != null) runCatching { focus.requestFocus() }
     }
     // A chosen tip whose target is gone again (an image scrolled out of view) is dropped, not counted as seen; it
     // comes back at its next occasion.
@@ -581,7 +578,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             onTap = { tappedButton(it) },
         ).then(
             // Behind the menu or the question the card is out of reach, for screen readers too.
-            if (menuOpen || askingLabels) Modifier.clearAndSetSemantics { } else Modifier,
+            if (menuOpen || wizardOpen) Modifier.clearAndSetSemantics { } else Modifier,
         ),
     ) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
@@ -847,10 +844,10 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             onClose = { menuOpenedBy = null },
         )
     }
-    if (askingLabels) LabelsQuestion(session.ratedAt) {
-        tipStore.markSeen(Tip.LABELS)
+    if (wizardOpen) FirstButtonWizard {
+        tipStore.markSeen(Tip.WIZARD)
         tipDoneOnSide = true
-        askingLabels = false
+        wizardOpen = false
     }
     }
 }

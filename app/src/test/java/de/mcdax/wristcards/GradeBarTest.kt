@@ -21,7 +21,7 @@ import kotlin.math.sqrt
 class GradeBarTest {
     private val roundSizes = listOf(192f, 227f, 260f)
     private val flatSizes = listOf(180f to 180f, 201f to 238f, 227f to 227f)
-    private val heights = listOf(24, AppSettings().gradeBarHeight, 35, 46)
+    private val heights = listOf(20, 24, AppSettings().gradeBarHeight, 35, 46)
 
     private val extras = listOf(0, 1, 12, 24)
 
@@ -77,7 +77,7 @@ class GradeBarTest {
     }
 
     @Test fun `along the round bar every tap hits exactly one button, in order from the left`() {
-        for (bar in bars(extra = 24).filter { it.round }) for (fromEdge in listOf(0f, 12f, 23f, 47f)) {
+        for (bar in bars(extra = 24).filter { it.round }) for (fromEdge in listOf(0f, 12f, 19f, bar.thickness + 23f)) {
             var last = 0
             var angle = -61.9f
             while (angle < 62f) {
@@ -217,7 +217,7 @@ class GradeBarTest {
                 val name = "${bar.name} button $i: $node"
                 assertEquals(name, i, bar.hit(node.exactCenter()))
                 assertTrue(name, bar.drawnAt(node.exactCenter().x, node.exactCenter().y))
-                assertTrue(name, node.width >= 32 * density && node.height >= 45 * density)
+                assertTrue(name, node.width >= 32 * density && node.height >= minOf(45f, h * 1.9f - 1) * density)
                 for (other in nodes.drop(i + 1)) assertTrue("$name, $other", !node.overlaps(other))
             }
         }
@@ -230,7 +230,8 @@ class GradeBarTest {
         listOf(Size(word.length * em * 13f * fontScale, 13f * fontScale), Size(4 * 0.55f * 11f * fontScale, 11f * fontScale))
 
     @Test fun `labels stay inside their button at every size, count and font size`() {
-        for (bar in bars()) for (fontScale in listOf(1f, 1.3f)) for (word in listOf("Easy", "Again", "Schwer", "Повторить")) {
+        // On a ring only symbols stand upright (the words are bent, see below), so its thinnest bars need no room for words.
+        for (bar in bars().filter { !it.bendsLabels || it.thickness >= 24 }) for (fontScale in listOf(1f, 1.3f)) for (word in words) {
             for (i in 0 until bar.count) {
                 val lines = label(word, fontScale)
                 val scale = bar.labelScale(i, lines, 1.5f)

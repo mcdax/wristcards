@@ -22,8 +22,8 @@ internal enum class Tip(val key: String) {
     BUTTONS("buttons"),
     /** Deck list on Wear OS, after the first successful sync: the watch-face complication. */
     COMPLICATION("complication"),
-    /** Question side after some ratings: what the buttons should show. A page of its own (LabelsQuestion.kt). */
-    LABELS("labels"),
+    /** The first question of all: the assistant for the buttons, over the whole display ([FirstButtonWizard]). */
+    WIZARD("wizard"),
 }
 
 /** What a gesture on a screen with a tip would do; the tip decides whether it happens (see [Tips.performs]). */
@@ -55,14 +55,12 @@ internal object Tips {
         else -> null
     }
 
-    /**
-     * Tip for the question side. [askLabels]: enough cards are rated and the buttons are still as they came
-     * ([asksForLabels]).
-     */
-    fun question(seen: Set<Tip>, askLabels: Boolean, tipInVisit: Boolean): Tip? = when {
+    /** Tip for the question side. */
+    fun question(seen: Set<Tip>, tipInVisit: Boolean): Tip? = when {
         tipInVisit -> null
+        // First, so the buttons are set up before they are needed.
+        Tip.WIZARD !in seen -> Tip.WIZARD
         Tip.BACK !in seen -> Tip.BACK
-        askLabels && Tip.LABELS !in seen -> Tip.LABELS
         else -> null
     }
 

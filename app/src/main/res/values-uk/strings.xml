@@ -102,6 +102,7 @@
         <item quantity="many">%1$d колод</item>
         <item quantity="other">%1$d колоди</item>
     </plurals>
+    <string name="opt_extra_small">Дуже дрібний</string>
     <string name="opt_small">Дрібний</string>
     <string name="opt_normal">Звичайний</string>
     <string name="opt_large">Великий</string>
@@ -177,21 +178,19 @@
     <string name="wizard_summary">Крок за кроком</string>
     <string name="wizard_step">Крок %1$d з %2$d</string>
     <string name="wizard_next">Далі</string>
+    <string name="wizard_back">Назад</string>
     <string name="wizard_no_buttons">Без кнопок, лише свайпи</string>
     <string name="opt_extra_large">Дуже великий</string>
     <string name="wizard_look">Зовнішній вигляд</string>
     <string name="look_solid">Непрозорі</string>
     <string name="look_see_through">Напівпрозорі</string>
-    <string name="set_presets">Готові варіанти</string>
-    <string name="preset_custom">Власний варіант</string>
+    <string name="wizard_custom">Власний варіант</string>
     <string name="set_button_labels">Підписи кнопок</string>
     <string name="labels_words_times">Слова й час</string>
     <string name="labels_words">Лише слова</string>
     <string name="labels_times">Лише час</string>
     <string name="labels_symbols">Символи</string>
     <string name="labels_none">Лише кольори</string>
-    <string name="labels_question">Що показувати на кнопках?</string>
-    <string name="labels_change_later">Можна змінити будь-коли: %1$s</string>
     <string name="set_legend">Легенда над колодами</string>
     <string name="open_failed">Не вдалося відкрити колекцію</string>
     <string name="load_failed">Не вдалося завантажити картку</string>
@@ -219,7 +218,7 @@
     <string name="tip_zoom_title">Торкніться зображення, щоб збільшити</string>
     <string name="tip_zoom_body">потім обертайте коронку для масштабу</string>
     <string name="tip_buttons_title">Налаштуйте ці кнопки</string>
-    <string name="tip_buttons_body">Які, порядок, висота або без них</string>
+    <string name="tip_buttons_change">Можна змінити будь-коли: %1$s</string>
     <string name="tip_complication_title">Картки до повторення на циферблаті</string>
     <string name="tip_complication_body">Довго утримуйте циферблат › Редагувати › Wristcards</string>
     <string name="tip_got_it">Зрозуміло</string>

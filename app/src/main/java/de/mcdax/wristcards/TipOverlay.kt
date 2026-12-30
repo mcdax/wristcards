@@ -128,7 +128,6 @@ internal class TipStore private constructor(context: Context) {
 
         private const val KEY_SEEN = "tipsSeen"
         private const val KEY_SYNCED = "tipsSyncedOnce"
-        private const val KEY_RATINGS = "ratingsGiven"
     }
 
     private val prefs = context.getSharedPreferences(HINT_PREFS, Context.MODE_PRIVATE)
@@ -137,17 +136,6 @@ internal class TipStore private constructor(context: Context) {
 
     val seen: StateFlow<Set<Tip>> = seenState.asStateFlow()
     val syncedOnce: StateFlow<Boolean> = syncedState.asStateFlow()
-
-    private val ratingsState = MutableStateFlow(prefs.getInt(KEY_RATINGS, 0))
-
-    /** Ratings given on this device, counted up to [RATINGS_BEFORE_LABELS_QUESTION]. */
-    val ratings: StateFlow<Int> = ratingsState.asStateFlow()
-
-    fun rated() {
-        if (ratingsState.value >= RATINGS_BEFORE_LABELS_QUESTION) return
-        ratingsState.value++
-        prefs.edit().putInt(KEY_RATINGS, ratingsState.value).apply()
-    }
 
     fun markSeen(tip: Tip) = store(seenState.value + tip)
 
@@ -886,9 +874,7 @@ internal fun buttonsTip(spec: GradeSpec, onDismiss: () -> Unit): TipFrame {
         onBack = null,
         texts = {
             TipTitle(stringResource(R.string.tip_buttons_title))
-            // Where before what: with a large font on a small display the last line may have to be scrolled to.
-            TipLine(where)
-            TipLine(stringResource(R.string.tip_buttons_body), small = true)
+            TipLine(stringResource(R.string.tip_buttons_change, where))
         },
     )
 }

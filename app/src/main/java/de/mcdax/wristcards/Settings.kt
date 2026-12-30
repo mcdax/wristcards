@@ -28,13 +28,13 @@ enum class Grade { AGAIN, HARD, GOOD, EASY }
 enum class GradeStyle { BAR, ROUND }
 
 /** Height of the rating bar in dp, see [AppSettings.gradeBarHeight]. */
-internal val GRADE_BAR_HEIGHTS = 24..46
+internal val GRADE_BAR_HEIGHTS = 20..46
 
 /** Room above the rating bar that takes taps for its buttons, in dp, see [AppSettings.gradeTapExtra]. */
 internal val GRADE_TAP_EXTRAS = 0..24
 
 /** Size of the round rating buttons in dp, see [AppSettings.roundButtonSize]. The display may not have room for the largest. */
-internal val ROUND_BUTTON_SIZES = 32..60
+internal val ROUND_BUTTON_SIZES = 28..60
 
 /** Distance of the round rating buttons to the edge in dp, see [AppSettings.roundButtonDistance]. At 0 they touch it. */
 internal val ROUND_BUTTON_DISTANCES = 0..24

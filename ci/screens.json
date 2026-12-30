@@ -650,13 +650,6 @@
       "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
     },
     {
-      "name": "presets",
-      "group": "settings",
-      "route": "settings/page/PRESETS",
-      "expect": "^Good, ",
-      "steps": []
-    },
-    {
       "name": "button labels symbols",
       "group": "settings",
       "route": "settings/page/LABELS",
@@ -1681,12 +1674,13 @@
       ]
     },
     {
-      "name": "labels question",
+      "name": "button assistant on the first deck",
       "group": "tips",
       "deck": "Spanish",
       "tips": [
-        "labels"
+        "wizard"
       ],
+      "expect": "^Step 1 of 5$",
       "hints_seen": true,
       "steps": [
         [

@@ -100,6 +100,7 @@
         <item quantity="one">%1$d deste</item>
         <item quantity="other">%1$d deste</item>
     </plurals>
+    <string name="opt_extra_small">Çok küçük</string>
     <string name="opt_small">Küçük</string>
     <string name="opt_normal">Normal</string>
     <string name="opt_large">Büyük</string>
@@ -171,21 +172,19 @@
     <string name="wizard_summary">Adım adım</string>
     <string name="wizard_step">Adım %1$d/%2$d</string>
     <string name="wizard_next">İleri</string>
+    <string name="wizard_back">Geri</string>
     <string name="wizard_no_buttons">Yok, yalnızca kaydırma</string>
     <string name="opt_extra_large">Çok büyük</string>
     <string name="wizard_look">Görünüm</string>
     <string name="look_solid">Opak</string>
     <string name="look_see_through">Yarı saydam</string>
-    <string name="set_presets">Hazır ayarlar</string>
-    <string name="preset_custom">Özel</string>
+    <string name="wizard_custom">Özel</string>
     <string name="set_button_labels">Düğme yazıları</string>
     <string name="labels_words_times">Kelimeler ve süreler</string>
     <string name="labels_words">Yalnızca kelimeler</string>
     <string name="labels_times">Yalnızca süreler</string>
     <string name="labels_symbols">Simgeler</string>
     <string name="labels_none">Yalnızca renkler</string>
-    <string name="labels_question">Düğmelerde ne görünsün?</string>
-    <string name="labels_change_later">İstediğin zaman değiştirebilirsin: %1$s</string>
     <string name="set_legend">Destelerin üstünde açıklama</string>
     <string name="open_failed">Koleksiyon açılamadı</string>
     <string name="load_failed">Kart yüklenemedi</string>
@@ -213,7 +212,7 @@
     <string name="tip_zoom_title">Büyütmek için resme dokunun</string>
     <string name="tip_zoom_body">ardından yakınlaştırmak için kurmayı çevirin</string>
     <string name="tip_buttons_title">Bu düğmeleri özelleştirin</string>
-    <string name="tip_buttons_body">Hangileri, sıra, yükseklik veya hiçbiri</string>
+    <string name="tip_buttons_change">İstediğin zaman değiştirebilirsin: %1$s</string>
     <string name="tip_complication_title">Kadranınızda tekrar edilecek kartlar</string>
     <string name="tip_complication_body">Kadrana uzun basın › Düzenle › Wristcards</string>
     <string name="tip_got_it">Anladım</string>

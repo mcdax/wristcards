@@ -278,15 +278,15 @@ def first_sync():
     wait_for(r"Synced", timeout=60)
 
 
-def set_tips(unseen=(), synced=False, ratings=None):
+def set_tips(unseen=(), synced=False):
     """The app's UI hints with every intro tip seen except `unseen` (ci/tips.py); None: none seen, as after installing.
-    synced: a sync has worked, which the tip about the watch face waits for. ratings: as in hints_xml.
+    synced: a sync has worked, which the tip about the watch face waits for.
     The "Tap to show answer" counter starts at 0 either way. The app is stopped first, it would write its own back."""
     sh(f"am force-stop {PKG}")
     if unseen is None:
         sh(f"run-as {PKG} rm -f shared_prefs/ui_hints.xml")
         return
-    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen, synced=synced, ratings=ratings))
+    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen, synced=synced))
     sh(f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/flow-hints.xml shared_prefs/ui_hints.xml'")
 
 
@@ -962,56 +962,39 @@ def tip_tap_stays_on_tip():
         set_tips()
 
 
-LABELS_QUESTION = r"^What should the buttons show"
-
-
-def labels_question():
-    # After three ratings the app asks once what the buttons should show; the bar's height follows from the answer.
-    above_bar = (0.2, 0.62)
+def wizard_on_first_deck():
+    # The first deck opened starts the assistant for the buttons, once. Back on its first step closes it and changes nothing.
+    first_step = r"^Step 1 of 5$"
     try:
-        # Not yet counted enough: the third rating brings the question, ahead of the next card.
-        set_settings()
-        set_tips(unseen=("labels",), ratings=2)
-        start("Spanish")
-        wait_for(r".")
-        absent(LABELS_QUESTION, seconds=2)
-        sh("input tap 227 180")
-        tap(wait_for(r"^Good, "))
-        tip_up(LABELS_QUESTION)
-        tap(scroll_to(r"^Times only$", band=above_bar))
-        expect_stored('<int name="gradeBarHeight" value="26" />')
-        expect_stored('<boolean name="showButtonLabels" value="false" />')
-        # The last answer: no labels, and the colours fade.
-        tap(scroll_to(r"^Colors only$", band=above_bar))
-        expect_stored('<int name="gradeBarFade" value="80" />')
-        expect_stored('<boolean name="showIntervals" value="false" />')
-        # The page stays open to compare; the answer of before brings its height back.
-        for _ in range(3):
-            sh(f"input swipe {SIZE // 2} {SIZE // 4} {SIZE // 2} {int(SIZE * 0.6)} 300")
-        tap(scroll_to(r"^Words and times$", band=above_bar))
-        expect_stored('<int name="gradeBarHeight" value="30" />')
-        expect_stored('<int name="gradeBarFade" value="0" />')
-        tap(scroll_to(r"^Done$", band=above_bar))
-        absent(LABELS_QUESTION, seconds=2)
-        # Asked once only, also with the bar as it came.
-        start("Spanish")
-        wait_for(r".")
-        absent(LABELS_QUESTION)
-        # Back closes it too and changes nothing.
-        set_settings()
-        set_tips(unseen=("labels",))
-        start("Spanish")
-        tip_up(LABELS_QUESTION)
-        sh("input keyevent BACK")
-        absent(LABELS_QUESTION, seconds=2)
-        if "gradeBarHeight" in app_prefs("settings"):
-            raise Failure("closing the question has changed the settings")
-        # Not for someone who has set the bar up already.
-        set_settings('<int name="gradeBarHeight" value="35" />')
-        set_tips(unseen=("labels",))
-        start("Spanish")
-        wait_for(r".")
-        absent(LABELS_QUESTION)
+        for leave in ("back", "finish"):
+            set_settings()
+            set_tips(unseen=("wizard",))
+            start()
+            wait_for(r"Geography")
+            absent(first_step, seconds=1)
+            tap(wait_for(r"^Spanish$"))
+            wait_for(first_step)
+            time.sleep(0.5)  # TIP_GRACE_MS
+            if leave == "back":
+                sh("input keyevent BACK")
+            else:
+                for _ in range(3):
+                    tap(wait_for(r"^Next$"))
+                tap(wait_for(r"^Large$", desc=True))
+                tap(wait_for(r"^Next$"))
+                tap(wait_for(r"^Done$"))
+            absent(r"^Step ", seconds=2)
+            # Still in the deck, and the card takes the tap.
+            sh("input tap 227 180")
+            wait_for(r"^Again")
+            if leave == "back":
+                if "gradeBarHeight" in app_prefs("settings"):
+                    raise Failure("closing the assistant has changed the settings")
+            else:
+                expect_stored('<int name="gradeBarHeight" value="38" />')
+            start("Spanish")
+            wait_for(r".")
+            absent(r"^Step ", seconds=2)
     finally:
         set_tips()
         set_settings()
@@ -1127,7 +1110,7 @@ def expect_nodes_apart(settings):
 def rating_nodes_apart():
     # Screen readers find a button by its rectangle. On the arc of the thinnest bar the rectangles come closest.
     try:
-        expect_nodes_apart('<int name="gradeBarHeight" value="24" />')
+        expect_nodes_apart('<int name="gradeBarHeight" value="20" />')
     finally:
         set_settings()
 
@@ -1139,7 +1122,7 @@ def round_nodes_apart():
     # The same for the round buttons: the smallest are closest together, most of all far from the edge, the largest reach
     # furthest up, and the largest tap area must not make the rectangles grow into each other.
     try:
-        for size, distance in ((32, 0), (60, 0), (32, 24)):
+        for size, distance in ((28, 0), (60, 0), (28, 24)):
             expect_nodes_apart(f'{ROUND_STYLE}<int name="roundButtonSize" value="{size}" />'
                                f'<int name="roundButtonDistance" value="{distance}" />'
                                '<int name="roundButtonTapExtra" value="24" />')
@@ -1589,7 +1572,7 @@ def bury_and_suspend():
 
 
 def button_wizard():
-    # Every step with a choice; stored only at the end, and back goes one step back. The arrows are called what they lead to.
+    # Every step with a choice; stored only at the end, and back (button or key) goes one step back. The arrows are called what they lead to.
     def next_step(shows):
         tap(wait_for(r"^Next$"))
         wait_for(shows)
@@ -1610,19 +1593,21 @@ def button_wizard():
         choose(r"Again\s· Good")
         wait_for(r"^Good, ")
         next_step(r"^Step 3 of 5$")
-        sh("input keyevent BACK")
-        wait_for(r"^Step 2 of 5$")
-        next_step(r"^Step 3 of 5$")
+        for back in (lambda: sh("input keyevent BACK"), lambda: tap(wait_for(r"^Back$"))):
+            back()
+            wait_for(r"^Step 2 of 5$")
+            next_step(r"^Step 3 of 5$")
         choose("Words only")
         choose("Times only")
         next_step(r"^Step 4 of 5$")
-        choose("Large")
+        choose("Small")
+        choose("Extra small")
         next_step(r"^Step 5 of 5$")
         choose("See-through")
         tap(wait_for(r"^Done$"))
         wait_for(r"^Set up buttons$")
-        for stored in ('<string name="gradeButtons">AGAIN,GOOD</string>', '<int name="gradeBarHeight" value="34" />',
-                       '<int name="gradeTapExtra" value="10" />', '<int name="gradeBarTransparency" value="45" />',
+        for stored in ('<string name="gradeButtons">AGAIN,GOOD</string>', '<int name="gradeBarHeight" value="20" />',
+                       '<int name="gradeTapExtra" value="24" />', '<int name="gradeBarTransparency" value="45" />',
                        '<boolean name="showButtonLabels" value="false" />'):
             expect_stored(stored)
     finally:
@@ -1654,24 +1639,6 @@ def undo_from_menu():
         wait_for(r"^Suspend$", timeout=5)
         absent(r"^Undo$", seconds=1, desc=True)
         expect_reviews(before, "after undo from the card menu")  # stops the app
-    finally:
-        set_settings()
-
-
-def presets():
-    # The answers of the question after three ratings, at the top of the rating settings; a height of one's own is none.
-    try:
-        set_settings('<int name="gradeBarHeight" value="35" />')
-        open_settings(r"^Rating$")
-        wait_for(r"^Custom$")
-        tap(wait_for(r"^Presets$"))
-        wait_for(r"^Good, ")
-        tap(scroll_to(r"^Colors only$", band=(0.2, 0.62)))
-        expect_stored('<int name="gradeBarFade" value="80" />')
-        expect_stored('<int name="gradeBarHeight" value="26" />')
-        sh("input keyevent BACK")
-        wait_for(r"^Presets$")
-        wait_for(r"^Colors only$")
     finally:
         set_settings()
 
@@ -2463,7 +2430,7 @@ step("phone setup: the code leads to a setup page that answers", with_relay(phon
 step("phone setup: on the same Wi-Fi the watch takes the message itself", with_relay(phone_setup_on_wifi))
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
-step("after three ratings the app asks once what the buttons should show", labels_question)
+step("the first deck opened starts the assistant for the buttons, once", wizard_on_first_deck)
 step("\"Show tips again\" brings the tips back", tips_shown_again)
 step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)
@@ -2482,7 +2449,6 @@ step("undo is in the card menu once the pill is gone", undo_from_menu)
 step("undo goes when a flag or mark was set after the rating", undo_only_what_it_names)
 step("bury and suspend take the card out, undo brings it back", bury_and_suspend)
 step("the assistant sets up the buttons step by step", button_wizard)
-step("the presets in the settings change labels, height and fade together", presets)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("opened from the app list and the watch face, back leaves the app at once", back_after_second_start)

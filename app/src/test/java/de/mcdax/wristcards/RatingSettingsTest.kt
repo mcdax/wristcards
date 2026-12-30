@@ -11,7 +11,7 @@ class RatingSettingsTest {
     @Test fun `by default all four buttons, 30 dp high with 14 dp more for taps, and no double tap`() {
         assertEquals(all, AppSettings().gradeButtons)
         assertEquals(30, AppSettings().gradeBarHeight)
-        assertEquals(24..46, GRADE_BAR_HEIGHTS)
+        assertEquals(20..46, GRADE_BAR_HEIGHTS)
         assertEquals(0, AppSettings().gradeBarFade)
         assertTrue(AppSettings().showButtonLabels && AppSettings().showIntervals)
         // At 0 taps count exactly where the bar is drawn; the setting can only add to that.
@@ -52,7 +52,7 @@ class RatingSettingsTest {
     @Test fun `the height moves in single steps and stops at its limits`() {
         assertEquals(36, stepWithin(GRADE_BAR_HEIGHTS, 35, 1))
         assertEquals(34, stepWithin(GRADE_BAR_HEIGHTS, 35, -1))
-        assertEquals(24, stepWithin(GRADE_BAR_HEIGHTS, 24, -1))
+        assertEquals(20, stepWithin(GRADE_BAR_HEIGHTS, 20, -1))
         assertEquals(46, stepWithin(GRADE_BAR_HEIGHTS, 45, 5))
         assertEquals(0, stepWithin(GRADE_TAP_EXTRAS, 0, -1))
         assertEquals(24, stepWithin(GRADE_TAP_EXTRAS, 23, 5))

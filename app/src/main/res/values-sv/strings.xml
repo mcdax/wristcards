@@ -100,6 +100,7 @@
         <item quantity="one">%1$d kortlek</item>
         <item quantity="other">%1$d kortlekar</item>
     </plurals>
+    <string name="opt_extra_small">Extra liten</string>
     <string name="opt_small">Liten</string>
     <string name="opt_normal">Normal</string>
     <string name="opt_large">Stor</string>
@@ -171,21 +172,19 @@
     <string name="wizard_summary">Steg för steg</string>
     <string name="wizard_step">Steg %1$d av %2$d</string>
     <string name="wizard_next">Nästa</string>
+    <string name="wizard_back">Tillbaka</string>
     <string name="wizard_no_buttons">Inga, bara svep</string>
     <string name="opt_extra_large">Extra stor</string>
     <string name="wizard_look">Utseende</string>
     <string name="look_solid">Täckande</string>
     <string name="look_see_through">Genomskinliga</string>
-    <string name="set_presets">Förval</string>
-    <string name="preset_custom">Eget</string>
+    <string name="wizard_custom">Eget</string>
     <string name="set_button_labels">Text på knapparna</string>
     <string name="labels_words_times">Ord och tider</string>
     <string name="labels_words">Bara ord</string>
     <string name="labels_times">Bara tider</string>
     <string name="labels_symbols">Symboler</string>
     <string name="labels_none">Bara färger</string>
-    <string name="labels_question">Vad ska stå på knapparna?</string>
-    <string name="labels_change_later">Du kan ändra detta när som helst under %1$s</string>
     <string name="set_legend">Förklaring ovanför lekar</string>
     <string name="open_failed">Samlingen kunde inte öppnas</string>
     <string name="load_failed">Kortet kunde inte laddas</string>
@@ -213,7 +212,7 @@
     <string name="tip_zoom_title">Tryck på bilden för att förstora</string>
     <string name="tip_zoom_body">vrid sedan kronan för att zooma</string>
     <string name="tip_buttons_title">Anpassa knapparna</string>
-    <string name="tip_buttons_body">Vilka, ordning, höjd eller inga</string>
+    <string name="tip_buttons_change">Du kan ändra detta när som helst under %1$s</string>
     <string name="tip_complication_title">Kort att repetera på urtavlan</string>
     <string name="tip_complication_body">Tryck länge på urtavlan › Redigera › Wristcards</string>
     <string name="tip_got_it">Uppfattat</string>

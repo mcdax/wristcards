@@ -99,6 +99,7 @@
     <plurals name="deck_count">
         <item quantity="other">デッキ %1$d 個</item>
     </plurals>
+    <string name="opt_extra_small">極小</string>
     <string name="opt_small">小</string>
     <string name="opt_normal">標準</string>
     <string name="opt_large">大</string>
@@ -168,21 +169,19 @@
     <string name="wizard_summary">順番に設定</string>
     <string name="wizard_step">ステップ %1$d / %2$d</string>
     <string name="wizard_next">次へ</string>
+    <string name="wizard_back">戻る</string>
     <string name="wizard_no_buttons">なし（スワイプのみ）</string>
     <string name="opt_extra_large">特大</string>
     <string name="wizard_look">見た目</string>
     <string name="look_solid">不透明</string>
     <string name="look_see_through">半透明</string>
-    <string name="set_presets">プリセット</string>
-    <string name="preset_custom">カスタム</string>
+    <string name="wizard_custom">カスタム</string>
     <string name="set_button_labels">ボタンの表示</string>
     <string name="labels_words_times">文字と間隔</string>
     <string name="labels_words">文字のみ</string>
     <string name="labels_times">間隔のみ</string>
     <string name="labels_symbols">記号</string>
     <string name="labels_none">色のみ</string>
-    <string name="labels_question">ボタンに何を表示しますか？</string>
-    <string name="labels_change_later">%1$s でいつでも変更できます</string>
     <string name="set_legend">デッキの上に凡例</string>
     <string name="open_failed">コレクションを開けません</string>
     <string name="load_failed">カードを読み込めません</string>
@@ -210,7 +209,7 @@
     <string name="tip_zoom_title">画像をタップで拡大</string>
     <string name="tip_zoom_body">リューズを回してズーム</string>
     <string name="tip_buttons_title">ボタンはカスタマイズできます</string>
-    <string name="tip_buttons_body">種類、順序、高さ、すべてオフ</string>
+    <string name="tip_buttons_change">%1$s でいつでも変更できます</string>
     <string name="tip_complication_title">文字盤に期限のカードを表示</string>
     <string name="tip_complication_body">文字盤を長押し › 編集 › Wristcards</string>
     <string name="tip_got_it">OK</string>

@@ -1,8 +1,10 @@
 package de.mcdax.wristcards
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
@@ -26,14 +29,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +56,8 @@ import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
 
-// The assistant for the rating buttons (issue #134): a few questions, each above the real buttons. It works on a draft
+// The assistant for the rating buttons (issue #134): a few questions, each above the real buttons. It comes by itself when
+// the first deck is opened, later it is at the top of the rating settings. It works on a draft
 // that is stored at the end, and works out itself what is not worth a question (tap area, height for the labels, fade).
 // A step nobody touches changes nothing, so values set by hand survive tapping through.
 
@@ -61,7 +70,8 @@ internal enum class WizardStep(@StringRes val title: Int) {
 }
 
 internal enum class WizardSize(@StringRes val label: Int) {
-    NORMAL(R.string.opt_normal), LARGE(R.string.opt_large), EXTRA_LARGE(R.string.opt_extra_large)
+    EXTRA_SMALL(R.string.opt_extra_small), SMALL(R.string.opt_small), NORMAL(R.string.opt_normal), LARGE(R.string.opt_large),
+    EXTRA_LARGE(R.string.opt_extra_large)
 }
 
 internal enum class WizardLook(@StringRes val label: Int) {
@@ -72,8 +82,14 @@ internal enum class WizardLook(@StringRes val label: Int) {
 private const val BAR_TAP_HEIGHT = 44
 private const val ROUND_TAP_SIZE = 48
 
-/** Each size is this much (dp) larger than the one before. */
+/** Each size above the normal one is this much (dp) larger than the one before. */
 private const val SIZE_STEP = 8
+
+/** Height of the normal bar (dp) with a single line on the buttons, or none. Words and times need the default height. */
+private const val ONE_LINE_BAR_HEIGHT = 26
+
+/** Fade (percent) of [WizardLook.FADING]. */
+private const val FADE = 80
 
 /** Transparency (percent) of [WizardLook.SEE_THROUGH]. */
 private const val SEE_THROUGH = 45
@@ -99,17 +115,18 @@ internal fun AppSettings.wizardButtons(): List<List<Grade>> =
 
 // Labels
 
-internal fun AppSettings.wizardLabels(): List<GradeLabel> = (LABELS_ANSWERS.map { it.label } + gradeLabel).distinct()
+/** Symbols are only in the settings, unless they are the present choice. */
+internal fun AppSettings.wizardLabels(): List<GradeLabel> =
+    listOf(GradeLabel.WORD_AND_TIME, GradeLabel.WORD, GradeLabel.TIME, GradeLabel.NONE, gradeLabel).distinct()
 
-/** These settings with [label], the size kept in proportion, and the fade that suits it, as in the presets. */
+/** These settings with [label], the size kept in proportion. A bar of nothing but colors fades. */
 internal fun AppSettings.withWizardLabel(label: GradeLabel): AppSettings {
     if (label == gradeLabel) return this
     val size = wizardSize ?: WizardSize.NORMAL
     val labelled = withGradeLabel(label).withWizardSize(size)
     if (gradeStyle == GradeStyle.ROUND) return labelled
-    val fade = LABELS_ANSWERS.firstOrNull { it.label == label }?.fade ?: 0
     return when {
-        fade > 0 -> labelled.withWizardLook(WizardLook.FADING)
+        label == GradeLabel.NONE -> labelled.withWizardLook(WizardLook.FADING)
         // The fade came with "colors only".
         gradeLabel == GradeLabel.NONE && wizardLook == WizardLook.FADING -> labelled.withWizardLook(WizardLook.SOLID)
         else -> labelled
@@ -118,13 +135,21 @@ internal fun AppSettings.withWizardLabel(label: GradeLabel): AppSettings {
 
 // Size
 
-private fun AppSettings.wizardDp(size: WizardSize): Int = size.ordinal * SIZE_STEP + when {
-    gradeStyle == GradeStyle.ROUND -> AppSettings().roundButtonSize
-    gradeLabel == GradeLabel.WORD_AND_TIME -> AppSettings().gradeBarHeight
-    else -> ONE_LINE_BAR_HEIGHT
+private fun AppSettings.wizardDp(size: WizardSize): Int {
+    val normal = when {
+        gradeStyle == GradeStyle.ROUND -> AppSettings().roundButtonSize
+        gradeLabel == GradeLabel.WORD_AND_TIME -> AppSettings().gradeBarHeight
+        else -> ONE_LINE_BAR_HEIGHT
+    }
+    val smallest = (if (gradeStyle == GradeStyle.ROUND) ROUND_BUTTON_SIZES else GRADE_BAR_HEIGHTS).first
+    return when (size) {
+        WizardSize.EXTRA_SMALL -> smallest
+        WizardSize.SMALL -> (smallest + normal) / 2
+        else -> normal + (size.ordinal - WizardSize.NORMAL.ordinal) * SIZE_STEP
+    }
 }
 
-/** The size these settings have; null if it is none of the three. */
+/** The size these settings have; null if it is none of those offered. */
 internal val AppSettings.wizardSize: WizardSize?
     get() = WizardSize.entries.firstOrNull {
         wizardDp(it) == if (gradeStyle == GradeStyle.ROUND) roundButtonSize else gradeBarHeight
@@ -157,11 +182,34 @@ private fun AppSettings.plainTransparency(): Int = AppSettings(gradeStyle = grad
 
 internal fun AppSettings.withWizardLook(look: WizardLook): AppSettings =
     withGradeTransparency(if (look == WizardLook.SEE_THROUGH) SEE_THROUGH else plainTransparency()).let {
-        if (gradeStyle == GradeStyle.ROUND) it else it.copy(gradeBarFade = if (look == WizardLook.FADING) COLORS_ONLY_FADE else 0)
+        if (gradeStyle == GradeStyle.ROUND) it else it.copy(gradeBarFade = if (look == WizardLook.FADING) FADE else 0)
     }
 
 /** The look these settings have; null if it is none of those offered. */
 internal val AppSettings.wizardLook: WizardLook? get() = wizardLooks().firstOrNull { withWizardLook(it) == this }
+
+/**
+ * The assistant over the first card of the first deck. Back on its first step closes it too, then the buttons stay as
+ * they are. It does not come again either way.
+ */
+@Composable
+internal fun FirstButtonWizard(onClose: () -> Unit) {
+    val shownAt = remember { SystemClock.uptimeMillis() }
+    BackHandler(onBack = onClose)
+    Box(
+        // A second tap on the deck, or one meant for the card, must not answer anything.
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                var early = true
+                while (true) {
+                    val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                    changes.firstOrNull { it.changedToDown() }?.let { early = it.uptimeMillis - shownAt < TIP_GRACE_MS }
+                    if (early) changes.forEach { it.consume() }
+                }
+            }
+        },
+    ) { ButtonWizardScreen(onClose) }
+}
 
 /** The assistant, a page of the rating settings. [onDone] leaves it; back does so without storing anything. */
 @Composable
@@ -173,37 +221,39 @@ internal fun ButtonWizardScreen(onDone: () -> Unit) {
     val steps = draft.wizardSteps
     val at = steps.indexOf(step)
     // On the first step back leaves the page, as everywhere.
-    BackHandler(enabled = at > 0) { step = steps[at - 1] }
+    val back = { step = steps[at - 1] }
+    BackHandler(enabled = at > 0, onBack = back)
     fun finish() {
         store.update { it.withButtonsOf(draft) }
-        // Answered here, so the app need not ask after a few cards.
-        TipStore.get(context).markSeen(Tip.LABELS)
+        // Opened from the settings before the first deck: then it need not come by itself.
+        TipStore.get(context).markSeen(Tip.WIZARD)
         onDone()
     }
     val next = { if (at + 1 < steps.size) step = steps[at + 1] else finish() }
+    val previous = back.takeIf { at > 0 }
     key(step) {
         when (step) {
             WizardStep.STYLE -> WizardPage(
-                step, at, steps.size, draft, GradeStyle.entries, draft.gradeStyle, { stringResource(it.label) }, { draft = draft.withWizardStyle(it) }, next,
+                step, at, steps.size, draft, GradeStyle.entries, draft.gradeStyle, { stringResource(it.label) }, { draft = draft.withWizardStyle(it) }, next, previous,
             )
             WizardStep.BUTTONS -> WizardPage(
                 // As it was on opening the step: the present choice must not vanish with a tap to another.
                 step, at, steps.size, draft, remember { draft.wizardButtons() }, draft.gradeButtons,
                 { if (it.isEmpty()) stringResource(R.string.wizard_no_buttons) else gradeNames(it).replace(" ·", "\u00A0·") }, // no line starts with a dot
-                { draft = draft.copy(gradeButtons = it) }, next,
+                { draft = draft.copy(gradeButtons = it) }, next, previous,
             )
             WizardStep.LABELS -> WizardPage(
                 // Likewise.
                 step, at, steps.size, draft, remember { draft.wizardLabels() }, draft.gradeLabel, { stringResource(it.label) },
-                { draft = draft.withWizardLabel(it) }, next,
+                { draft = draft.withWizardLabel(it) }, next, previous,
             )
             WizardStep.SIZE -> WizardPage(
                 step, at, steps.size, draft, draft.wizardSizes(gradeDisplay()), draft.wizardSize, { stringResource(it.label) },
-                { draft = draft.withWizardSize(it) }, next,
+                { draft = draft.withWizardSize(it) }, next, previous,
             )
             WizardStep.LOOK -> WizardPage(
                 step, at, steps.size, draft, draft.wizardLooks(), draft.wizardLook, { stringResource(it.label) },
-                { draft = draft.withWizardLook(it) }, next,
+                { draft = draft.withWizardLook(it) }, next, previous,
             )
         }
     }
@@ -228,16 +278,12 @@ internal fun <T> List<T>.optionAfter(current: T?, steps: Int): T {
     return this[(if (at < 0) (if (steps > 0) steps - 1 else steps) else at + steps).mod(size)]
 }
 
-/** Size of the arrows and height of the button below them, in dp. */
+/** Size of the arrows, in dp. */
 private const val ARROW_SIZE = 44
-private const val NEXT_HEIGHT = 34
-
-/** Centre of the row with the arrows, so far (dp) above the middle: as on the round buttons' pages, which leaves room for the button below. */
-private const val ROW_ABOVE_MIDDLE = 26
 
 /**
  * One question, all in view without scrolling: arrows or the crown go through the [options], the buttons below show each at
- * once. [current] is null if the settings have a value of their own.
+ * once. [current] is null if the settings have a value of their own, [onBack] on the first step.
  */
 @Composable
 private fun <T : Any> WizardPage(
@@ -250,6 +296,7 @@ private fun <T : Any> WizardPage(
     label: @Composable (T) -> String,
     choose: (T) -> Unit,
     onNext: () -> Unit,
+    onBack: (() -> Unit)?,
 ) {
     val c = LocalAnkiColors.current
     val spec = gradeBarSpec(draft)
@@ -260,6 +307,12 @@ private fun <T : Any> WizardPage(
     val perStep = with(LocalDensity.current) { CROWN_STEP.toPx() }
     var turned by remember { mutableFloatStateOf(0f) }
     val pane = stringResource(step.title)
+    // On the smallest displays the buttons move closer together, to stay clear of the largest rating buttons.
+    val roomy = display.height >= 210
+    val rowAbove = if (roomy) 34 else 30 // centre of the row with the arrows, above the middle
+    val nextHeight = if (roomy) 34 else 30
+    val nextTop = ARROW_SIZE / 2 - rowAbove + if (roomy) 4 else 2 // from the middle
+    val backHeight = if (roomy) 26 else 22
     Box(
         Modifier.fillMaxSize().background(c.background).semantics { paneTitle = pane }
             .gradeBarTaps(spec, enabled = true, pressed) {}
@@ -272,7 +325,7 @@ private fun <T : Any> WizardPage(
             .focusRequester(focus)
             .focusable(),
     ) {
-        if (step == WizardStep.LOOK) SampleText(Modifier.align(Alignment.BottomCenter), below = ARROW_SIZE / 2 - ROW_ABOVE_MIDDLE + NEXT_HEIGHT + 6)
+        if (step == WizardStep.LOOK) SampleText(Modifier.align(Alignment.BottomCenter), below = nextTop + nextHeight + backHeight)
         FittingText(
             stringResource(R.string.wizard_step, at + 1, count), 10, color = c.textDim,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = if (display.round) 12.dp else 3.dp).width(84.dp),
@@ -281,7 +334,7 @@ private fun <T : Any> WizardPage(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.align(Alignment.Center).offset(y = -ROW_ABOVE_MIDDLE.dp),
+            modifier = Modifier.align(Alignment.Center).offset(y = -rowAbove.dp),
         ) {
             // Screen readers hear where an arrow leads.
             val previous = options.optionAfter(current, -1)
@@ -289,7 +342,7 @@ private fun <T : Any> WizardPage(
             StepButton("‹", label(previous), size = ARROW_SIZE.dp) { choose(previous) }
             val width = (display.width * 0.92f - 2 * ARROW_SIZE - 8).coerceAtMost(120f)
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(width.dp, ARROW_SIZE.dp)) {
-                OptionText(if (current == null) stringResource(R.string.preset_custom) else label(current), width.dp)
+                OptionText(if (current == null) stringResource(R.string.wizard_custom) else label(current), width.dp)
             }
             StepButton("›", label(following), size = ARROW_SIZE.dp) { choose(following) }
         }
@@ -297,8 +350,7 @@ private fun <T : Any> WizardPage(
             onClick = onNext,
             colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.background),
             contentPadding = PaddingValues(horizontal = 8.dp),
-            modifier = Modifier.align(Alignment.Center).offset(y = (ARROW_SIZE / 2 - ROW_ABOVE_MIDDLE + 4 + NEXT_HEIGHT / 2).dp)
-                .size(76.dp, NEXT_HEIGHT.dp),
+            modifier = Modifier.align(Alignment.Center).offset(y = (nextTop + nextHeight / 2).dp).size(76.dp, nextHeight.dp),
         ) {
             FittingText(
                 stringResource(if (at + 1 < count) R.string.wizard_next else R.string.done), 14, color = c.background,
@@ -306,6 +358,11 @@ private fun <T : Any> WizardPage(
             )
         }
         PreviewBar(draft, spec, pressed, transparency = draft.gradeTransparency)
+        if (onBack != null) Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.align(Alignment.Center).offset(y = (nextTop + nextHeight + backHeight / 2).dp).size(76.dp, backHeight.dp)
+                .clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
+        ) { FittingText(stringResource(R.string.wizard_back), 13, color = c.accent, modifier = Modifier.fillMaxWidth()) }
     }
 }
 

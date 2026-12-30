@@ -24,12 +24,32 @@ class ButtonWizardTest {
         assertEquals(own, own.withButtonsOf(own))
     }
 
-    @Test fun `the labels bring the height and fade of the presets`() {
-        for (answer in LABELS_ANSWERS) {
-            assertEquals(answer, AppSettings().withWizardLabel(answer.label).labelsAnswer)
+    @Test fun `the labels bring the height that fits them, and only colors fade`() {
+        for (label in AppSettings().wizardLabels()) {
+            // Whatever was tried before leaves nothing behind.
+            for (before in AppSettings().wizardLabels()) {
+                val s = AppSettings().withWizardLabel(before).withWizardLabel(label)
+                assertEquals(label, s.gradeLabel)
+                assertEquals("$before $label", if (label == GradeLabel.WORD_AND_TIME) 30 else 26, s.gradeBarHeight)
+                assertEquals("$before $label", if (label == GradeLabel.NONE) 80 else 0, s.gradeBarFade)
+            }
         }
-        val back = AppSettings().withWizardLabel(GradeLabel.NONE).withWizardLabel(GradeLabel.WORD)
-        assertEquals(0, back.gradeBarFade)
+    }
+
+    @Test fun `symbols are offered only to those who have them`() {
+        assertEquals(4, AppSettings().wizardLabels().size)
+        assertTrue(GradeLabel.SYMBOL !in AppSettings().wizardLabels())
+        assertTrue(GradeLabel.SYMBOL in AppSettings().withGradeLabel(GradeLabel.SYMBOL).wizardLabels())
+    }
+
+    @Test fun `each size is larger than the one before, from the smallest to choose at all`() {
+        for (style in GradeStyle.entries) for (label in GradeLabel.entries) {
+            val sizes = WizardSize.entries.map {
+                AppSettings(gradeStyle = style).withGradeLabel(label).withWizardSize(it).run { if (style == GradeStyle.BAR) gradeBarHeight else roundButtonSize }
+            }
+            assertEquals(sizes.sorted().distinct(), sizes)
+            assertEquals((if (style == GradeStyle.BAR) GRADE_BAR_HEIGHTS else ROUND_BUTTON_SIZES).first, sizes.first())
+        }
     }
 
     @Test fun `another label keeps the chosen size`() {
@@ -61,7 +81,7 @@ class ButtonWizardTest {
             val s = AppSettings(gradeStyle = GradeStyle.ROUND, gradeButtons = Grade.entries.take(count))
             val shown = s.wizardSizes(display).map { s.withWizardSize(it).fittedRoundButtons(display).size }
             assertEquals(shown.distinct(), shown)
-            assertEquals(WizardSize.NORMAL, s.wizardSizes(display).first())
+            assertEquals(listOf(WizardSize.EXTRA_SMALL, WizardSize.SMALL, WizardSize.NORMAL), s.wizardSizes(display).take(3))
             assertEquals(WizardSize.entries, s.copy(gradeStyle = GradeStyle.BAR).wizardSizes(display))
         }
     }
@@ -77,9 +97,9 @@ class ButtonWizardTest {
     @Test fun `the arrows go round, and from a value of one's own to an end`() {
         val options = WizardSize.entries
         assertEquals(WizardSize.LARGE, options.optionAfter(WizardSize.NORMAL, 1))
-        assertEquals(WizardSize.EXTRA_LARGE, options.optionAfter(WizardSize.NORMAL, -1))
-        assertEquals(WizardSize.NORMAL, options.optionAfter(WizardSize.EXTRA_LARGE, 1))
-        assertEquals(WizardSize.NORMAL, options.optionAfter(null, 1))
+        assertEquals(WizardSize.EXTRA_LARGE, options.optionAfter(WizardSize.EXTRA_SMALL, -1))
+        assertEquals(WizardSize.EXTRA_SMALL, options.optionAfter(WizardSize.EXTRA_LARGE, 1))
+        assertEquals(WizardSize.EXTRA_SMALL, options.optionAfter(null, 1))
         assertEquals(WizardSize.EXTRA_LARGE, options.optionAfter(null, -1))
     }
 

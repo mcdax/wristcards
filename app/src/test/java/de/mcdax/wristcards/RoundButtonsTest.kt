@@ -31,7 +31,7 @@ class RoundButtonsTest {
 
     /** A few of them for checks that look at many points. */
     private fun some(tapExtra: Int, check: (GradeDisplay, RoundButtonsSpec, RoundButtonsGeometry) -> Unit) {
-        for (d in displays) for (count in 1..4) for (size in listOf(32, 40, 60)) for (distance in listOf(0, 4, 24)) {
+        for (d in displays) for (count in 1..4) for (size in listOf(28, 40, 60)) for (distance in listOf(0, 4, 24)) {
             val spec = d.fitRoundButtons(count, size, distance, tapExtra)
             check(d, spec, spec.on(d))
         }
@@ -78,7 +78,7 @@ class RoundButtonsTest {
     @Test fun `every step of size and distance within its range shows`() {
         for (d in displays) for (count in 1..4) {
             val sizes = d.roundButtonSizes(count)
-            assertEquals("$d $count", 32, sizes.first)
+            assertEquals("$d $count", 28, sizes.first)
             assertTrue("$d $count: $sizes", sizes.last >= 40)
             for (size in sizes) {
                 val distances = d.roundButtonDistances(count, size)
@@ -185,7 +185,7 @@ class RoundButtonsTest {
                 assertTrue(name, buttons.drawnAt(middle.x, middle.y))
                 // Half a pixel, because 213 dp at 1.5 are not whole pixels.
                 assertTrue(name, node.left >= 0 && node.right <= d.width * density + 0.5f && node.bottom <= d.height * density + 0.5f)
-                assertTrue(name, node.width >= 28 * density && node.height >= 34 * density)
+                assertTrue(name, node.width >= 26 * density && node.height >= 34 * density)
                 // ci/screens.py taps the middle of a node down to this height.
                 assertTrue(name, middle.y <= d.height * density * 0.95f)
                 for (other in nodes.drop(i + 1)) assertFalse("$name, $other", node.overlaps(other))

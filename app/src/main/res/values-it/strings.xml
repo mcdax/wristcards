@@ -101,6 +101,7 @@
         <item quantity="many">%1$d di mazzi</item>
         <item quantity="other">%1$d mazzi</item>
     </plurals>
+    <string name="opt_extra_small">Molto piccolo</string>
     <string name="opt_small">Piccolo</string>
     <string name="opt_normal">Normale</string>
     <string name="opt_large">Grande</string>
@@ -173,21 +174,19 @@
     <string name="wizard_summary">Passo dopo passo</string>
     <string name="wizard_step">Passo %1$d di %2$d</string>
     <string name="wizard_next">Avanti</string>
+    <string name="wizard_back">Indietro</string>
     <string name="wizard_no_buttons">Nessuno, solo scorrimento</string>
     <string name="opt_extra_large">Molto grande</string>
     <string name="wizard_look">Aspetto</string>
     <string name="look_solid">Opaco</string>
     <string name="look_see_through">Traslucido</string>
-    <string name="set_presets">Preimpostazioni</string>
-    <string name="preset_custom">Personalizzato</string>
+    <string name="wizard_custom">Personalizzato</string>
     <string name="set_button_labels">Testo dei pulsanti</string>
     <string name="labels_words_times">Parole e tempi</string>
     <string name="labels_words">Solo parole</string>
     <string name="labels_times">Solo tempi</string>
     <string name="labels_symbols">Simboli</string>
     <string name="labels_none">Solo colori</string>
-    <string name="labels_question">Cosa vuoi sui pulsanti?</string>
-    <string name="labels_change_later">Puoi cambiarlo quando vuoi in %1$s</string>
     <string name="set_legend">Legenda sopra i mazzi</string>
     <string name="open_failed">Impossibile aprire la raccolta</string>
     <string name="load_failed">Impossibile caricare la carta</string>
@@ -215,7 +214,7 @@
     <string name="tip_zoom_title">Tocca l\'immagine per ingrandirla</string>
     <string name="tip_zoom_body">poi ruota la corona per lo zoom</string>
     <string name="tip_buttons_title">Personalizza questi pulsanti</string>
-    <string name="tip_buttons_body">Quali, ordine, altezza o nessuno</string>
+    <string name="tip_buttons_change">Puoi cambiarlo quando vuoi in %1$s</string>
     <string name="tip_complication_title">Carte da ripassare sul quadrante</string>
     <string name="tip_complication_body">Tieni premuto il quadrante › Modifica › Wristcards</string>
     <string name="tip_got_it">Ho capito</string>

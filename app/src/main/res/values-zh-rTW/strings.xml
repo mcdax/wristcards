@@ -99,6 +99,7 @@
     <plurals name="deck_count">
         <item quantity="other">%1$d 個牌組</item>
     </plurals>
+    <string name="opt_extra_small">特小</string>
     <string name="opt_small">小</string>
     <string name="opt_normal">正常</string>
     <string name="opt_large">大</string>
@@ -168,21 +169,19 @@
     <string name="wizard_summary">逐步設定</string>
     <string name="wizard_step">第 %1$d 步，共 %2$d 步</string>
     <string name="wizard_next">下一步</string>
+    <string name="wizard_back">上一步</string>
     <string name="wizard_no_buttons">無，僅滑動</string>
     <string name="opt_extra_large">特大</string>
     <string name="wizard_look">外觀</string>
     <string name="look_solid">不透明</string>
     <string name="look_see_through">半透明</string>
-    <string name="set_presets">預設組合</string>
-    <string name="preset_custom">自訂</string>
+    <string name="wizard_custom">自訂</string>
     <string name="set_button_labels">按鈕標籤</string>
     <string name="labels_words_times">文字和間隔</string>
     <string name="labels_words">僅文字</string>
     <string name="labels_times">僅間隔</string>
     <string name="labels_symbols">符號</string>
     <string name="labels_none">僅顏色</string>
-    <string name="labels_question">按鈕上要顯示什麼？</string>
-    <string name="labels_change_later">可隨時在「%1$s」中變更</string>
     <string name="set_legend">牌組上方顯示圖例</string>
     <string name="open_failed">無法開啟收藏</string>
     <string name="load_failed">無法載入卡片</string>
@@ -210,7 +209,7 @@
     <string name="tip_zoom_title">輕觸圖片放大</string>
     <string name="tip_zoom_body">然後轉動錶冠縮放</string>
     <string name="tip_buttons_title">可自訂這些按鈕</string>
-    <string name="tip_buttons_body">種類、順序、高度，或全部關閉</string>
+    <string name="tip_buttons_change">可隨時在「%1$s」中變更</string>
     <string name="tip_complication_title">在錶面上顯示待複習卡片</string>
     <string name="tip_complication_body">長按錶面 › 編輯 › Wristcards</string>
     <string name="tip_got_it">知道了</string>

@@ -102,6 +102,7 @@
         <item quantity="many">%1$d talii</item>
         <item quantity="other">%1$d talii</item>
     </plurals>
+    <string name="opt_extra_small">Bardzo mały</string>
     <string name="opt_small">Mały</string>
     <string name="opt_normal">Normalny</string>
     <string name="opt_large">Duży</string>
@@ -177,21 +178,19 @@
     <string name="wizard_summary">Krok po kroku</string>
     <string name="wizard_step">Krok %1$d z %2$d</string>
     <string name="wizard_next">Dalej</string>
+    <string name="wizard_back">Wstecz</string>
     <string name="wizard_no_buttons">Brak, tylko przesuwanie</string>
     <string name="opt_extra_large">Bardzo duży</string>
     <string name="wizard_look">Wygląd</string>
     <string name="look_solid">Kryjące</string>
     <string name="look_see_through">Półprzezroczyste</string>
-    <string name="set_presets">Gotowe ustawienia</string>
-    <string name="preset_custom">Własne</string>
+    <string name="wizard_custom">Własne</string>
     <string name="set_button_labels">Opis przycisków</string>
     <string name="labels_words_times">Słowa i czasy</string>
     <string name="labels_words">Tylko słowa</string>
     <string name="labels_times">Tylko czasy</string>
     <string name="labels_symbols">Symbole</string>
     <string name="labels_none">Tylko kolory</string>
-    <string name="labels_question">Co ma być na przyciskach?</string>
-    <string name="labels_change_later">Możesz to zmienić w każdej chwili: %1$s</string>
     <string name="set_legend">Legenda nad taliami</string>
     <string name="open_failed">Nie można otworzyć kolekcji</string>
     <string name="load_failed">Nie można wczytać karty</string>
@@ -219,7 +218,7 @@
     <string name="tip_zoom_title">Dotknij obrazu, aby go powiększyć</string>
     <string name="tip_zoom_body">potem obróć koronkę, aby przybliżyć</string>
     <string name="tip_buttons_title">Dostosuj te przyciski</string>
-    <string name="tip_buttons_body">Wybór, kolejność, wysokość lub brak</string>
+    <string name="tip_buttons_change">Możesz to zmienić w każdej chwili: %1$s</string>
     <string name="tip_complication_title">Karty do powtórki na tarczy zegarka</string>
     <string name="tip_complication_body">Przytrzymaj tarczę › Edytuj › Wristcards</string>
     <string name="tip_got_it">Rozumiem</string>

@@ -98,20 +98,19 @@ SCREENS = [
     settings_list("account", "SYNC", "Server & account", "Sign out", [["tap_text", "^Server & account$"]]),
     settings_list("deck list", "DECKS", "Deck list", "Long-press a deck to pin or hide it."),
     {"name": "answer", "deck": "Physics", "steps": [["tap", 0.5, 0.4]]},
-    {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 24", "steps": [["tap", 0.5, 0.4]]},
+    {"name": "answer thin bar", "deck": "Physics", "extras": "--ei barHeight 20", "steps": [["tap", 0.5, 0.4]]},
     {"name": "answer thick bar", "deck": "Physics", "extras": "--ei barHeight 46", "steps": [["tap", 0.5, 0.4]]},
     # The round buttons, also where they touch the edge (the largest always do), and their drawn tap area.
     # Opens at the chosen row, so its title is above the display ("from_top" scrolls there after the opening state).
     round_settings("button style", "STYLE", rows=True, ends=("Button style", "Round buttons"), from_top=True),
     round_settings("button assistant", "WIZARD", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
-    round_settings("presets", "PRESETS", rows=True, ends=("Presets", "Colors only")),
     round_settings("button labels", "LABELS", rows=True, ends=("Button labels", "Colors only")),
     round_settings("round button size", "ROUNDSIZE", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
     round_settings("round button distance", "ROUNDDISTANCE", "--ei roundDistance 0", at_edge=True),
     round_settings("round tap area", "ROUNDTAPAREA", "--ei roundSize 60 --ei roundDistance 0 --ei roundTapExtra 24", at_edge=True),
-    round_settings("round tap area, small buttons", "ROUNDTAPAREA", "--ei roundSize 32 --ei roundDistance 2 --ei roundTapExtra 24"),
+    round_settings("round tap area, small buttons", "ROUNDTAPAREA", "--ei roundSize 28 --ei roundDistance 2 --ei roundTapExtra 24"),
     round_answer("round buttons"),
-    round_answer("small round buttons", "--ei roundSize 32 --ei roundDistance 2"),
+    round_answer("small round buttons", "--ei roundSize 28 --ei roundDistance 2"),
     round_answer("round buttons at the edge", "--ei roundDistance 0", at_edge=True),
     round_answer("largest round buttons", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
     round_answer("two round buttons", "--ei roundSize 60 --ei roundDistance 2 --es gradeButtons AGAIN,GOOD"),
@@ -128,9 +127,6 @@ SCREENS = [
      "shows": r"^Tap image to enlarge"},
     {"name": "tip buttons", "deck": "Spanish", "tips": ["buttons"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]],
      "shows": r"^Customize these buttons"},
-    # A list like the settings pages, so it is checked as one.
-    {"name": "labels question", "deck": "Spanish", "tips": ["labels"], "hints_seen": True, "rows": True, "steps": [["sleep", 1.0]],
-     "ends": ("What should the buttons show?", "Done")},
     {"name": "tip complication", "tips": ["complication"], "hints_seen": True, "steps": [],
      "shows": r"^Due cards on your watch face"},
 ]

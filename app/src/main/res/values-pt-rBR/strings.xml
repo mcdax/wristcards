@@ -101,6 +101,7 @@
         <item quantity="many">%1$d de baralhos</item>
         <item quantity="other">%1$d baralhos</item>
     </plurals>
+    <string name="opt_extra_small">Muito pequeno</string>
     <string name="opt_small">Pequeno</string>
     <string name="opt_normal">Normal</string>
     <string name="opt_large">Grande</string>
@@ -173,21 +174,19 @@
     <string name="wizard_summary">Passo a passo</string>
     <string name="wizard_step">Passo %1$d de %2$d</string>
     <string name="wizard_next">Avançar</string>
+    <string name="wizard_back">Voltar</string>
     <string name="wizard_no_buttons">Nenhum, só deslizar</string>
     <string name="opt_extra_large">Muito grande</string>
     <string name="wizard_look">Aparência</string>
     <string name="look_solid">Opaco</string>
     <string name="look_see_through">Translúcido</string>
-    <string name="set_presets">Predefinições</string>
-    <string name="preset_custom">Personalizado</string>
+    <string name="wizard_custom">Personalizado</string>
     <string name="set_button_labels">Texto dos botões</string>
     <string name="labels_words_times">Palavras e tempos</string>
     <string name="labels_words">Só palavras</string>
     <string name="labels_times">Só tempos</string>
     <string name="labels_symbols">Símbolos</string>
     <string name="labels_none">Só cores</string>
-    <string name="labels_question">O que você quer nos botões?</string>
-    <string name="labels_change_later">Você pode mudar isso quando quiser em %1$s</string>
     <string name="set_legend">Legenda acima dos baralhos</string>
     <string name="open_failed">Não foi possível abrir a coleção</string>
     <string name="load_failed">Não foi possível carregar o cartão</string>
@@ -215,7 +214,7 @@
     <string name="tip_zoom_title">Toque na imagem para ampliar</string>
     <string name="tip_zoom_body">depois gire a coroa para dar zoom</string>
     <string name="tip_buttons_title">Personalize estes botões</string>
-    <string name="tip_buttons_body">Quais, ordem, altura ou nenhum</string>
+    <string name="tip_buttons_change">Você pode mudar isso quando quiser em %1$s</string>
     <string name="tip_complication_title">Cartões pendentes no mostrador</string>
     <string name="tip_complication_body">Pressione e segure o mostrador › Editar › Wristcards</string>
     <string name="tip_got_it">Entendi</string>
