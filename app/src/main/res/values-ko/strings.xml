@@ -170,7 +170,6 @@
     <string name="labels_times">간격만</string>
     <string name="labels_symbols">기호</string>
     <string name="labels_none">색상만</string>
-    <string name="labels_none_fading">색상만(흐려짐)</string>
     <string name="labels_question">버튼에 무엇을 표시할까요?</string>
     <string name="labels_change_later">%1$s에서 언제든지 바꿀 수 있습니다</string>
     <string name="set_legend">덱 위에 범례</string>

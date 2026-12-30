@@ -186,7 +186,6 @@
     <string name="labels_times">Times only</string>
     <string name="labels_symbols">Symbols</string>
     <string name="labels_none">Colors only</string>
-    <string name="labels_none_fading">Colors only, fading</string>
     <string name="labels_question">What should the buttons show?</string>
     <!-- %1$s: where, e.g. Settings › Rating -->
     <string name="labels_change_later">You can change this any time under %1$s</string>

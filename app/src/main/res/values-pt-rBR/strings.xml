@@ -175,7 +175,6 @@
     <string name="labels_times">Só tempos</string>
     <string name="labels_symbols">Símbolos</string>
     <string name="labels_none">Só cores</string>
-    <string name="labels_none_fading">Só cores, esmaecendo</string>
     <string name="labels_question">O que você quer nos botões?</string>
     <string name="labels_change_later">Você pode mudar isso quando quiser em %1$s</string>
     <string name="set_legend">Legenda acima dos baralhos</string>

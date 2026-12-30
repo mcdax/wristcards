@@ -170,7 +170,6 @@
     <string name="labels_times">仅间隔</string>
     <string name="labels_symbols">符号</string>
     <string name="labels_none">仅颜色</string>
-    <string name="labels_none_fading">仅颜色，渐隐</string>
     <string name="labels_question">按钮上显示什么？</string>
     <string name="labels_change_later">可随时在“%1$s”中更改</string>
     <string name="set_legend">牌组上方显示图例</string>

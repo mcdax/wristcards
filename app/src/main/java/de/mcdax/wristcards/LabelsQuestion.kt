@@ -119,7 +119,7 @@ internal fun LabelsQuestion(ratedAt: Long, onClose: () -> Unit) {
                     colors = radioColors(),
                     modifier = itemModifier().fillMaxWidth(),
                     transformation = itemTransformation(),
-                    label = { Text(stringResource(if (answer.fade > 0) R.string.labels_none_fading else answer.label.label), maxLines = Int.MAX_VALUE) },
+                    label = { Text(stringResource(answer.label.label), maxLines = Int.MAX_VALUE) },
                 )
             }
             item {

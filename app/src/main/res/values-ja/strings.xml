@@ -170,7 +170,6 @@
     <string name="labels_times">間隔のみ</string>
     <string name="labels_symbols">記号</string>
     <string name="labels_none">色のみ</string>
-    <string name="labels_none_fading">色のみ（ぼかし）</string>
     <string name="labels_question">ボタンに何を表示しますか？</string>
     <string name="labels_change_later">%1$s でいつでも変更できます</string>
     <string name="set_legend">デッキの上に凡例</string>

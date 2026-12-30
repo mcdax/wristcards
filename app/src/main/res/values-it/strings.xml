@@ -175,7 +175,6 @@
     <string name="labels_times">Solo tempi</string>
     <string name="labels_symbols">Simboli</string>
     <string name="labels_none">Solo colori</string>
-    <string name="labels_none_fading">Solo colori, sfumati</string>
     <string name="labels_question">Cosa vuoi sui pulsanti?</string>
     <string name="labels_change_later">Puoi cambiarlo quando vuoi in %1$s</string>
     <string name="set_legend">Legenda sopra i mazzi</string>

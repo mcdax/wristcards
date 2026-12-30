@@ -179,7 +179,6 @@
     <string name="labels_times">Tylko czasy</string>
     <string name="labels_symbols">Symbole</string>
     <string name="labels_none">Tylko kolory</string>
-    <string name="labels_none_fading">Tylko kolory, zanikające</string>
     <string name="labels_question">Co ma być na przyciskach?</string>
     <string name="labels_change_later">Możesz to zmienić w każdej chwili: %1$s</string>
     <string name="set_legend">Legenda nad taliami</string>

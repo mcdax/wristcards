@@ -982,7 +982,7 @@ def labels_question():
         expect_stored('<int name="gradeBarHeight" value="26" />')
         expect_stored('<boolean name="showButtonLabels" value="false" />')
         # The last answer: no labels, and the colours fade.
-        tap(scroll_to(r"^Colors only, fading$", band=above_bar))
+        tap(scroll_to(r"^Colors only$", band=above_bar))
         expect_stored('<int name="gradeBarFade" value="80" />')
         expect_stored('<boolean name="showIntervals" value="false" />')
         # The page stays open to compare; the answer of before brings its height back.
