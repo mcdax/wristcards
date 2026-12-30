@@ -195,13 +195,8 @@
     <string name="tip_swipe_body">またはボタンをタップ</string>
     <string name="tip_swipe_left_spoken">左にスワイプ：%1$s</string>
     <string name="tip_swipe_right_spoken">右にスワイプ：%1$s</string>
-    <string name="tip_undo_title">間違えて評価しましたか？</string>
-    <string name="tip_undo_body">↶ をタップで元に戻す</string>
-    <string name="tip_undo_spoken">下の元に戻す矢印をタップすると評価を取り消せます</string>
     <string name="tip_back_title">左端からスワイプで戻る</string>
     <string name="tip_back_body">または戻るボタンを押す</string>
-    <string name="tip_menu_title">カードを長押しするとメニューが開きます</string>
-    <string name="tip_menu_body">フラグ、マーク、今日は除外、休止</string>
     <string name="tip_zoom_title">画像をタップで拡大</string>
     <string name="tip_zoom_body">リューズを回してズーム</string>
     <string name="tip_buttons_title">ボタンはカスタマイズできます</string>

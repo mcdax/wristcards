@@ -195,13 +195,8 @@
     <string name="tip_swipe_body">或輕觸按鈕</string>
     <string name="tip_swipe_left_spoken">向左滑動：%1$s</string>
     <string name="tip_swipe_right_spoken">向右滑動：%1$s</string>
-    <string name="tip_undo_title">評錯了嗎？</string>
-    <string name="tip_undo_body">輕觸 ↶ 復原</string>
-    <string name="tip_undo_spoken">輕觸底部的復原箭頭即可撤回評分</string>
     <string name="tip_back_title">從左邊緣滑動返回</string>
     <string name="tip_back_body">或按返回鍵</string>
-    <string name="tip_menu_title">長按卡片可顯示更多操作</string>
-    <string name="tip_menu_body">旗標、標記、推遲或擱置</string>
     <string name="tip_zoom_title">輕觸圖片放大</string>
     <string name="tip_zoom_body">然後轉動錶冠縮放</string>
     <string name="tip_buttons_title">可自訂這些按鈕</string>

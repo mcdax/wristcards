@@ -200,13 +200,8 @@
     <string name="tip_swipe_body">ou toque em um botão</string>
     <string name="tip_swipe_left_spoken">Deslize para a esquerda: %1$s</string>
     <string name="tip_swipe_right_spoken">Deslize para a direita: %1$s</string>
-    <string name="tip_undo_title">Avaliou por engano?</string>
-    <string name="tip_undo_body">Toque em ↶ para desfazer</string>
-    <string name="tip_undo_spoken">Toque na seta de desfazer embaixo para retirar a avaliação</string>
     <string name="tip_back_title">Deslize da borda esquerda para voltar</string>
     <string name="tip_back_body">ou pressione o botão voltar</string>
-    <string name="tip_menu_title">Pressione e segure o cartão para mais opções</string>
-    <string name="tip_menu_body">Bandeira, marcar, ocultar ou suspender</string>
     <string name="tip_zoom_title">Toque na imagem para ampliar</string>
     <string name="tip_zoom_body">depois gire a coroa para dar zoom</string>
     <string name="tip_buttons_title">Personalize estes botões</string>

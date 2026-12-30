@@ -204,13 +204,8 @@
     <string name="tip_swipe_body">или нажмите кнопку</string>
     <string name="tip_swipe_left_spoken">Смахните влево: %1$s</string>
     <string name="tip_swipe_right_spoken">Смахните вправо: %1$s</string>
-    <string name="tip_undo_title">Оценили по ошибке?</string>
-    <string name="tip_undo_body">Нажмите ↶, чтобы отменить</string>
-    <string name="tip_undo_spoken">Нажмите стрелку отмены внизу, чтобы отменить оценку</string>
     <string name="tip_back_title">Свайп от левого края — назад</string>
     <string name="tip_back_body">или нажмите кнопку «Назад»</string>
-    <string name="tip_menu_title">Долгое нажатие на карточку открывает меню</string>
-    <string name="tip_menu_body">Флажок, отметить, отложить, исключить</string>
     <string name="tip_zoom_title">Нажмите на картинку, чтобы увеличить</string>
     <string name="tip_zoom_body">затем вращайте колёсико для масштаба</string>
     <string name="tip_buttons_title">Настройте эти кнопки</string>

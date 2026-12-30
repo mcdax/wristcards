@@ -873,7 +873,6 @@ DECK_TIP = r"^Tap a deck to study"
 SWIPE_TIP = r"^Swipe to grade"
 BACK_TIP = r"^Swipe from the left edge"
 BUTTONS_TIP = r"^Customize these buttons"
-MENU_TIP = r"^Long-press the card"
 COMPLICATION_TIP = r"^Due cards on your watch face"
 EXIT_TOAST = r"^Go back once more to exit"
 
@@ -1586,23 +1585,6 @@ def bury_and_suspend():
                 raise Failure(f"{action}: want queue {queue} for {question!r}, got {state}")
         expect_reviews(before, "bury and suspend grade nothing")
     finally:
-        set_settings()
-
-
-def menu_tip_opens_menu():
-    # The tip asks for a long press: one on the tip itself closes it and opens the menu.
-    try:
-        question = french()
-        set_tips(unseen=("menu",))
-        start("French")
-        tip_up(MENU_TIP)
-        long_press()
-        wait_for(r"^Suspend$", timeout=5)
-        sh("input keyevent BACK")
-        wait_for(f"^{question}$", timeout=5)
-        absent(MENU_TIP, seconds=1)
-    finally:
-        set_tips()
         set_settings()
 
 
@@ -2409,7 +2391,6 @@ step("a long press opens the card menu and does nothing else", card_menu_only_op
 step("flag and mark are saved, the card stays where it is", flag_and_mark)
 step("undo goes when a flag or mark was set after the rating", undo_only_what_it_names)
 step("bury and suspend take the card out, undo brings it back", bury_and_suspend)
-step("a long press on the menu tip opens the card menu", menu_tip_opens_menu)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("opened from the app list and the watch face, back leaves the app at once", back_after_second_start)

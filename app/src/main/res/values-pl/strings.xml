@@ -204,13 +204,8 @@
     <string name="tip_swipe_body">lub dotknij przycisku</string>
     <string name="tip_swipe_left_spoken">Przesuń w lewo: %1$s</string>
     <string name="tip_swipe_right_spoken">Przesuń w prawo: %1$s</string>
-    <string name="tip_undo_title">Oceniono przez pomyłkę?</string>
-    <string name="tip_undo_body">Dotknij ↶, aby cofnąć</string>
-    <string name="tip_undo_spoken">Dotknij strzałki cofania na dole, aby wycofać ocenę</string>
     <string name="tip_back_title">Przesuń od lewej krawędzi, aby wrócić</string>
     <string name="tip_back_body">lub naciśnij przycisk Wstecz</string>
-    <string name="tip_menu_title">Przytrzymaj kartę, aby zobaczyć więcej</string>
-    <string name="tip_menu_body">Flaga, wyróżnianie, zakopywanie, zawieszanie</string>
     <string name="tip_zoom_title">Dotknij obrazu, aby go powiększyć</string>
     <string name="tip_zoom_body">potem obróć koronkę, aby przybliżyć</string>
     <string name="tip_buttons_title">Dostosuj te przyciski</string>

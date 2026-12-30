@@ -43,32 +43,21 @@ class TipsTest {
     // --- Question side ---
 
     @Test fun `the back tip comes on the first question`() {
-        assertEquals(Tip.BACK, Tips.question(setOf(Tip.DECKS), undoShown = false, askLabels = false, tipInVisit = false))
+        assertEquals(Tip.BACK, Tips.question(setOf(Tip.DECKS), askLabels = false, tipInVisit = false))
     }
 
-    @Test fun `the undo tip comes with the first rated note and goes before the back tip`() {
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.DECKS), undoShown = true, askLabels = false, tipInVisit = false))
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.BACK), undoShown = true, askLabels = false, tipInVisit = false))
-    }
-
-    @Test fun `the card menu tip comes last on the question side`() {
-        assertEquals(Tip.MENU, Tips.question(setOf(Tip.BACK), undoShown = false, askLabels = false, tipInVisit = false))
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.BACK, Tip.MENU), undoShown = true, askLabels = false, tipInVisit = false))
-        assertNull(Tips.question(setOf(Tip.BACK), undoShown = false, askLabels = false, tipInVisit = true))
-        assertNull(Tips.question(seenAllBut(Tip.SWIPE), undoShown = true, askLabels = false, tipInVisit = false))
-    }
-
-    @Test fun `the undo tip is skipped while the rated note is not shown (off in the settings)`() {
-        assertNull(Tips.question(seenAllBut(Tip.UNDO), undoShown = false, askLabels = false, tipInVisit = false))
+    @Test fun `one tip per question side, and none once all are seen`() {
+        assertNull(Tips.question(none, askLabels = false, tipInVisit = true))
+        assertNull(Tips.question(seenAllBut(Tip.SWIPE), askLabels = false, tipInVisit = false))
     }
 
     @Test fun `the question about the labels comes after the tips, once`() {
-        fun tip(seen: Set<Tip>, ask: Boolean = true) = Tips.question(seen, undoShown = false, askLabels = ask, tipInVisit = false)
+        fun tip(seen: Set<Tip>, ask: Boolean = true) = Tips.question(seen, askLabels = ask, tipInVisit = false)
         assertEquals(Tip.LABELS, tip(seenAllBut(Tip.LABELS)))
-        assertEquals(Tip.MENU, tip(seenAllBut(Tip.LABELS, Tip.MENU)))
+        assertEquals(Tip.BACK, tip(seenAllBut(Tip.LABELS, Tip.BACK)))
         assertNull(tip(seenAllBut(Tip.LABELS), ask = false))
         assertNull(tip(seenAllBut()))
-        assertNull(Tips.question(seenAllBut(Tip.LABELS), undoShown = false, askLabels = true, tipInVisit = true))
+        assertNull(Tips.question(seenAllBut(Tip.LABELS), askLabels = true, tipInVisit = true))
     }
 
     @Test fun `the labels are asked for only with enough ratings and an unchanged bar`() {
@@ -95,7 +84,7 @@ class TipsTest {
     }
 
     @Test fun `one tip per question side`() {
-        assertNull(Tips.question(none, undoShown = true, askLabels = false, tipInVisit = true))
+        assertNull(Tips.question(none, askLabels = false, tipInVisit = true))
     }
 
     // --- Answer side ---
@@ -144,7 +133,7 @@ class TipsTest {
         val seen = Tips.skipAll(setOf(Tip.DECKS))
         assertEquals(Tip.entries.toSet(), seen)
         assertNull(Tips.deckList(seen, hasDeck = true, watch = true, syncedOnce = true, tipInVisit = false))
-        assertNull(Tips.question(seen, undoShown = true, askLabels = false, tipInVisit = false))
+        assertNull(Tips.question(seen, askLabels = false, tipInVisit = false))
         assertNull(Tips.answer(seen, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, hasButtons = true, tipInVisit = false))
     }
 
@@ -161,7 +150,7 @@ class TipsTest {
 
     @Test fun `stored keys stay what they were`() {
         // Renaming a key would show the tip again to everyone who has seen it.
-        assertEquals(listOf("decks", "swipe", "undo", "back", "menu", "zoom", "buttons", "complication", "labels"), Tip.entries.map { it.key })
+        assertEquals(listOf("decks", "swipe", "back", "zoom", "buttons", "complication", "labels"), Tip.entries.map { it.key })
     }
 
     @Test fun `a new tip in a later release still shows for users who skipped all`() {
@@ -179,7 +168,7 @@ class TipsTest {
         assertTrue(Tips.performs(Tip.BACK, TipGesture.BACK))
         assertFalse(Tips.performs(Tip.BACK, TipGesture.RATE))
         assertFalse(Tips.performs(Tip.BACK, TipGesture.OTHER))
-        for (tip in listOf(Tip.DECKS, Tip.UNDO, Tip.MENU, Tip.ZOOM, Tip.BUTTONS, Tip.COMPLICATION)) {
+        for (tip in listOf(Tip.DECKS, Tip.ZOOM, Tip.BUTTONS, Tip.COMPLICATION)) {
             for (g in TipGesture.entries) assertFalse("$tip $g", Tips.performs(tip, g))
         }
     }

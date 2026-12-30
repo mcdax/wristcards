@@ -1550,49 +1550,11 @@
       ]
     },
     {
-      "name": "tip undo",
-      "group": "tips",
-      "deck": "Spanish",
-      "tips": [
-        "undo"
-      ],
-      "hints_seen": true,
-      "steps": [
-        [
-          "tap",
-          0.5,
-          0.4
-        ],
-        [
-          "swipe",
-          0.5,
-          0.45,
-          0.99,
-          0.45,
-          150
-        ],
-        [
-          "sleep",
-          0.6
-        ]
-      ]
-    },
-    {
       "name": "tip back",
       "group": "tips",
       "deck": "Spanish",
       "tips": [
         "back"
-      ],
-      "hints_seen": true,
-      "steps": []
-    },
-    {
-      "name": "tip menu",
-      "group": "tips",
-      "deck": "Spanish",
-      "tips": [
-        "menu"
       ],
       "hints_seen": true,
       "steps": []

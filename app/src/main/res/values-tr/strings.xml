@@ -198,13 +198,8 @@
     <string name="tip_swipe_body">veya bir düğmeye dokunun</string>
     <string name="tip_swipe_left_spoken">Sola kaydırın: %1$s</string>
     <string name="tip_swipe_right_spoken">Sağa kaydırın: %1$s</string>
-    <string name="tip_undo_title">Yanlışlıkla mı puanladınız?</string>
-    <string name="tip_undo_body">Geri almak için ↶ simgesine dokunun</string>
-    <string name="tip_undo_spoken">Puanı geri almak için alttaki geri alma okuna dokunun</string>
     <string name="tip_back_title">Geri dönmek için sol kenardan kaydırın</string>
     <string name="tip_back_body">veya geri düğmesine basın</string>
-    <string name="tip_menu_title">Daha fazlası için karta uzun basın</string>
-    <string name="tip_menu_body">Bayrak, işaretle, göm veya askıya al</string>
     <string name="tip_zoom_title">Büyütmek için resme dokunun</string>
     <string name="tip_zoom_body">ardından yakınlaştırmak için kurmayı çevirin</string>
     <string name="tip_buttons_title">Bu düğmeleri özelleştirin</string>

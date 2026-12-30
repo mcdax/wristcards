@@ -204,13 +204,8 @@
     <string name="tip_swipe_body">або торкніться кнопки</string>
     <string name="tip_swipe_left_spoken">Проведіть ліворуч: %1$s</string>
     <string name="tip_swipe_right_spoken">Проведіть праворуч: %1$s</string>
-    <string name="tip_undo_title">Оцінили помилково?</string>
-    <string name="tip_undo_body">Торкніться ↶, щоб скасувати</string>
-    <string name="tip_undo_spoken">Торкніться стрілки скасування внизу, щоб скасувати оцінку</string>
     <string name="tip_back_title">Свайп від лівого краю — назад</string>
     <string name="tip_back_body">або натисніть кнопку «Назад»</string>
-    <string name="tip_menu_title">Довге утримання картки відкриває меню</string>
-    <string name="tip_menu_body">Прапорець, позначити, відкласти, призупинити</string>
     <string name="tip_zoom_title">Торкніться зображення, щоб збільшити</string>
     <string name="tip_zoom_body">потім обертайте коронку для масштабу</string>
     <string name="tip_buttons_title">Налаштуйте ці кнопки</string>

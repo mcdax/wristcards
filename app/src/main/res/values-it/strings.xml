@@ -200,13 +200,8 @@
     <string name="tip_swipe_body">o tocca un pulsante</string>
     <string name="tip_swipe_left_spoken">Scorri a sinistra: %1$s</string>
     <string name="tip_swipe_right_spoken">Scorri a destra: %1$s</string>
-    <string name="tip_undo_title">Valutato per errore?</string>
-    <string name="tip_undo_body">Tocca ↶ per annullare</string>
-    <string name="tip_undo_spoken">Tocca la freccia Annulla in basso per ritirare la valutazione</string>
     <string name="tip_back_title">Scorri dal bordo sinistro per tornare indietro</string>
     <string name="tip_back_body">o premi il tasto Indietro</string>
-    <string name="tip_menu_title">Tieni premuta la carta per altre opzioni</string>
-    <string name="tip_menu_body">Bandiera, contrassegna, seppellisci o sospendi</string>
     <string name="tip_zoom_title">Tocca l\'immagine per ingrandirla</string>
     <string name="tip_zoom_body">poi ruota la corona per lo zoom</string>
     <string name="tip_buttons_title">Personalizza questi pulsanti</string>

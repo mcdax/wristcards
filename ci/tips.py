@@ -7,7 +7,7 @@ keys in that file, so the same file works for the "before" build of a /screens r
 """
 
 # Stored keys of the tips (Tip.key in Tips.kt). A new tip in the app needs its key here.
-TIPS = ("decks", "swipe", "undo", "back", "menu", "zoom", "buttons", "complication", "labels")
+TIPS = ("decks", "swipe", "back", "zoom", "buttons", "complication", "labels")
 
 
 def hints_xml(unseen=(), reveals_seen=False, synced=False, ratings=None):

@@ -217,13 +217,8 @@
     <string name="tip_swipe_left_spoken">Swipe left: %1$s</string>
     <string name="tip_swipe_right_spoken">Swipe right: %1$s</string>
     <string name="tip_settings_path" translatable="false">%1$s › %2$s</string>
-    <string name="tip_undo_title">Graded by mistake?</string>
-    <string name="tip_undo_body">Tap ↶ to undo</string>
-    <string name="tip_undo_spoken">Tap the undo arrow at the bottom to take back the rating</string>
     <string name="tip_back_title">Swipe from the left edge to go back</string>
     <string name="tip_back_body">or press the back button</string>
-    <string name="tip_menu_title">Long-press the card for more</string>
-    <string name="tip_menu_body">Flag, mark, bury or suspend it</string>
     <string name="tip_zoom_title">Tap image to enlarge</string>
     <string name="tip_zoom_body">then turn the crown to zoom</string>
     <string name="tip_buttons_title">Customize these buttons</string>

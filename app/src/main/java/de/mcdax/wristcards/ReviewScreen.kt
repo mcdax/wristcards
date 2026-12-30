@@ -149,11 +149,9 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         shownTip = null
         tipDoneOnSide = true
     }
-    // The undo tip keeps the note (and its undo) on screen until it is closed; the note's time starts again then.
-    // The question about the buttons covers the note, so its time waits as well.
-    val noteWaits = shownTip == Tip.UNDO || askingLabels
-    LaunchedEffect(ratedNote, noteWaits) {
-        if (ratedNote != null && !noteWaits) {
+    // The question about the buttons covers the note, so its time starts again when that is closed.
+    LaunchedEffect(ratedNote, askingLabels) {
+        if (ratedNote != null && !askingLabels) {
             kotlinx.coroutines.delay(settings.ratedNoteSeconds * 1000L)
             ratedNote = null
         }
@@ -506,14 +504,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     }
     // Which tip this side shows, if any. Only on a card that is fully there: not while rating, covered or failed.
     val minImage = with(LocalDensity.current) { 32.dp.toPx() }
-    // The undo tip speaks of a rating.
-    val undoShown = ratedNote?.let { it.step.removal == null } == true && tipTargets[TipTargetKeys.UNDO] != null
     val zoomable = revealed && (tipTargets[TipTargetKeys.IMAGE]?.bounds?.height ?: 0f) >= minImage
     val tipReady = previewCard == null && session.loaded && current != null && !session.busy && !covered && session.error == null
     val tipCandidate = when {
         !tipReady -> null
         revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, settings.gradeButtons.isNotEmpty(), tipInVisit = tipDoneOnSide || shownTip != null)
-        else -> Tips.question(tipsSeen, undoShown, settings.asksForLabels(ratings), tipInVisit = tipDoneOnSide || shownTip != null)
+        else -> Tips.question(tipsSeen, settings.asksForLabels(ratings), tipInVisit = tipDoneOnSide || shownTip != null)
     }
     LaunchedEffect(tipCandidate) {
         if (tipCandidate == null || shownTip != null || tipDoneOnSide) return@LaunchedEffect
@@ -522,9 +518,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val activeTip = shownTip.takeIf { tipReady }
     val tipFrame = when (activeTip) {
         Tip.SWIPE -> swipeTip(settings.swipeLeft, settings.swipeRight, hasButtons = settings.gradeButtons.isNotEmpty(), ::dismissTip)
-        Tip.UNDO -> undoTip(::dismissTip)
         Tip.BACK -> backTip(::dismissTip)
-        Tip.MENU -> menuTip(::dismissTip, onOpenMenu = { openMenu(byTouch = true) })
         Tip.ZOOM -> zoomTip(::dismissTip)
         Tip.BUTTONS -> buttonsTip(gradeBarSpec(settings), ::dismissTip)
         else -> null
@@ -792,7 +786,6 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     modifier = Modifier
                         .widthIn(max = noteWidth)
                         .height(NOTE_HEIGHT.dp)
-                        .tipTarget(TipTargetKeys.UNDO_NOTE)
                         .clip(ButtonDefaults.shape)
                         .background(scheme.surfaceContainer.copy(alpha = 0.97f)),
                 ) {
@@ -811,7 +804,6 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxHeight()
-                            .tipTarget(TipTargetKeys.UNDO, onTap = { undo(note) })
                             .clickable(onClickLabel = undoLabel) { undo(note) }
                             .padding(start = 8.dp, end = 12.dp),
                     ) {

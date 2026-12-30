@@ -195,13 +195,8 @@
     <string name="tip_swipe_body">或点按按钮</string>
     <string name="tip_swipe_left_spoken">向左滑动：%1$s</string>
     <string name="tip_swipe_right_spoken">向右滑动：%1$s</string>
-    <string name="tip_undo_title">评错了？</string>
-    <string name="tip_undo_body">点按 ↶ 撤销</string>
-    <string name="tip_undo_spoken">点按底部的撤销箭头可撤回评分</string>
     <string name="tip_back_title">从左边缘滑动返回</string>
     <string name="tip_back_body">或按返回键</string>
-    <string name="tip_menu_title">长按卡片可显示更多操作</string>
-    <string name="tip_menu_body">旗标、标记、搁置或暂停</string>
     <string name="tip_zoom_title">点按图片放大</string>
     <string name="tip_zoom_body">然后转动表冠缩放</string>
     <string name="tip_buttons_title">可自定义这些按钮</string>

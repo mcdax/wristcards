@@ -198,13 +198,8 @@
     <string name="tip_swipe_body">of tik op een knop</string>
     <string name="tip_swipe_left_spoken">Naar links vegen: %1$s</string>
     <string name="tip_swipe_right_spoken">Naar rechts vegen: %1$s</string>
-    <string name="tip_undo_title">Per ongeluk beoordeeld?</string>
-    <string name="tip_undo_body">Tik op ↶ om ongedaan te maken</string>
-    <string name="tip_undo_spoken">Tik onderaan op de pijl Ongedaan om de beoordeling terug te nemen</string>
     <string name="tip_back_title">Veeg vanaf de linkerrand om terug te gaan</string>
     <string name="tip_back_body">of druk op de terugknop</string>
-    <string name="tip_menu_title">Houd de kaart ingedrukt voor meer</string>
-    <string name="tip_menu_body">Vlag, markeren, begraven of opschorten</string>
     <string name="tip_zoom_title">Tik op de afbeelding om te vergroten</string>
     <string name="tip_zoom_body">draai dan de kroon om te zoomen</string>
     <string name="tip_buttons_title">Pas deze knoppen aan</string>

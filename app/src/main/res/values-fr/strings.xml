@@ -200,13 +200,8 @@
     <string name="tip_swipe_body">ou touchez un bouton</string>
     <string name="tip_swipe_left_spoken">Balayer vers la gauche : %1$s</string>
     <string name="tip_swipe_right_spoken">Balayer vers la droite : %1$s</string>
-    <string name="tip_undo_title">Évalué par erreur ?</string>
-    <string name="tip_undo_body">Touchez ↶ pour annuler</string>
-    <string name="tip_undo_spoken">Touchez la flèche d\'annulation en bas pour retirer l\'évaluation</string>
     <string name="tip_back_title">Balayez depuis le bord gauche pour revenir</string>
     <string name="tip_back_body">ou appuyez sur le bouton retour</string>
-    <string name="tip_menu_title">Appui long sur la carte pour plus d’options</string>
-    <string name="tip_menu_body">Marqueur, marquer, enfouir ou suspendre</string>
     <string name="tip_zoom_title">Touchez l\'image pour l\'agrandir</string>
     <string name="tip_zoom_body">puis tournez la couronne pour zoomer</string>
     <string name="tip_buttons_title">Personnalisez ces boutons</string>
