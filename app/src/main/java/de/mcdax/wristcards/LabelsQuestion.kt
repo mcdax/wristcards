@@ -39,12 +39,15 @@ internal const val RATINGS_BEFORE_LABELS_QUESTION = 3
 /** Height of the bar (dp) with a single line on the buttons, or none. Words and times need the default height. */
 internal const val ONE_LINE_BAR_HEIGHT = 26
 
+/** Fade (percent) of buttons that are only colours. */
+internal const val COLORS_ONLY_FADE = 80
+
 /** An answer: what is on the buttons, and how strongly their colour fades towards the card (percent). */
 internal data class LabelsAnswer(val label: GradeLabel, val fade: Int = 0)
 
 /** The answers, few on purpose: symbols and colours that do not fade are only in the settings. */
 internal val LABELS_ANSWERS = listOf(
-    LabelsAnswer(GradeLabel.WORD_AND_TIME), LabelsAnswer(GradeLabel.WORD), LabelsAnswer(GradeLabel.TIME), LabelsAnswer(GradeLabel.NONE, fade = 80),
+    LabelsAnswer(GradeLabel.WORD_AND_TIME), LabelsAnswer(GradeLabel.WORD), LabelsAnswer(GradeLabel.TIME), LabelsAnswer(GradeLabel.NONE, fade = COLORS_ONLY_FADE),
 )
 
 /** These settings with [answer], and the height that fits it. */

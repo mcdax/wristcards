@@ -173,6 +173,15 @@
     <string name="page_sync_summary">Konto, media, komórkowe</string>
     <string name="page_decks_summary">Legenda, puste talie, wyjście</string>
     <string name="set_scrollbar">Pasek przy długich kartach</string>
+    <string name="wizard_title">Skonfiguruj przyciski</string>
+    <string name="wizard_summary">Krok po kroku</string>
+    <string name="wizard_step">Krok %1$d z %2$d</string>
+    <string name="wizard_next">Dalej</string>
+    <string name="wizard_no_buttons">Brak, tylko przesuwanie</string>
+    <string name="opt_extra_large">Bardzo duży</string>
+    <string name="wizard_look">Wygląd</string>
+    <string name="look_solid">Kryjące</string>
+    <string name="look_see_through">Półprzezroczyste</string>
     <string name="set_presets">Gotowe ustawienia</string>
     <string name="preset_custom">Własne</string>
     <string name="set_button_labels">Opis przycisków</string>

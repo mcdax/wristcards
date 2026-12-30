@@ -169,6 +169,15 @@
     <string name="page_sync_summary">Cuenta, multimedia, datos</string>
     <string name="page_decks_summary">Leyenda, mazos vacíos, salir</string>
     <string name="set_scrollbar">Barra en tarjetas largas</string>
+    <string name="wizard_title">Configurar botones</string>
+    <string name="wizard_summary">Paso a paso</string>
+    <string name="wizard_step">Paso %1$d de %2$d</string>
+    <string name="wizard_next">Siguiente</string>
+    <string name="wizard_no_buttons">Ninguno, solo deslizar</string>
+    <string name="opt_extra_large">Muy grande</string>
+    <string name="wizard_look">Aspecto</string>
+    <string name="look_solid">Opaco</string>
+    <string name="look_see_through">Translúcido</string>
     <string name="set_presets">Preajustes</string>
     <string name="preset_custom">Personalizado</string>
     <string name="set_button_labels">Texto de los botones</string>

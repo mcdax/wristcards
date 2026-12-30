@@ -103,6 +103,7 @@ SCREENS = [
     # The round buttons, also where they touch the edge (the largest always do), and their drawn tap area.
     # Opens at the chosen row, so its title is above the display ("from_top" scrolls there after the opening state).
     round_settings("button style", "STYLE", rows=True, ends=("Button style", "Round buttons"), from_top=True),
+    round_settings("button assistant", "WIZARD", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),
     round_settings("presets", "PRESETS", rows=True, ends=("Presets", "Colors only")),
     round_settings("button labels", "LABELS", rows=True, ends=("Button labels", "Colors only")),
     round_settings("round button size", "ROUNDSIZE", "--ei roundSize 60 --ei roundDistance 0", at_edge=True),

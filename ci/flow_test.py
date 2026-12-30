@@ -1588,6 +1588,47 @@ def bury_and_suspend():
         set_settings()
 
 
+def button_wizard():
+    # Every step with a choice; stored only at the end, and back goes one step back. The arrows are called what they lead to.
+    def next_step(shows):
+        tap(wait_for(r"^Next$"))
+        wait_for(shows)
+
+    def choose(option):
+        tap(wait_for(f"^{option}$", desc=True))
+        wait_for(f"^{option}$")
+
+    try:
+        set_settings()
+        open_settings(r"^Rating$")
+        tap(wait_for(r"^Set up buttons$"))
+        wait_for(r"^Step 1 of 5$")
+        next_step(r"^Step 2 of 5$")
+        choose("None, swipe only")
+        wait_for(r"^Step 2 of 2$")
+        absent(r"^Good, ", seconds=1)
+        choose(r"Again\s· Good")
+        wait_for(r"^Good, ")
+        next_step(r"^Step 3 of 5$")
+        sh("input keyevent BACK")
+        wait_for(r"^Step 2 of 5$")
+        next_step(r"^Step 3 of 5$")
+        choose("Words only")
+        choose("Times only")
+        next_step(r"^Step 4 of 5$")
+        choose("Large")
+        next_step(r"^Step 5 of 5$")
+        choose("See-through")
+        tap(wait_for(r"^Done$"))
+        wait_for(r"^Set up buttons$")
+        for stored in ('<string name="gradeButtons">AGAIN,GOOD</string>', '<int name="gradeBarHeight" value="34" />',
+                       '<int name="gradeTapExtra" value="10" />', '<int name="gradeBarTransparency" value="45" />',
+                       '<boolean name="showButtonLabels" value="false" />'):
+            expect_stored(stored)
+    finally:
+        set_settings()
+
+
 def undo_from_menu():
     # The pill is gone after a second; the card menu still has undo, also with the next answer on screen, once.
     try:
@@ -1606,12 +1647,13 @@ def undo_from_menu():
         wait_for(r"^Again")
         long_press()
         tap(wait_for(r"^Undo$", timeout=5, desc=True))
-        wait_for(f"^{question}$", timeout=5)
+        # The rated card comes back on its answer side.
+        wait_for({"the cat": "^le chat$", "good morning": "^bonjour$", "the book": "^le livre$"}[question], timeout=5)
         wait_for(r"^Again", timeout=5)
-        expect_reviews(before, "after undo from the card menu")
         long_press()
         wait_for(r"^Suspend$", timeout=5)
         absent(r"^Undo$", seconds=1, desc=True)
+        expect_reviews(before, "after undo from the card menu")  # stops the app
     finally:
         set_settings()
 
@@ -2435,9 +2477,11 @@ step("rating buttons and their height are changed in the settings", rating_bar_s
 step("the style and the values of the round buttons are changed in the settings", round_button_settings)
 step("a long press opens the card menu and does nothing else", card_menu_only_opens)
 step("flag and mark are saved, the card stays where it is", flag_and_mark)
+# Before the steps that take cards out of the French deck: it needs a next card after the rating.
+step("undo is in the card menu once the pill is gone", undo_from_menu)
 step("undo goes when a flag or mark was set after the rating", undo_only_what_it_names)
 step("bury and suspend take the card out, undo brings it back", bury_and_suspend)
-step("undo is in the card menu once the pill is gone", undo_from_menu)
+step("the assistant sets up the buttons step by step", button_wizard)
 step("the presets in the settings change labels, height and fade together", presets)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)

@@ -164,6 +164,15 @@
     <string name="page_sync_summary">계정, 미디어, 셀룰러</string>
     <string name="page_decks_summary">범례, 빈 덱, 종료</string>
     <string name="set_scrollbar">긴 카드에 스크롤바</string>
+    <string name="wizard_title">버튼 설정</string>
+    <string name="wizard_summary">단계별 안내</string>
+    <string name="wizard_step">%1$d/%2$d단계</string>
+    <string name="wizard_next">다음</string>
+    <string name="wizard_no_buttons">없음, 스와이프만</string>
+    <string name="opt_extra_large">아주 크게</string>
+    <string name="wizard_look">모습</string>
+    <string name="look_solid">불투명</string>
+    <string name="look_see_through">반투명</string>
     <string name="set_presets">프리셋</string>
     <string name="preset_custom">사용자 지정</string>
     <string name="set_button_labels">버튼 표시</string>

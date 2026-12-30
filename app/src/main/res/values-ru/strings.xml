@@ -173,6 +173,15 @@
     <string name="page_sync_summary">Аккаунт, медиа, сеть</string>
     <string name="page_decks_summary">Легенда, пустые колоды, выход</string>
     <string name="set_scrollbar">Полоса на длинных карточках</string>
+    <string name="wizard_title">Настроить кнопки</string>
+    <string name="wizard_summary">Шаг за шагом</string>
+    <string name="wizard_step">Шаг %1$d из %2$d</string>
+    <string name="wizard_next">Далее</string>
+    <string name="wizard_no_buttons">Без кнопок, только свайпы</string>
+    <string name="opt_extra_large">Очень крупный</string>
+    <string name="wizard_look">Внешний вид</string>
+    <string name="look_solid">Непрозрачные</string>
+    <string name="look_see_through">Полупрозрачные</string>
     <string name="set_presets">Готовые варианты</string>
     <string name="preset_custom">Свой вариант</string>
     <string name="set_button_labels">Подписи кнопок</string>

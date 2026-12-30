@@ -615,6 +615,41 @@
       "steps": []
     },
     {
+      "name": "button assistant 1",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 1 of 5$",
+      "steps": []
+    },
+    {
+      "name": "button assistant 2",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 2 of 5$",
+      "steps": [["tap_text", "^Next$"]]
+    },
+    {
+      "name": "button assistant 3",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 3 of 5$",
+      "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"]]
+    },
+    {
+      "name": "button assistant 4",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 4 of 5$",
+      "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
+    },
+    {
+      "name": "button assistant 5",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 5 of 5$",
+      "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
+    },
+    {
       "name": "presets",
       "group": "settings",
       "route": "settings/page/PRESETS",

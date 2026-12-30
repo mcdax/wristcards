@@ -173,6 +173,15 @@
     <string name="page_sync_summary">Акаунт, медіа, мережа</string>
     <string name="page_decks_summary">Легенда, порожні колоди, вихід</string>
     <string name="set_scrollbar">Смуга на довгих картках</string>
+    <string name="wizard_title">Налаштувати кнопки</string>
+    <string name="wizard_summary">Крок за кроком</string>
+    <string name="wizard_step">Крок %1$d з %2$d</string>
+    <string name="wizard_next">Далі</string>
+    <string name="wizard_no_buttons">Без кнопок, лише свайпи</string>
+    <string name="opt_extra_large">Дуже великий</string>
+    <string name="wizard_look">Зовнішній вигляд</string>
+    <string name="look_solid">Непрозорі</string>
+    <string name="look_see_through">Напівпрозорі</string>
     <string name="set_presets">Готові варіанти</string>
     <string name="preset_custom">Власний варіант</string>
     <string name="set_button_labels">Підписи кнопок</string>

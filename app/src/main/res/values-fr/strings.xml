@@ -169,6 +169,15 @@
     <string name="page_sync_summary">Compte, médias, cellulaire</string>
     <string name="page_decks_summary">Légende, paquets vides, quitter</string>
     <string name="set_scrollbar">Barre sur cartes longues</string>
+    <string name="wizard_title">Configurer les boutons</string>
+    <string name="wizard_summary">Étape par étape</string>
+    <string name="wizard_step">Étape %1$d sur %2$d</string>
+    <string name="wizard_next">Suivant</string>
+    <string name="wizard_no_buttons">Aucun, balayage seul</string>
+    <string name="opt_extra_large">Très grand</string>
+    <string name="wizard_look">Apparence</string>
+    <string name="look_solid">Opaque</string>
+    <string name="look_see_through">Translucide</string>
     <string name="set_presets">Préréglages</string>
     <string name="preset_custom">Personnalisé</string>
     <string name="set_button_labels">Texte des boutons</string>

@@ -164,6 +164,15 @@
     <string name="page_sync_summary">帳戶、媒體、行動網路</string>
     <string name="page_decks_summary">圖例、空牌組、退出</string>
     <string name="set_scrollbar">長卡片顯示捲軸</string>
+    <string name="wizard_title">設定按鈕</string>
+    <string name="wizard_summary">逐步設定</string>
+    <string name="wizard_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="wizard_next">下一步</string>
+    <string name="wizard_no_buttons">無，僅滑動</string>
+    <string name="opt_extra_large">特大</string>
+    <string name="wizard_look">外觀</string>
+    <string name="look_solid">不透明</string>
+    <string name="look_see_through">半透明</string>
     <string name="set_presets">預設組合</string>
     <string name="preset_custom">自訂</string>
     <string name="set_button_labels">按鈕標籤</string>

@@ -169,6 +169,15 @@
     <string name="page_sync_summary">Conta, mídia, celular</string>
     <string name="page_decks_summary">Legenda, baralhos vazios, sair</string>
     <string name="set_scrollbar">Barra em cartões longos</string>
+    <string name="wizard_title">Configurar botões</string>
+    <string name="wizard_summary">Passo a passo</string>
+    <string name="wizard_step">Passo %1$d de %2$d</string>
+    <string name="wizard_next">Avançar</string>
+    <string name="wizard_no_buttons">Nenhum, só deslizar</string>
+    <string name="opt_extra_large">Muito grande</string>
+    <string name="wizard_look">Aparência</string>
+    <string name="look_solid">Opaco</string>
+    <string name="look_see_through">Translúcido</string>
     <string name="set_presets">Predefinições</string>
     <string name="preset_custom">Personalizado</string>
     <string name="set_button_labels">Texto dos botões</string>

@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,7 +59,7 @@ import androidx.wear.compose.material3.Text
 // real size and place, as a live preview.
 
 /** Crown movement for one dp: a click of a watch bezel is about 64 dp, fine crowns report small fractions of it. */
-private val CROWN_STEP = 48.dp
+internal val CROWN_STEP = 48.dp
 
 /** Names of the rating buttons from left to right, or "Off". */
 @Composable
@@ -319,16 +320,7 @@ private fun BarStepScreen(
             .focusable(),
     ) {
         if (showSampleText) SampleText(Modifier.align(Alignment.BottomCenter))
-        BasicText(
-            stringResource(title),
-            style = MaterialTheme.typography.titleMedium.copy(color = c.text, textAlign = TextAlign.Center),
-            maxLines = 1,
-            softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 15.sp, stepSize = 0.5.sp),
-            // The round display is narrow up there.
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (round) 26.dp else 16.dp)
-                .fillMaxWidth(if (round) 0.62f else 0.9f).semantics { heading() },
-        )
+        PreviewTitle(title, round, Modifier.align(Alignment.TopCenter))
         // Above the middle: at the largest height the ends of the arc reach up to the middle of the display. The round
         // buttons can get closer to it (ROUND_BUTTON_HEADROOM), so there the controls sit right below the title.
         Row(
@@ -352,27 +344,39 @@ private fun BarStepScreen(
     }
 }
 
+/** Title of a page that does not scroll, in one line. */
 @Composable
-private fun StepButton(sign: String, description: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick, Modifier.size(52.dp).semantics { contentDescription = description }, enabled = enabled) {
+internal fun PreviewTitle(@StringRes title: Int, round: Boolean, modifier: Modifier) = BasicText(
+    stringResource(title),
+    style = MaterialTheme.typography.titleMedium.copy(color = LocalAnkiColors.current.text, textAlign = TextAlign.Center),
+    maxLines = 1,
+    softWrap = false,
+    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 15.sp, stepSize = 0.5.sp),
+    // The round display is narrow up there.
+    modifier = modifier.padding(top = if (round) 26.dp else 16.dp).fillMaxWidth(if (round) 0.62f else 0.9f).semantics { heading() },
+)
+
+@Composable
+internal fun StepButton(sign: String, description: String, enabled: Boolean = true, size: Dp = 52.dp, onClick: () -> Unit) {
+    FilledTonalIconButton(onClick, Modifier.size(size).semantics { contentDescription = description }, enabled = enabled) {
         Text(sign, fontSize = 24.sp, fontWeight = FontWeight.Medium)
     }
 }
 
-/** Placeholder text in the lower half, running on behind the buttons as a card's text does. */
+/** Placeholder text from [below] the middle (dp) down, running on behind the buttons as a card's text does. */
 @Composable
-private fun SampleText(modifier: Modifier) {
+internal fun SampleText(modifier: Modifier, below: Int = 22) {
     Text(
         stringResource(R.string.sample_text),
         color = LocalAnkiColors.current.text, fontSize = 14.sp, textAlign = TextAlign.Center, overflow = TextOverflow.Clip,
         // Below the controls. Nothing to read, so screen readers pass it over.
-        modifier = modifier.fillMaxWidth(0.9f).height((gradeDisplay().height / 2 - 22).dp).clearAndSetSemantics {},
+        modifier = modifier.fillMaxWidth(0.9f).height((gradeDisplay().height / 2 - below).dp).clearAndSetSemantics {},
     )
 }
 
 /** The rating bar as on a card, with sample intervals; opaque without [transparency]. */
 @Composable
-private fun PreviewBar(s: AppSettings, spec: GradeSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false, transparency: Int = 0) {
+internal fun PreviewBar(s: AppSettings, spec: GradeSpec, pressed: MutableState<Int?>, showTapExtra: Boolean = false, transparency: Int = 0) {
     GradeBar(
         s.gradeButtons, spec, stringResource(R.string.sample_intervals).split(' '),
         showLabels = s.showButtonLabels, showIntervals = s.showIntervals, showSymbols = s.showButtonSymbols, pressed = pressed, showTapExtra = showTapExtra,
