@@ -180,6 +180,8 @@
     <string name="page_decks_summary">Legend, empty decks, exit</string>
     <string name="set_scrollbar">Scrollbar on long cards</string>
     <!-- What is on the rating buttons, as a choice; times = when the card comes back, e.g. 10m or 5d -->
+    <string name="set_presets">Presets</string>
+    <string name="preset_custom">Custom</string>
     <string name="set_button_labels">Button labels</string>
     <string name="labels_words_times">Words and times</string>
     <string name="labels_words">Words only</string>

@@ -23,14 +23,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.Text
 
-// The one question about the rating bar (issue #134): after a few cards the app asks once what the buttons should show.
-// The bar's height follows from the answer.
+// Presets of the rating bar: what the buttons show, with the height and fade that suit it. After a few cards the app asks
+// once for one of them (issue #134); later they are at the top of the rating settings.
 
 /** Ratings on this device before the question comes: by then the user has seen the buttons, and the first tips are over. */
 internal const val RATINGS_BEFORE_LABELS_QUESTION = 3
@@ -52,6 +53,42 @@ internal fun AppSettings.withLabelsAnswer(answer: LabelsAnswer): AppSettings = w
     gradeBarFade = answer.fade,
 )
 
+/** The answer these settings are as set by; null if the bar was changed by hand. */
+internal val AppSettings.labelsAnswer: LabelsAnswer?
+    get() = LABELS_ANSWERS.firstOrNull {
+        val set = withLabelsAnswer(it)
+        gradeLabel == it.label && gradeBarHeight == set.gradeBarHeight && gradeBarFade == set.gradeBarFade
+    }
+
+/** One row per answer. A choice applies at once and the page stays open, so they can be compared on the real buttons. */
+private fun TransformingLazyColumnScope.labelsAnswers(s: AppSettings, store: SettingsStore) {
+    val chosen = s.labelsAnswer
+    items(LABELS_ANSWERS, key = { it.label.name }) { answer ->
+        RadioButton(
+            selected = answer == chosen,
+            onSelect = { store.update { it.withLabelsAnswer(answer) } },
+            colors = radioColors(),
+            modifier = itemModifier().fillMaxWidth(),
+            transformation = itemTransformation(),
+            label = { Text(stringResource(answer.label.label), maxLines = Int.MAX_VALUE) },
+        )
+    }
+}
+
+/** The answers as a page of the settings. */
+@Composable
+internal fun LabelsPresetScreen() {
+    val context = LocalContext.current
+    val store = remember { SettingsStore.get(context) }
+    val s by store.flow.collectAsState()
+    // Opens at the chosen row, as the page of the labels does.
+    val start = remember { LABELS_ANSWERS.indexOf(s.labelsAnswer).let { if (it <= 0) 0 else it + 1 } }
+    PreviewList(s, start) {
+        item { Header(R.string.set_presets) }
+        labelsAnswers(s, store)
+    }
+}
+
 /**
  * Whether to ask, after [ratings] ratings: only while the bar is as it came. Whoever has changed its labels, height, fade
  * or style has found the settings, and an answer would overwrite that choice.
@@ -64,8 +101,7 @@ internal fun AppSettings.asksForLabels(ratings: Int): Boolean {
 }
 
 /**
- * The question, over the whole display, above the real buttons. A choice applies at once and the page stays open, so
- * the options can be compared; the button at the end and back close it. [ratedAt]: time of the last rating, whose
+ * The question, over the whole display, above the real buttons. The button at the end and back close it. [ratedAt]: time of the last rating, whose
  * gesture must not answer or close the question unseen.
  */
 @Composable
@@ -112,16 +148,7 @@ internal fun LabelsQuestion(ratedAt: Long, onClose: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
-            items(LABELS_ANSWERS, key = { "${it.label.name} ${it.fade}" }) { answer ->
-                RadioButton(
-                    selected = answer == LabelsAnswer(s.gradeLabel, s.gradeBarFade),
-                    onSelect = { store.update { it.withLabelsAnswer(answer) } },
-                    colors = radioColors(),
-                    modifier = itemModifier().fillMaxWidth(),
-                    transformation = itemTransformation(),
-                    label = { Text(stringResource(answer.label.label), maxLines = Int.MAX_VALUE) },
-                )
-            }
+            labelsAnswers(s, store)
             item {
                 Button(
                     onClick = { close() },

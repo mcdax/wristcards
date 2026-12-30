@@ -169,6 +169,8 @@
     <string name="page_sync_summary">Cuenta, multimedia, datos</string>
     <string name="page_decks_summary">Leyenda, mazos vacíos, salir</string>
     <string name="set_scrollbar">Barra en tarjetas largas</string>
+    <string name="set_presets">Preajustes</string>
+    <string name="preset_custom">Personalizado</string>
     <string name="set_button_labels">Texto de los botones</string>
     <string name="labels_words_times">Palabras y tiempos</string>
     <string name="labels_words">Solo palabras</string>

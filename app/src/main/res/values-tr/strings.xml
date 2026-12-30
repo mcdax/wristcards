@@ -167,6 +167,8 @@
     <string name="page_sync_summary">Hesap, medya, hücresel</string>
     <string name="page_decks_summary">Açıklama, boş desteler, çıkış</string>
     <string name="set_scrollbar">Uzun kartlarda kaydırma çubuğu</string>
+    <string name="set_presets">Hazır ayarlar</string>
+    <string name="preset_custom">Özel</string>
     <string name="set_button_labels">Düğme yazıları</string>
     <string name="labels_words_times">Kelimeler ve süreler</string>
     <string name="labels_words">Yalnızca kelimeler</string>

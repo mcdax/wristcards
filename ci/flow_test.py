@@ -1588,6 +1588,52 @@ def bury_and_suspend():
         set_settings()
 
 
+def undo_from_menu():
+    # The pill is gone after a second; the card menu still has undo, also with the next answer on screen, once.
+    try:
+        before, _ = device_revlog()
+        question = french(note_seconds=1)
+        long_press()
+        wait_for(r"^Suspend$", timeout=5)
+        absent(r"^Undo$", seconds=1, desc=True)
+        sh("input keyevent BACK")
+        wait_for(f"^{question}$", timeout=5)
+        sh("input tap 227 180")
+        tap(wait_for(r"^Good"))
+        absent(f"^{question}$", seconds=3)
+        absent(r"^Undo$", seconds=1, desc=True)
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        long_press()
+        tap(wait_for(r"^Undo$", timeout=5, desc=True))
+        wait_for(f"^{question}$", timeout=5)
+        wait_for(r"^Again", timeout=5)
+        expect_reviews(before, "after undo from the card menu")
+        long_press()
+        wait_for(r"^Suspend$", timeout=5)
+        absent(r"^Undo$", seconds=1, desc=True)
+    finally:
+        set_settings()
+
+
+def presets():
+    # The answers of the question after three ratings, at the top of the rating settings; a height of one's own is none.
+    try:
+        set_settings('<int name="gradeBarHeight" value="35" />')
+        open_settings(r"^Rating$")
+        wait_for(r"^Custom$")
+        tap(wait_for(r"^Presets$"))
+        wait_for(r"^Good, ")
+        tap(scroll_to(r"^Colors only$", band=(0.2, 0.62)))
+        expect_stored('<int name="gradeBarFade" value="80" />')
+        expect_stored('<int name="gradeBarHeight" value="26" />')
+        sh("input keyevent BACK")
+        wait_for(r"^Presets$")
+        wait_for(r"^Colors only$")
+    finally:
+        set_settings()
+
+
 def in_front():
     """True if the resumed activity is the app's; None while no activity is resumed, between two of them."""
     resumed = re.findall(r"ResumedActivity\S* *ActivityRecord\{[^}]*\}", sh("dumpsys activity activities"))
@@ -2391,6 +2437,8 @@ step("a long press opens the card menu and does nothing else", card_menu_only_op
 step("flag and mark are saved, the card stays where it is", flag_and_mark)
 step("undo goes when a flag or mark was set after the rating", undo_only_what_it_names)
 step("bury and suspend take the card out, undo brings it back", bury_and_suspend)
+step("undo is in the card menu once the pill is gone", undo_from_menu)
+step("the presets in the settings change labels, height and fade together", presets)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("opened from the app list and the watch face, back leaves the app at once", back_after_second_start)

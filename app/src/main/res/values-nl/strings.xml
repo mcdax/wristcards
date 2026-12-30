@@ -167,6 +167,8 @@
     <string name="page_sync_summary">Account, media, mobiel</string>
     <string name="page_decks_summary">Legenda, lege stapels, afsluiten</string>
     <string name="set_scrollbar">Schuifbalk bij lange kaarten</string>
+    <string name="set_presets">Voorinstellingen</string>
+    <string name="preset_custom">Aangepast</string>
     <string name="set_button_labels">Tekst op knoppen</string>
     <string name="labels_words_times">Woorden en tijden</string>
     <string name="labels_words">Alleen woorden</string>

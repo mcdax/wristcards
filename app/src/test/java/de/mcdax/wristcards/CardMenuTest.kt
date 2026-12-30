@@ -35,6 +35,20 @@ class CardMenuTest {
         assertTrue("$name label ${layout.labelWidth}", layout.labelWidth >= 50f)
     }
 
+    @Test fun `undo fits at the top between the upper two buttons`() =
+        (displays + (180f to 180f)).forEach { (w, h) ->
+            val name = "$w x $h"
+            val layout = CardMenuLayout(w, h)
+            assertTrue(name, layout.undoCentre.y - layout.undo / 2 >= 4f)
+            for (i in 0..1) assertTrue("$name button $i", distance(layout.undoCentre, layout.button(i)) >= (layout.undo + layout.button) / 2 + 2f)
+        }
+
+    @Test fun `undo stays longer on the finished screen, which has no card menu`() {
+        assertEquals(1, ratedNoteSeconds(1, deckDone = false))
+        assertEquals(3, ratedNoteSeconds(1, deckDone = true))
+        assertEquals(5, ratedNoteSeconds(5, deckDone = true))
+    }
+
     @Test fun `menu order is flag, mark above bury, suspend`() {
         val layout = CardMenuLayout(227f, 227f)
         assertEquals(layout.button(0).y, layout.button(1).y, 0f)

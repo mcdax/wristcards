@@ -615,6 +615,13 @@
       "steps": []
     },
     {
+      "name": "presets",
+      "group": "settings",
+      "route": "settings/page/PRESETS",
+      "expect": "^Good, ",
+      "steps": []
+    },
+    {
       "name": "button labels symbols",
       "group": "settings",
       "route": "settings/page/LABELS",
@@ -1241,6 +1248,32 @@
       "deck": "Physics",
       "hints_seen": true,
       "steps": []
+    },
+    {
+      "name": "card menu with undo",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "expect": "^Suspend$",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ],
+        [
+          "tap_text",
+          "^Good"
+        ],
+        [
+          "swipe",
+          0.5,
+          0.4,
+          0.5,
+          0.4,
+          900
+        ]
+      ]
     },
     {
       "name": "card menu",

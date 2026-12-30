@@ -114,6 +114,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val haptics = LocalHapticFeedback.current
     // Overlay after every rating, with undo, for as long as it is visible.
     var ratedNote by remember { mutableStateOf<RatedNote?>(null) }
+    // The last rating, bury or suspend, for undo in the card menu: also after the overlay, or without one.
+    var undoable by remember { mutableStateOf<UndoableStep?>(null) }
     val ratedLabels = listOf(
         stringResource(R.string.rated_again), stringResource(R.string.rated_hard),
         stringResource(R.string.rated_good), stringResource(R.string.rated_easy),
@@ -150,17 +152,19 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         tipDoneOnSide = true
     }
     // The question about the buttons covers the note, so its time starts again when that is closed.
-    LaunchedEffect(ratedNote, askingLabels) {
+    val noCard = session.card == null
+    LaunchedEffect(ratedNote, askingLabels, noCard) {
         if (ratedNote != null && !askingLabels) {
-            kotlinx.coroutines.delay(settings.ratedNoteSeconds * 1000L)
+            kotlinx.coroutines.delay(ratedNoteSeconds(settings.ratedNoteSeconds, noCard) * 1000L)
             ratedNote = null
         }
     }
-    // Or as soon as its step can no longer be undone, e.g. because a sync has started.
-    LaunchedEffect(ratedNote) {
-        val note = ratedNote ?: return@LaunchedEffect
-        repo.undoStep.first { it !== note.step.undo }
-        ratedNote = null
+    // Undo goes as soon as its step can no longer be undone, e.g. because a sync has started.
+    LaunchedEffect(undoable) {
+        val step = undoable ?: return@LaunchedEffect
+        repo.undoStep.first { it !== step.undo }
+        if (ratedNote?.step === step) ratedNote = null
+        undoable = null
     }
     // At the latest when the next card's answer is shown: undo then refers to a card no longer in view.
     LaunchedEffect(session.revealed) {
@@ -257,6 +261,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         current, idx,
         onRated = { step ->
             tipStore.rated()
+            undoable = step
             if (settings.ratedNoteSeconds > 0) {
                 ratedNote = RatedNote(ratedLabels[idx], listOf(c.again, c.hard, c.good, c.easy)[idx], step)
             }
@@ -270,6 +275,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         val started = session.remove(
             current, how,
             onRemoved = { step ->
+                undoable = step
                 if (settings.ratedNoteSeconds > 0) ratedNote = RatedNote(removedLabels[how.ordinal], removedColor, step)
             },
             onDeckDone = ::deckDone,
@@ -280,12 +286,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         debugLog(TAG) { "result $how" }
     }
 
-    // Flag and mark are the core's last step from then on. The note's undo would take them back instead of what the
-    // note names, so it goes.
+    // Flag and mark are the core's last step from then on. Undo would take them back instead of the rating, so it goes.
     fun setFlag(current: ReviewCard, flag: Int) {
         if (flag != current.flag) {
             if (!session.setFlag(current, flag)) return
             ratedNote = null
+            undoable = null
             debugLog(TAG) { "result flag $flag" }
         }
         menuOpenedBy = null
@@ -293,6 +299,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     fun setMarked(current: ReviewCard, marked: Boolean) {
         if (!session.setMarked(current, marked)) return
         ratedNote = null
+        undoable = null
         debugLog(TAG) { "result marked $marked" }
     }
 
@@ -319,6 +326,15 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     fun undo(note: RatedNote) {
         // Only the note that is there now, not one that is fading out.
         if (ratedNote === note && session.undo(note.step)) ratedNote = null
+    }
+
+    /** Undo from the card menu. While a change is still being saved, the menu stays open and the tap does nothing. */
+    fun undoFromMenu(step: UndoableStep) {
+        if (!session.undo(step)) return
+        ratedNote = null
+        undoable = null
+        menuOpenedBy = null
+        debugLog(TAG) { "result undo" }
     }
 
     fun revealByTap() {
@@ -827,6 +843,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             onFlag = { setFlag(menuCard, it) },
             onMark = { setMarked(menuCard, it) },
             onRemove = { remove(menuCard, it) },
+            onUndo = undoable?.let { step -> { undoFromMenu(step) } },
             onClose = { menuOpenedBy = null },
         )
     }
@@ -841,6 +858,13 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
 /** Overlay after a rating, bury or suspend; [step] is what its undo takes back. */
 private data class RatedNote(val text: String, val color: Color, val step: UndoableStep)
 
+/**
+ * How long the note is there, in seconds, as [chosen] in the settings. On the finished screen ([deckDone]) there is no
+ * card whose menu has undo as well, so the button there stays a little longer.
+ */
+internal fun ratedNoteSeconds(chosen: Int, deckDone: Boolean): Int = if (deckDone) maxOf(chosen, DONE_UNDO_SECONDS) else chosen
+
+private const val DONE_UNDO_SECONDS = 3
 private const val NOTE_BOTTOM = 22f
 private const val NOTE_HEIGHT = 32f
 /** Paddings, divider and arrow of the note. */

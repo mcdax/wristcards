@@ -76,11 +76,22 @@ class TipsTest {
         LABELS_ANSWERS.forEach { answer ->
             // Whatever was tried before leaves nothing behind.
             val s = AppSettings().withLabelsAnswer(LABELS_ANSWERS.last()).withLabelsAnswer(answer)
-            assertEquals(answer, LabelsAnswer(s.gradeLabel, s.gradeBarFade))
+            assertEquals(answer, s.labelsAnswer)
             assertEquals(if (answer.label == GradeLabel.WORD_AND_TIME) 30 else 26, s.gradeBarHeight)
         }
         assertEquals(AppSettings(), AppSettings().withLabelsAnswer(LABELS_ANSWERS.last()).withLabelsAnswer(LABELS_ANSWERS.first()))
         assertEquals(LABELS_ANSWERS.size, LABELS_ANSWERS.toSet().size)
+    }
+
+    @Test fun `a bar changed by hand is none of the presets`() {
+        assertEquals(LABELS_ANSWERS.first(), AppSettings().labelsAnswer)
+        // Not about the presets, or left over from an earlier choice.
+        assertEquals(LABELS_ANSWERS.first(), AppSettings(gradeTapExtra = 0, showButtonSymbols = false).labelsAnswer)
+        assertNull(AppSettings(gradeBarHeight = 35).labelsAnswer)
+        assertNull(AppSettings(gradeBarFade = 40).labelsAnswer)
+        assertNull(AppSettings().withGradeLabel(GradeLabel.SYMBOL).labelsAnswer)
+        // Plain colours without the fade are a choice of their own.
+        assertNull(AppSettings().withLabelsAnswer(LABELS_ANSWERS.last()).copy(gradeBarFade = 0).labelsAnswer)
     }
 
     @Test fun `one tip per question side`() {

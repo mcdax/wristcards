@@ -167,6 +167,8 @@
     <string name="page_sync_summary">Konto, media, mobil</string>
     <string name="page_decks_summary">Förklaring, tomma lekar, avsluta</string>
     <string name="set_scrollbar">Rullningslist på långa kort</string>
+    <string name="set_presets">Förval</string>
+    <string name="preset_custom">Eget</string>
     <string name="set_button_labels">Text på knapparna</string>
     <string name="labels_words_times">Ord och tider</string>
     <string name="labels_words">Bara ord</string>

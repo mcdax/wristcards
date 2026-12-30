@@ -169,6 +169,8 @@
     <string name="page_sync_summary">Account, media, rete</string>
     <string name="page_decks_summary">Legenda, mazzi vuoti, uscita</string>
     <string name="set_scrollbar">Barra su carte lunghe</string>
+    <string name="set_presets">Preimpostazioni</string>
+    <string name="preset_custom">Personalizzato</string>
     <string name="set_button_labels">Testo dei pulsanti</string>
     <string name="labels_words_times">Parole e tempi</string>
     <string name="labels_words">Solo parole</string>

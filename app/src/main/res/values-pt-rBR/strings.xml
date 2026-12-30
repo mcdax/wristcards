@@ -169,6 +169,8 @@
     <string name="page_sync_summary">Conta, mídia, celular</string>
     <string name="page_decks_summary">Legenda, baralhos vazios, sair</string>
     <string name="set_scrollbar">Barra em cartões longos</string>
+    <string name="set_presets">Predefinições</string>
+    <string name="preset_custom">Personalizado</string>
     <string name="set_button_labels">Texto dos botões</string>
     <string name="labels_words_times">Palavras e tempos</string>
     <string name="labels_words">Só palavras</string>

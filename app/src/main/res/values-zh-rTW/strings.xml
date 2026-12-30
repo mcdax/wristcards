@@ -164,6 +164,8 @@
     <string name="page_sync_summary">帳戶、媒體、行動網路</string>
     <string name="page_decks_summary">圖例、空牌組、退出</string>
     <string name="set_scrollbar">長卡片顯示捲軸</string>
+    <string name="set_presets">預設組合</string>
+    <string name="preset_custom">自訂</string>
     <string name="set_button_labels">按鈕標籤</string>
     <string name="labels_words_times">文字和間隔</string>
     <string name="labels_words">僅文字</string>

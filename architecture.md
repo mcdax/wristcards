@@ -31,7 +31,7 @@ sync server. No WebView: cards are translated from the rendered HTML into custom
 | | `AppNav.kt` | Startup (with error screen), navigation, connection to sync and deck list. |
 | | `DeckListScreen.kt`, `DeckListPrefs.kt` | Deck list, legend, conflict prompt; filtering/pinning/collapsing. |
 | | `ReviewScreen.kt` | Study view: gestures (swipe, double tap, long press), overlay with undo, done screen. |
-| | `CardMenu.kt` | The card's menu (long press): flag with its ring of colors, mark, bury, suspend; its layout per display size (pure functions, covered by the JVM tests) and the long press on a card (`cardLongPress`). |
+| | `CardMenu.kt` | The card's menu (long press): flag with its ring of colors, mark, bury, suspend, undo; its layout per display size (pure functions, covered by the JVM tests) and the long press on a card (`cardLongPress`). |
 | | `GradeBar.kt` | Rating buttons: what both styles have in common (`GradeSpec`, `GradeGeometry`), the geometry of the bar (ring segments on a round display, a row on others), drawing, taps (`gradeBarTaps`, on the container so scrolling and swiping still start there; in the invisible room around the buttons the card's own controls come first), screen reader nodes. |
 | | `RoundButtons.kt` | The other style, separate round buttons: their geometry, and `fitRoundButtons`, the only place that limits size and distance to the edge to what the display has room for. |
 | | `GradeBarSettings.kt` | The rating buttons' settings pages (which buttons in which order, style, what is written on them, how far the bar's colour fades inwards, and per style height or size, distance to the edge, tap area and transparency) with the real buttons as a live preview. |

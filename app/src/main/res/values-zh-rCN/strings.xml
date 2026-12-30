@@ -164,6 +164,8 @@
     <string name="page_sync_summary">账户、媒体、移动网络</string>
     <string name="page_decks_summary">图例、空牌组、退出</string>
     <string name="set_scrollbar">长卡片显示滚动条</string>
+    <string name="set_presets">预设</string>
+    <string name="preset_custom">自定义</string>
     <string name="set_button_labels">按钮标签</string>
     <string name="labels_words_times">文字和间隔</string>
     <string name="labels_words">仅文字</string>

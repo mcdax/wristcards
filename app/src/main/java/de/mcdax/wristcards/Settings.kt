@@ -58,9 +58,8 @@ data class AppSettings(
     // Swipe left = Again, right = Good
     val swipeLeft: SwipeAction = SwipeAction.AGAIN,
     val swipeRight: SwipeAction = SwipeAction.GOOD,
-    // Short overlay after every rating, with undo
-    // Seconds the rating toast with undo stays visible; 0 = off.
-    val ratedNoteSeconds: Int = 3,
+    // Seconds the short overlay with undo stays after a rating; 0 = off. Undo is in the card menu as well.
+    val ratedNoteSeconds: Int = 1,
     // Rating a double tap on the answer gives; NONE = taps are not watched at all
     val doubleTap: SwipeAction = SwipeAction.NONE,
     // Rating buttons from left to right, each at most once; empty = no rating bar

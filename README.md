@@ -36,7 +36,7 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 - Native card rendering (no WebView): cloze, images, audio, Image Occlusion (native and Enhanced), Ultimate Geography
 - Grade buttons with words, next interval, both, symbols or just colors, as a bar along the edge of the display or as round buttons; choose which, their order, size, distance to the edge, tap area and transparency, how far the bar fades inwards, or none
 - Grading by swipe (left = Again, right = Good, both can be changed or turned off), optionally by double tap, undo
-- Card menu (long press): flag, mark, bury or suspend the card, as in Anki
+- Card menu (long press): flag, mark, bury or suspend the card, as in Anki, and undo
 - Sign in from your phone: scan the QR code on the watch and enter your account in the browser. It is end-to-end
   encrypted between phone and watch, over the internet or directly in the same Wi-Fi; signing in on the watch works too
 - Sync in the background while you study; asks before a full sync could lose data
