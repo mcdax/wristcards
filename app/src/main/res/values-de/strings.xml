@@ -79,6 +79,7 @@
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">Alle aus</string>
     <string name="cannot_rate">So kannst du nicht bewerten: Es gibt keine Knöpfe, und weder Wischen noch Doppeltippen bewertet.</string>
+    <string name="set_show_time">Uhrzeit oben anzeigen</string>
     <string name="set_keep_screen_on">Bildschirm anlassen</string>
     <string name="set_lock_orientation">Ausrichtung sperren</string>
     <string name="set_hide_status_bar">Statusleiste ausblenden</string>

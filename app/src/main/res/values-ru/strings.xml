@@ -79,6 +79,7 @@
     <string name="buttons_position">Позиция %1$d</string>
     <string name="buttons_all_off">Выключить все</string>
     <string name="cannot_rate">Так оценивать нельзя: кнопок нет, а свайпы и двойное нажатие не ставят оценку.</string>
+    <string name="set_show_time">Показывать время вверху</string>
     <string name="set_keep_screen_on">Не гасить экран</string>
     <string name="set_lock_orientation">Фиксировать ориентацию</string>
     <string name="set_hide_status_bar">Скрыть строку состояния</string>

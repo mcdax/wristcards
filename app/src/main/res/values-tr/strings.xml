@@ -79,6 +79,7 @@
     <string name="buttons_position">Konum %1$d</string>
     <string name="buttons_all_off">Tümünü kapat</string>
     <string name="cannot_rate">Bu şekilde puan veremezsiniz: düğme yok, kaydırma ve çift dokunma da puanlamıyor.</string>
+    <string name="set_show_time">Saati üstte göster</string>
     <string name="set_keep_screen_on">Ekranı açık tut</string>
     <string name="set_lock_orientation">Yönü kilitle</string>
     <string name="set_hide_status_bar">Durum çubuğunu gizle</string>

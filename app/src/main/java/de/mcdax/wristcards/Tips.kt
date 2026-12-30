@@ -41,8 +41,11 @@ internal object Tips {
     /** Keys to store for [seen]. */
     fun keys(seen: Set<Tip>): Set<String> = seen.mapTo(HashSet()) { it.key }
 
-    /** "Skip all tips": every tip of this release counts as seen. */
-    fun skipAll(seen: Set<Tip>): Set<Tip> = seen + Tip.entries
+    /**
+     * "Skip all tips": every tip of this release counts as seen. Not the button assistant: it is no tip but asks how
+     * the buttons should be, and everyone gets it once.
+     */
+    fun skipAll(seen: Set<Tip>): Set<Tip> = seen + (Tip.entries - Tip.WIZARD)
 
     /**
      * Tip for the deck list. [hasDeck]: at least one deck row to point at. [watch]: the device has watch faces

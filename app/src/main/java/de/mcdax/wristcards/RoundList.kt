@@ -2,7 +2,6 @@ package de.mcdax.wristcards
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -48,6 +47,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScreenScaffoldDefaults
 import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.SurfaceTransformation
@@ -144,16 +144,19 @@ internal fun RoundList(
     // is wide enough, instead of staying shrunk at the bottom edge (e.g. the last entry of the settings).
     val wearPadding = ScreenScaffoldDefaults.contentPadding
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    val padding = remember(wearPadding, round, screenHeight) {
-        if (!round) wearPadding else PaddingValues(
+    val clockSpace = if (showsClock()) clockSpace() else 0.dp
+    val padding = remember(wearPadding, round, screenHeight, clockSpace) {
+        PaddingValues(
             start = wearPadding.calculateStartPadding(LayoutDirection.Ltr),
-            top = wearPadding.calculateTopPadding(),
+            // The first item starts below the time.
+            top = max(wearPadding.calculateTopPadding(), clockSpace),
             end = wearPadding.calculateEndPadding(LayoutDirection.Ltr),
-            bottom = max(wearPadding.calculateBottomPadding(), screenHeight * BOTTOM_PADDING),
+            bottom = if (round) max(wearPadding.calculateBottomPadding(), screenHeight * BOTTOM_PADDING) else wearPadding.calculateBottomPadding(),
         )
     }
     CompositionLocalProvider(LocalListSpec provides list) {
-        Box(Modifier.fillMaxSize().background(c.background)) {
+        // The time scrolls away with the list. Scroll bar and padding are our own, and pulling down past the start syncs.
+        ScreenScaffold(state, Modifier.background(c.background), scrollIndicator = null, overscrollEffect = null) {
             TransformingLazyColumn(
                 state = state,
                 modifier = modifier

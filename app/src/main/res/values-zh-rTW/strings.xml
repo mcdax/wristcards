@@ -79,6 +79,7 @@
     <string name="buttons_position">位置 %1$d</string>
     <string name="buttons_all_off">全部關閉</string>
     <string name="cannot_rate">這樣無法評分：沒有按鈕，滑動和點兩下也不會評分。</string>
+    <string name="set_show_time">在頂端顯示時間</string>
     <string name="set_keep_screen_on">保持螢幕常亮</string>
     <string name="set_lock_orientation">鎖定螢幕方向</string>
     <string name="set_hide_status_bar">隱藏狀態列</string>

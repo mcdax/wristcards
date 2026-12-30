@@ -292,6 +292,7 @@ private fun BarStepScreen(
     stepSize: Int = 1,
     showSampleText: Boolean = false,
 ) {
+    HideClock()
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
     val s by store.flow.collectAsState()

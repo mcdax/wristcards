@@ -87,6 +87,7 @@ private const val SCREEN_ON_MS = 90_000L
  */
 @Composable
 internal fun PhoneSetupScreen(nav: NavController) {
+    HideClock()
     val config = PhoneSetup.config
     val context = LocalContext.current
     val setup = remember { PhoneSetup.get(context) }

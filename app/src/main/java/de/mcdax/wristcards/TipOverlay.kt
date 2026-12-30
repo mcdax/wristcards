@@ -396,6 +396,7 @@ private fun tipLayout(
 
 @Composable
 private fun TipOverlay(frame: TipFrame, layout: TipLayout, sharp: Path?, onTarget: (long: Boolean) -> Unit, onNeeded: (Float) -> Unit) {
+    HideClock()
     val c = LocalAnkiColors.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current

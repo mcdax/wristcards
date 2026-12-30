@@ -79,6 +79,7 @@
     <string name="buttons_position">位置 %1$d</string>
     <string name="buttons_all_off">全部关闭</string>
     <string name="cannot_rate">这样无法评分：没有按钮，滑动和双击也不会评分。</string>
+    <string name="set_show_time">在顶部显示时间</string>
     <string name="set_keep_screen_on">保持屏幕常亮</string>
     <string name="set_lock_orientation">锁定屏幕方向</string>
     <string name="set_hide_status_bar">隐藏状态栏</string>

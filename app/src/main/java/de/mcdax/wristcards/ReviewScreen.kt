@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +78,7 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 import anki.scheduler.CardAnswer
@@ -556,7 +558,20 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val sideMargin = if (round) 28.dp else 12.dp
     // Card flags sit above the text, where a square display has no room without a wider margin.
     val shownFlag = current?.let { CardFlag.of(it.flag) }
-    val topMargin = if (round) 36.dp else if (shownFlag != null) 26.dp else 16.dp
+    // With the time at the top the flag sits below it.
+    val clock = showsClock()
+    // In a long card it doesn't come back while text is under it: that would cover the line being read.
+    val clockOut = with(LocalDensity.current) { CLOCK_OUT.roundToPx() }
+    val textUnderClock by remember(scroll, clockOut) { derivedStateOf { scroll.value > clockOut } }
+    if (clock && textUnderClock) HideClock()
+    val flagTop = if (clock) clockSpace() - 1.dp else if (round) 15.dp else 6.dp
+    val topMargin = when {
+        shownFlag != null && clock -> flagTop + 20.dp
+        round -> 36.dp
+        shownFlag != null -> 26.dp
+        clock -> clockSpace()
+        else -> 16.dp
+    }
     val gradeBar = gradeBarSpec(settings)
     val pressedGrade = rememberPressedGrade()
     val barHeight = gradeBarClearance(gradeBar)
@@ -569,6 +584,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val menuLabel = stringResource(R.string.menu_card)
     val density = LocalDensity.current
     val doubleTapDistance = with(LocalDensity.current) { DOUBLE_TAP_DISTANCE.toPx() }
+    // The time at the top scrolls away with the card.
+    ScreenScaffold(scroll, scrollIndicator = null, overscrollEffect = null) {
     TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
     Box(
         Modifier.fillMaxSize().background(c.background).gradeBarTaps(
@@ -756,7 +773,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 tint = shownFlag.color,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = if (round) 15.dp else 6.dp)
+                    .padding(top = flagTop)
                     .offset { IntOffset(0, -scroll.value) }
                     .size(18.dp),
             )
@@ -848,6 +865,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         tipStore.markSeen(Tip.WIZARD)
         tipDoneOnSide = true
         wizardOpen = false
+    }
     }
     }
 }

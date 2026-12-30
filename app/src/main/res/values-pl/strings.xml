@@ -79,6 +79,7 @@
     <string name="buttons_position">Pozycja %1$d</string>
     <string name="buttons_all_off">Wyłącz wszystkie</string>
     <string name="cannot_rate">Tak nie da się oceniać: nie ma przycisków, a przesunięcie i podwójne dotknięcie nie oceniają.</string>
+    <string name="set_show_time">Pokaż godzinę u góry</string>
     <string name="set_keep_screen_on">Nie wygaszaj ekranu</string>
     <string name="set_lock_orientation">Zablokuj orientację</string>
     <string name="set_hide_status_bar">Ukryj pasek stanu</string>

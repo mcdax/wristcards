@@ -90,6 +90,8 @@ data class AppSettings(
     val showButtonSymbols: Boolean = true,
     // Bar at the edge when the card is longer than the screen
     val showScrollbar: Boolean = true,
+    // The time at the top edge of every screen (Clock.kt)
+    val showTime: Boolean = true,
     val keepScreenOn: Boolean = true,
     // Keep the current orientation (including the user's own rotation) even when system auto-rotate is on;
     // off = follow the system setting
@@ -193,6 +195,7 @@ internal fun writeSettings(p: SharedPreferences, s: AppSettings) {
         .putBoolean("showButtonSymbols", s.showButtonSymbols)
         .putBoolean("showScrollbar", s.showScrollbar)
         .putBoolean("showLegend", s.showLegend)
+        .putBoolean("showTime", s.showTime)
         .putBoolean("keepScreenOn", s.keepScreenOn)
         .putBoolean("lockOrientation", s.lockOrientation)
         .putBoolean("hideStatusBar", s.hideStatusBar)
@@ -256,6 +259,7 @@ internal fun readSettings(p: SharedPreferences): AppSettings {
         showButtonSymbols = p.getBoolean("showButtonSymbols", d.showButtonSymbols),
         showScrollbar = p.getBoolean("showScrollbar", d.showScrollbar),
         showLegend = p.getBoolean("showLegend", d.showLegend),
+        showTime = p.getBoolean("showTime", d.showTime),
         keepScreenOn = p.getBoolean("keepScreenOn", d.keepScreenOn),
         // 1.0.2 had "autoRotate" (off = locked) and saved it for everyone who changed any setting; not migrated,
         // so everyone starts with the new default: follow the system.

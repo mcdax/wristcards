@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.LocalContentColor
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
@@ -196,7 +198,13 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
             exitArmed = false
         }
     }
-    CompositionLocalProvider(LocalSettings provides settings) {
+    val clockCover = remember { ClockCover() }
+    CompositionLocalProvider(LocalSettings provides settings, LocalClockCover provides clockCover) {
+    AppScaffold(
+        timeText = { if (showsClock() && clockCover.count == 0) Clock() },
+        containerColor = LocalAnkiColors.current.background,
+        contentColor = LocalContentColor.current,
+    ) {
     SwipeDismissableNavHost(
         navController = nav,
         startDestination = "decks",
@@ -255,6 +263,7 @@ private fun LoadedApp(repo: AnkiRepository, openDeck: String?, previewCard: Long
     val activity = context as? android.app.Activity
     androidx.activity.compose.BackHandler(enabled = route == "decks" && settings.confirmExit) {
         if (exitArmed) activity?.finish() else exitArmed = true
+    }
     }
     }
 }

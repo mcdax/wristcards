@@ -50,6 +50,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import kotlin.math.ceil
@@ -126,6 +127,9 @@ internal fun EdgeButtonPage(
     // one line at 192 dp, so the undo button still fits above the EdgeButton.
     val side = if (round) 20.dp else 12.dp
     val colors = ButtonDefaults.buttonColors()
+    val top = if (round) 20.dp else if (showsClock()) clockSpace() else 12.dp
+    // The time at the top scrolls away with the content.
+    ScreenScaffold(scroll, scrollIndicator = null, overscrollEffect = null) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val pageWidthPx = constraints.maxWidth
         // Widest the pill's label can get: the page minus the pill's margins and padding.
@@ -140,7 +144,7 @@ internal fun EdgeButtonPage(
                     .verticalScroll(scroll)
                     // At least as tall as the space above the button, so short content stays centred in it.
                     .heightIn(min = maxHeight)
-                    .padding(start = side, end = side, top = if (round) 20.dp else 12.dp)
+                    .padding(start = side, end = side, top = top)
                 if (below == null) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -213,6 +217,7 @@ internal fun EdgeButtonPage(
                 EdgeButtonLabel(buttonLabel)
             }
         }
+    }
     }
 }
 
@@ -413,6 +418,7 @@ internal fun TextLink(label: String, onClick: () -> Unit) {
  */
 @Composable
 internal fun WelcomeScreen(onSignIn: () -> Unit, onPhoneSetup: (() -> Unit)? = null, signingIn: Boolean = false) {
+    HideClock()
     val c = LocalAnkiColors.current
     // Scrollable: on small watches or with a large system font the sign-in button would otherwise be cut off.
     val scroll = rememberScrollState()

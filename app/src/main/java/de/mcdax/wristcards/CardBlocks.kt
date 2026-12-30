@@ -185,6 +185,7 @@ private fun ImageBlock(block: Block, ctx: BlockContext) {
 /** Fullscreen zoom: finger or crown zooms, dragging pans, tap, ✕ or back closes. */
 @Composable
 internal fun ZoomOverlay(bitmap: ImageBitmap, onClose: () -> Unit) {
+    HideClock()
     val c = LocalAnkiColors.current
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }

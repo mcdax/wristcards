@@ -1679,7 +1679,7 @@ def back_after_second_start():
 
 
 def skip_all_tips():
-    # "Skip all tips" on the first tip: no tip anywhere, also after a restart.
+    # "Skip all tips" on the first tip: no tip anywhere, also after a restart. The button assistant is no tip: it comes once.
     try:
         set_tips(None)
         start()
@@ -1690,8 +1690,13 @@ def skip_all_tips():
         wait_for(r"Geography")
         absent(DECK_TIP, seconds=1)
         start("Spanish")
+        wait_for(r"^Step 1 of 6$")
+        time.sleep(0.5)  # TIP_GRACE_MS
+        sh("input keyevent BACK")
+        absent(f"{BACK_TIP}|^Step ", seconds=2)
+        start("Spanish")
         wait_for(r".")
-        absent(BACK_TIP, seconds=2)
+        absent(f"{BACK_TIP}|^Step ", seconds=2)
         sh("input tap 227 180")
         wait_for(r"^Again")
         absent(SWIPE_TIP, seconds=2)

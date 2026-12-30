@@ -79,6 +79,7 @@
     <string name="buttons_position">Позиція %1$d</string>
     <string name="buttons_all_off">Вимкнути всі</string>
     <string name="cannot_rate">Так оцінювати не можна: кнопок немає, а свайпи й подвійне натискання не ставлять оцінку.</string>
+    <string name="set_show_time">Показувати час угорі</string>
     <string name="set_keep_screen_on">Не гасити екран</string>
     <string name="set_lock_orientation">Фіксувати орієнтацію</string>
     <string name="set_hide_status_bar">Приховати рядок стану</string>

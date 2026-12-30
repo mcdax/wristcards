@@ -79,6 +79,7 @@
     <string name="buttons_position">%1$d번째</string>
     <string name="buttons_all_off">모두 끄기</string>
     <string name="cannot_rate">이 설정으로는 평가할 수 없습니다. 버튼이 없고 스와이프나 두 번 탭으로도 평가되지 않습니다.</string>
+    <string name="set_show_time">상단에 시간 표시</string>
     <string name="set_keep_screen_on">화면 켜 두기</string>
     <string name="set_lock_orientation">화면 방향 고정</string>
     <string name="set_hide_status_bar">상태 표시줄 숨기기</string>

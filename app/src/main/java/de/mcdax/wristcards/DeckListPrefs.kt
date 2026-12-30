@@ -99,6 +99,7 @@ fun DeckMenu(
     onHide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    HideClock()
     val c = LocalAnkiColors.current
     BackHandler(onBack = onDismiss)
     Box(

@@ -79,6 +79,7 @@
     <string name="buttons_position">Posição %1$d</string>
     <string name="buttons_all_off">Desligar todos</string>
     <string name="cannot_rate">Assim não é possível avaliar: não há botões, e nem deslizar nem o toque duplo avaliam.</string>
+    <string name="set_show_time">Mostrar a hora no topo</string>
     <string name="set_keep_screen_on">Manter tela ligada</string>
     <string name="set_lock_orientation">Bloquear orientação</string>
     <string name="set_hide_status_bar">Ocultar barra de status</string>

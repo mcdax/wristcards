@@ -227,7 +227,8 @@ def install(apk, demo):
     adb("shell", "cat > /data/local/tmp/screens-prefs.xml", input_text=PREFS)
     adb("shell", "cat > /data/local/tmp/screens-signed-out.xml", input_text=SIGNED_OUT)
     sh("chmod 644 /data/local/tmp/screens.anki2 /data/local/tmp/screens-prefs.xml /data/local/tmp/screens-signed-out.xml")
-    sh(f"cmd locale set-app-locales {PKG} --locales en-US")
+    if int(sh("getprop ro.build.version.sdk")) >= 33:  # older ones have no language per app
+        sh(f"cmd locale set-app-locales {PKG} --locales en-US")
     sh(f"run-as {PKG} sh -c 'mkdir -p files shared_prefs && cp /data/local/tmp/screens-prefs.xml shared_prefs/settings.xml'")
     media = demo.replace(".anki2", ".media")
     if os.path.isdir(media):
@@ -351,7 +352,7 @@ def open_screen(screen, size, times=None):
         input_text=hints_xml(unseen=tips, reveals_seen=params.get("hints_seen", False), synced="complication" in tips))
     sh(f"run-as {PKG} sh -c 'cp /data/local/tmp/screens-hints.xml shared_prefs/ui_hints.xml'")
     extras = (f" --es deck '{params['deck']}'" if "deck" in params else "") + \
-             (f" --es {ROUTE_EXTRA} {params['route']}" if "route" in params else "") + " " + params.get("extras", "")
+             (f" --es {ROUTE_EXTRA} {params['route']}" if "route" in params else "") + " --es clock 10:09 " + params.get("extras", "")
     if "route" in params:
         sh("logcat -c 2>/dev/null; true")
     times["reset"] = times.get("reset", 0) + time.monotonic() - start

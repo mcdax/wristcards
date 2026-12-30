@@ -162,6 +162,7 @@ internal fun CardMenu(
     onUndo: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
+    HideClock()
     var picking by remember { mutableStateOf(false) }
     fun back() = if (picking) picking = false else onClose()
     val latestBack by rememberUpdatedState({ back() })

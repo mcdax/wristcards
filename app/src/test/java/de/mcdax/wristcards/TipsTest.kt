@@ -104,9 +104,11 @@ class TipsTest {
 
     // --- Skip all, reset, storage ---
 
-    @Test fun `skip all marks every tip as seen`() {
-        val seen = Tips.skipAll(setOf(Tip.DECKS))
-        assertEquals(Tip.entries.toSet(), seen)
+    @Test fun `skip all marks every tip as seen, only the button assistant still comes once`() {
+        val skipped = Tips.skipAll(setOf(Tip.DECKS))
+        assertEquals(Tip.entries.toSet() - Tip.WIZARD, skipped)
+        assertEquals(Tip.WIZARD, Tips.question(skipped, tipInVisit = false))
+        val seen = skipped + Tip.WIZARD
         assertNull(Tips.deckList(seen, hasDeck = true, watch = true, syncedOnce = true, tipInVisit = false))
         assertNull(Tips.question(seen, tipInVisit = false))
         assertNull(Tips.answer(seen, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, hasButtons = true, tipInVisit = false))

@@ -79,6 +79,7 @@
     <string name="buttons_position">Positie %1$d</string>
     <string name="buttons_all_off">Alles uit</string>
     <string name="cannot_rate">Zo kun je niet beoordelen: er zijn geen knoppen, en vegen en dubbeltikken beoordelen ook niet.</string>
+    <string name="set_show_time">Tijd bovenaan tonen</string>
     <string name="set_keep_screen_on">Scherm aanhouden</string>
     <string name="set_lock_orientation">Oriëntatie vergrendelen</string>
     <string name="set_hide_status_bar">Statusbalk verbergen</string>

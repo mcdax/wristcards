@@ -91,6 +91,7 @@
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">All off</string>
     <string name="cannot_rate">You can\'t rate like this: there are no buttons, and neither swiping nor double tapping rates.</string>
+    <string name="set_show_time">Show the time at the top</string>
     <string name="set_keep_screen_on">Keep screen on</string>
     <string name="set_lock_orientation">Lock orientation</string>
     <string name="set_hide_status_bar">Hide status bar</string>

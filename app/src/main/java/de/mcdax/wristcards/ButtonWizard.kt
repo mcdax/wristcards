@@ -250,6 +250,8 @@ internal fun FirstButtonWizard(onClose: () -> Unit) {
 /** The assistant, a page of the rating settings. [onDone] leaves it; back does so without storing anything. */
 @Composable
 internal fun ButtonWizardScreen(onDone: () -> Unit) {
+    // Its title and preview need the whole display.
+    HideClock()
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
     var draft by remember { mutableStateOf(store.current) }

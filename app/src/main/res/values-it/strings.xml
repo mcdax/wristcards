@@ -79,6 +79,7 @@
     <string name="buttons_position">Posizione %1$d</string>
     <string name="buttons_all_off">Disattiva tutti</string>
     <string name="cannot_rate">Così non puoi valutare: non ci sono pulsanti e né lo scorrimento né il doppio tocco valutano.</string>
+    <string name="set_show_time">Mostra l\'ora in alto</string>
     <string name="set_keep_screen_on">Schermo sempre acceso</string>
     <string name="set_lock_orientation">Blocca orientamento</string>
     <string name="set_hide_status_bar">Nascondi barra di stato</string>

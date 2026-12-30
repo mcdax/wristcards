@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
         val previewCard = debugIntent?.getLongExtra("card", 0L)?.takeIf { it != 0L }
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
+        // For screenshots: --es clock 10:09 shows that time at the top instead of the current one.
+        FixedTime.time = debugIntent?.getStringExtra("clock")
         // For screenshots: --ei barHeight 24, --ei tapExtra 12, --es gradeButtons AGAIN,GOOD (or none) and --ez swipes false show the
         // rating bar that way until the app is closed, without storing it (withDebugExtras). --ez roundButtons true shows
         // the round buttons instead, --ei roundSize 40, --ei roundDistance 4 and --ei roundTapExtra 4 how,
