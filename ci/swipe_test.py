@@ -418,9 +418,10 @@ run("moved to the button on the right", True, [path((278, 412), (300, 405), (325
 run("moved off the button", True, [path((278, 412), (270, 370), (262, 320))], "none")
 run("moved off the button and back", True, [path((278, 412), (270, 370), (262, 320), (270, 370), (278, 412))], "none")
 run("left swipe from the bar", True, [swipe(340, 385, 120, 400, 150)], "again")
-# Long text: from the button as drawn the tap wins, from the room around it the text scrolls.
+# Long text: from the button as drawn the tap wins, from the room around it the text scrolls. That needs 48 px: Wear OS 4
+# counts up to 16 dp (32 px) as a tap, the others 8 dp. Only at the ends of the arc the tap area is that tall.
 run("moved on the button over long text", True, [path((278, 412), (274, 395), (268, 378))], "button good", deck="Physics")
-run("scroll within the tap area", True, [path((240, 391), (240, 383), (240, 375), (240, 367))], "none", deck="Physics",
+run("scroll within the tap area", True, [path((124, 350), (119, 338), (112, 320), (104, 302))], "none", deck="Physics",
     scrolls=1)
 # Double tap to rate. The trailing right swipe from the middle tells which side is shown: it rates an answer and
 # reveals a question.
