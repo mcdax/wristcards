@@ -3,26 +3,23 @@ package de.mcdax.wristcards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.Context
-import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import anki.decks.DeckTreeNode
+import anki.scheduler.BuryOrSuspendCardsRequest
 import anki.scheduler.CardAnswer
 import anki.scheduler.QueuedCards
 import anki.sync.FullUploadOrDownloadRequest
 import anki.sync.SyncAuth
 import anki.sync.SyncCollectionResponse.ChangesRequired
 import anki.sync.SyncLoginRequest
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ankiweb.rsdroid.Backend
+import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.BackendFactory
 import net.ankiweb.rsdroid.exceptions.BackendInvalidInputException
 import java.io.File
-import kotlin.coroutines.resume
 
 /** A card as the watch shows it. */
 data class ReviewCard(
@@ -32,7 +29,19 @@ data class ReviewCard(
     // Intervals for Again/Hard/Good/Easy, e.g. "<1m", "6m", "1d", "4d"
     val intervals: List<String>,
     val shownAtMillis: Long,
+    /** Anki's flag, 1 to 7 ([CardFlag]); 0 = none. */
+    val flag: Int = 0,
+    /** Whether the note has Anki's tag "marked". */
+    val marked: Boolean = false,
 )
+
+/** Takes a card out of the queue without rating it (Anki's own operations). */
+enum class Removal {
+    /** Until the next Anki day. */
+    BURY,
+    /** Until it is unsuspended in Anki. */
+    SUSPEND,
+}
 
 /** Result of a sync or sign-in. */
 sealed interface SyncResult {
@@ -66,7 +75,7 @@ enum class ConflictChoice {
  * Suspending core calls run serialized on Dispatchers.IO.
  * Initialization also happens on IO (app and complication).
  */
-class AnkiRepository private constructor(private val context: Context) {
+class AnkiRepository private constructor(private val context: Context) : ReviewCards {
     companion object {
         @Volatile private var instance: AnkiRepository? = null
 
@@ -120,14 +129,19 @@ class AnkiRepository private constructor(private val context: Context) {
     // for Wi-Fi and the media sync do not block studying.
     private val networkLock = Mutex()
 
-    // Undo step of the last rating; undo reverts exactly that one.
-    private var lastAnswerStep = -1
+    // Undo reverts exactly the last rating, bury or suspend.
+    private val undoSteps = UndoSteps()
+    override val undoStep get() = undoSteps.current
+    // The card the last undo brought back, until something is done with it, see [answer].
+    private var restoredCard: Long? = null
 
     // Prepared display only, never stored scheduler states.
     // Read/write only under lock; keep small for the ARM32 watch.
     private val renderedCards = linkedMapOf<Long, Pair<CardSide, CardSide>>()
     private var renderGeneration = 0L
+    /** Before a sync and whatever else replaces the collection's content: the core forgets its undo history then too. */
     private fun invalidateRenderedCards() {
+        undoSteps.drop()
         renderedCards.clear()
         renderGeneration++
     }
@@ -179,50 +193,18 @@ class AnkiRepository private constructor(private val context: Context) {
         }
     }
 
-    /**
-     * Wear OS otherwise routes traffic via the phone (Bluetooth), from where the home network
-     * is not necessarily reachable. So explicitly request Wi-Fi for the duration of the sync.
-     * This also applies to the Rust core's sockets, because the binding is process-wide.
-     */
-    private suspend fun <T> onWifi(block: suspend () -> T): T {
-        val cm = context.getSystemService(ConnectivityManager::class.java)
-        var callback: ConnectivityManager.NetworkCallback? = null
-        // Everything in try: even if cancelled while waiting, the Wi-Fi request must be released.
-        try {
-            val network = withTimeoutOrNull(15_000) {
-                suspendCancellableCoroutine<Network> { cont ->
-                    val cb = object : ConnectivityManager.NetworkCallback() {
-                        override fun onAvailable(network: Network) {
-                            if (cont.isActive) cont.resume(network)
-                        }
-                    }
-                    callback = cb
-                    cm.requestNetwork(
-                        NetworkRequest.Builder()
-                            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                            .build(),
-                        cb,
-                    )
-                }
-            }
-            // No Wi-Fi within 15 s: use the default network, usually the phone via Bluetooth.
-            // If that is the watch's own LTE, only with "Also sync over cellular".
-            val target = network ?: cm.activeNetwork?.also { fallback ->
-                val cellular = cm.getNetworkCapabilities(fallback)?.let { caps ->
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
-                        !caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)
-                }
-                if (!canUseNetwork(cellular, settings.current.cellularSync)) throw NoNetworkException(context.getString(R.string.no_wifi))
-            }
-            // Never silently fall back to an unbound socket (possibly LTE) if a network disappeared.
-            if (target == null || !cm.bindProcessToNetwork(target)) throw NoNetworkException(context.getString(R.string.no_wifi))
-            return block()
-        } finally {
-            cm.bindProcessToNetwork(null)
-            callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
-        }
-    }
+    /** [block] decides which connection each of its parts uses ([SyncConnection]); only under [networkLock]. */
+    private suspend fun <T> connected(block: suspend SyncConnection<Network>.() -> T): T = SyncConnection.use(
+        WatchNetworks(context),
+        allowCellular = { settings.current.cellularSync },
+        noNetwork = { NoNetworkException(context.getString(R.string.no_wifi)) },
+        // The core keeps its HTTP connections open for the next request, even if the process is on another network by
+        // then. Setting no certificate of our own is the way to give it a new HTTP client.
+        onSwitch = { lock.withLock { backend.setCustomCertificate("") } },
+        log = { android.util.Log.i("Wristcards", it) },
+        clock = android.os.SystemClock::elapsedRealtime,
+        block = block,
+    )
 
     // Order: stored host key, otherwise (never signed in) the BuildConfig values.
     private fun login(): SyncAuth = auth ?: credentials.load()?.also { auth = it } ?: run {
@@ -249,15 +231,17 @@ class AnkiRepository private constructor(private val context: Context) {
         }
         networkLock.withLock {
             try {
-                val result = onWifi {
-                    lock.withLock {
-                        backend.syncLogin(
-                            SyncLoginRequest.newBuilder()
-                                .setUsername(user)
-                                .setPassword(password)
-                                .apply { if (url.isNotEmpty()) setEndpoint(url) }
-                                .build()
-                        )
+                val result = connected {
+                    wifiFirst("sign-in") {
+                        lock.withLock {
+                            backend.syncLogin(
+                                SyncLoginRequest.newBuilder()
+                                    .setUsername(user)
+                                    .setPassword(password)
+                                    .apply { if (url.isNotEmpty()) setEndpoint(url) }
+                                    .build()
+                            )
+                        }
                     }
                 }
                 // The core returns the requested endpoint unchanged (sync_login_inner in rslib), and [save] stores
@@ -305,7 +289,6 @@ class AnkiRepository private constructor(private val context: Context) {
                 openCollection()
             }
             invalidateRenderedCards()
-            lastAnswerStep = -1
             _deckTree.value = emptyList()
             CardImages.trim()
             _accountState.value = credentials.account
@@ -313,7 +296,7 @@ class AnkiRepository private constructor(private val context: Context) {
         refreshDueComplication(context)
     }
 
-    /** Under [lock]: the core's media thread must not write files anymore while they are being deleted. */
+    /** Under [lock]: the core's media thread must not go on while its files are deleted or its connection is given back. */
     private suspend fun stopMediaSync() {
         runCatching { backend.abortMediaSync() }
         withTimeoutOrNull(10_000) {
@@ -337,6 +320,7 @@ class AnkiRepository private constructor(private val context: Context) {
     /**
      * Normal sync; the first time (empty collection on the watch) a full sync as download.
      * A full upload from the watch is deliberately never triggered, it would overwrite the server.
+     * It starts at once on the connection the watch has; only what is large asks for Wi-Fi first ([SyncConnection]).
      * The core lock only covers the collection sync; waiting for Wi-Fi and the media sync
      * run alongside so you can keep studying meanwhile.
      * [background]: no full sync at all (also not the first download) and no media; the app does those when opened.
@@ -345,14 +329,27 @@ class AnkiRepository private constructor(private val context: Context) {
         networkLock.withLock {
             try {
                 if (background && !SyncController.canSyncInBackground(context)) return@withContext null
-                onWifi {
-                    val (result, auth) = lock.withLock {
-                        // The watch may have woken up while Wi-Fi was being requested.
-                        if (background && !SyncController.canSyncInBackground(context)) return@onWifi null
-                        invalidateRenderedCards()
-                        syncCollectionLocked(resolve, allowFullSync = !background)
+                // An empty collection gets everything from the server, a resolved conflict replaces one side: both are
+                // large and wait for Wi-Fi.
+                val large = !background && (resolve != null || lock.withLock { isEmptyLocked() })
+                connected {
+                    val collection: suspend () -> Pair<SyncResult?, MediaSync?> = {
+                        lock.withLock {
+                            // The watch may have woken up while Wi-Fi was being requested.
+                            if (background && !SyncController.canSyncInBackground(context)) return@withLock null to null
+                            invalidateRenderedCards()
+                            syncCollectionLocked(resolve, allowFullSync = !background).also { (result, _) ->
+                                // The new numbers show at once, not only when the media are there too.
+                                if (!background && result == SyncResult.Ok) runCatching { decksLocked(System.currentTimeMillis()) }
+                            }
+                        }
                     }
-                    if (!background && result == SyncResult.Ok && auth != null && settings.current.mediaMode != MediaMode.NONE) syncMedia(auth)
+                    val (result, media) = if (large) wifiFirst("full sync", collection) else atOnce("collection", collection)
+                    if (!background && media != null && settings.current.mediaMode != MediaMode.NONE) {
+                        // Nothing new on the server since the last time: only a short check, not worth waiting for Wi-Fi.
+                        if (media.serverUsn == credentials.mediaUsn) atOnce("media check") { syncMedia(media) }
+                        else wifiFirst("media") { syncMedia(media) }
+                    }
                     result
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -365,8 +362,18 @@ class AnkiRepository private constructor(private val context: Context) {
         }
     }
 
-    /** Collection sync under [lock]; also returns the sign-in (possibly switched to the AnkiWeb host). */
-    private fun syncCollectionLocked(resolve: ConflictChoice?, allowFullSync: Boolean): Pair<SyncResult, SyncAuth?> {
+    /**
+     * What the media sync after a collection sync needs: the sign-in (possibly switched to the AnkiWeb host) and the
+     * number of the last media change on the server.
+     */
+    private class MediaSync(val auth: SyncAuth, val serverUsn: Int)
+
+    /** Whether the watch has no card at all: then the server's collection replaces it ([ChangesRequired.FULL_DOWNLOAD]). */
+    private fun isEmptyLocked(): Boolean =
+        backend.fullQueryProto("select exists(select 1 from cards)", emptyArray()).result.rowsList.first().getFields(0).longValue == 0L
+
+    /** Collection sync under [lock]; also returns what the media sync needs if one may follow. */
+    private fun syncCollectionLocked(resolve: ConflictChoice?, allowFullSync: Boolean): Pair<SyncResult, MediaSync?> {
         var auth = login()
         val result = backend.syncCollection(auth, false)
         // On the first sync AnkiWeb names the responsible sync host. Full sync and media must go there,
@@ -403,12 +410,13 @@ class AnkiRepository private constructor(private val context: Context) {
                 val upload = result.required == ChangesRequired.FULL_SYNC && resolve == ConflictChoice.USE_WATCH
                 // The core closes the collection itself for the full sync (like Anki's close_for_full_sync);
                 // it has to be reopened afterwards.
+                // Without the server's media number the core leaves the media alone: [sync] does them as a phase of
+                // its own, according to the setting and with a connection held until they are done.
                 try {
                     backend.fullUploadOrDownload(
                         FullUploadOrDownloadRequest.newBuilder()
                             .setAuth(auth)
                             .setUpload(upload)
-                            .setServerUsn(result.serverMediaUsn)
                             .build()
                     )
                 } finally {
@@ -429,22 +437,23 @@ class AnkiRepository private constructor(private val context: Context) {
             }.onFailure { android.util.Log.w("Wristcards", "Could not update rollover", it) }
             refreshDueComplication(context)
         }
-        return SyncResult.Ok to auth
+        return SyncResult.Ok to MediaSync(auth, result.serverMediaUsn)
     }
 
     /** The core syncs media in its own thread; here only start it and wait for the end. */
-    private suspend fun syncMedia(auth: SyncAuth) {
+    private suspend fun syncMedia(media: MediaSync) {
         lock.withLock {
             // Signed out since the collection sync: fetch nothing more for that account.
-            if (this.auth == null) return
-            backend.syncMedia(auth)
+            if (auth == null) return
+            backend.syncMedia(media.auth)
         }
         try {
             while (lock.withLock { backend.mediaSyncStatus().active }) kotlinx.coroutines.delay(500)
         } catch (e: kotlinx.coroutines.CancellationException) {
-            withContext(kotlinx.coroutines.NonCancellable) { lock.withLock { runCatching { backend.abortMediaSync() } } }
+            withContext(kotlinx.coroutines.NonCancellable) { lock.withLock { stopMediaSync() } }
             throw e
         }
+        lock.withLock { if (auth != null) credentials.mediaUsn = media.serverUsn }
     }
 
     private val _deckTree = kotlinx.coroutines.flow.MutableStateFlow<List<DeckTreeNode>>(emptyList())
@@ -504,15 +513,17 @@ class AnkiRepository private constructor(private val context: Context) {
     }
 
     /** Once when choosing a deck; writes the config, so not per card. */
-    suspend fun selectDeck(deckId: Long) = io { backend.setCurrentDeck(deckId) }
+    override suspend fun selectDeck(deckId: Long) {
+        io { backend.setCurrentDeck(deckId) }
+    }
 
-    suspend fun nextCard(): ReviewCard? = io {
+    override suspend fun nextCard(): ReviewCard? = io {
         val queued = backend.getQueuedCards(1, false).cardsList.firstOrNull() ?: return@io null
         build(queued)
     }
 
-    /** Only for emulator tests: show a specific card (adb ... --el card <id>). */
-    suspend fun cardById(cardId: Long): ReviewCard = io {
+    /** A specific card: the one undo brought back, in emulator tests any (adb ... --el card <id>). */
+    override suspend fun cardById(cardId: Long): ReviewCard = io {
         build(
             QueuedCards.QueuedCard.newBuilder()
                 .setCard(backend.getCard(cardId))
@@ -553,10 +564,12 @@ class AnkiRepository private constructor(private val context: Context) {
             // Always fresh: no scheduled states/intervals from the preload buffer.
             intervals = backend.describeNextStates(queued.states),
             shownAtMillis = System.currentTimeMillis(),
+            flag = queued.card.flags and FLAG_BITS,
+            marked = isMarked(backend.getNote(queued.card.noteId).tagsList),
         )
     }
 
-    suspend fun answer(card: ReviewCard, rating: CardAnswer.Rating) = io {
+    override suspend fun answer(card: ReviewCard, rating: CardAnswer.Rating): UndoStep = io {
         renderedCards.remove(card.queued.card.id)
         val states = card.queued.states
         val newState = when (rating) {
@@ -566,33 +579,78 @@ class AnkiRepository private constructor(private val context: Context) {
             else -> states.good
         }
         val now = System.currentTimeMillis()
-        backend.answerCard(
-            CardAnswer.newBuilder()
-                .setCardId(card.queued.card.id)
-                .setCurrentState(states.current)
-                .setNewState(newState)
-                .setRating(rating)
-                .setAnsweredAtMillis(now)
-                .setMillisecondsTaken((now - card.shownAtMillis).coerceAtMost(60_000).toInt())
-                .build()
-        )
-        lastAnswerStep = backend.getUndoStatus().lastStep
+        val answer = CardAnswer.newBuilder()
+            .setCardId(card.queued.card.id)
+            .setCurrentState(states.current)
+            .setNewState(newState)
+            .setRating(rating)
+            .setAnsweredAtMillis(now)
+            .setMillisecondsTaken((now - card.shownAtMillis).coerceAtMost(60_000).toInt())
+            .build()
+        try {
+            backend.answerCard(answer)
+        } catch (e: BackendException) {
+            // The core only takes the card on top of its queue. A card brought back by undoing a bury or suspend is
+            // sorted in where it belongs, which can be further down. The refused answer changed nothing and dropped
+            // the queue, and without a queue the core takes any card.
+            if (card.queued.card.id != restoredCard) throw e
+            android.util.Log.i("AnkiPerf", "Restored card was not on top, answering again")
+            backend.answerCard(answer)
+        }
+        restoredCard = null
+        undoSteps.record(backend.getUndoStatus().lastStep)
+    }
+
+    /** Buries or suspends the card, as Anki's reviewer does. [undoAnswer] takes it back like a rating. */
+    override suspend fun remove(card: ReviewCard, how: Removal): UndoStep = io {
+        val id = card.queued.card.id
+        renderedCards.remove(id)
+        val mode = when (how) {
+            Removal.BURY -> BuryOrSuspendCardsRequest.Mode.BURY_USER
+            Removal.SUSPEND -> BuryOrSuspendCardsRequest.Mode.SUSPEND
+        }
+        backend.buryOrSuspendCards(listOf(id), emptyList(), mode)
+        restoredCard = null
+        undoSteps.record(backend.getUndoStatus().lastStep)
     }
 
     /**
-     * Undo the last rating (Anki's own undo); then show the card again.
-     * Only if the last undoable action really is this rating.
+     * Sets the card's flag (0 removes it). It becomes the core's last undoable step, so the rating before it can no
+     * longer be undone here: that would take back the flag instead.
      */
-    suspend fun undoAnswer(cardId: Long): ReviewCard = io {
-        check(lastAnswerStep >= 0 && backend.getUndoStatus().lastStep == lastAnswerStep) { "Nothing to undo" }
-        backend.undo()
-        lastAnswerStep = -1
+    override suspend fun setFlag(card: ReviewCard, flag: Int): ReviewCard = io {
+        undoSteps.drop()
+        renderedCards.remove(card.queued.card.id)
+        backend.setFlag(listOf(card.queued.card.id), flag)
+        card.copy(flag = flag)
+    }
+
+    /** Adds or removes the note's tag "marked", as Anki's "Mark note" does. For undo the same as [setFlag]. */
+    override suspend fun setMarked(card: ReviewCard, marked: Boolean): ReviewCard = io {
+        undoSteps.drop()
+        renderedCards.remove(card.queued.card.id)
+        val note = listOf(card.queued.card.noteId)
+        if (marked) backend.addNoteTags(note, MARKED_TAG) else backend.removeNoteTags(note, MARKED_TAG)
+        card.copy(marked = marked)
+    }
+
+    /**
+     * Undoes [step], the last rating, bury or suspend (Anki's own undo), which was done to the card [cardId].
+     * Only if the last undoable action really is that one. [cardById] then loads the card.
+     */
+    override suspend fun undoAnswer(step: UndoStep, cardId: Long) = io {
+        undoSteps.undo(step, backend.getUndoStatus().lastStep) { backend.undo() }
+        restoredCard = cardId
         renderedCards.remove(cardId)
-        build(
-            QueuedCards.QueuedCard.newBuilder()
-                .setCard(backend.getCard(cardId))
-                .setStates(backend.getSchedulingStates(cardId))
-                .build()
-        )
+        Unit
     }
 }
+
+/** The part of a card's flags that is the color; the rest is reserved by Anki. */
+private const val FLAG_BITS = 0b111
+
+/** The tag behind "Mark note" in every Anki client. */
+internal const val MARKED_TAG = "marked"
+
+/** Whether a note with [tags] is marked; Anki ignores upper and lower case here. */
+internal fun isMarked(tags: List<String>) = tags.any { it.equals(MARKED_TAG, ignoreCase = true) }

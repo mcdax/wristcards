@@ -42,6 +42,9 @@ GROUP_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 # The pages the debug build opens directly (debugBackStack in AppNav.kt; ci/screens.py).
 ROUTE = re.compile(r"settings(/page/([A-Z][A-Z0-9_]*))?")
 SHARDS = 2
+# Keeps the list from a pull request within reason. What it must fit: the 45 minutes of the warm-up's round runner (three
+# displays, 6 to 7 s per screenshot) and GitHub's 65,536 characters for the comment (up to about 530 per screen).
+MAX_SCREENS = 105
 # Estimated seconds (ci/screens.py): a start with its reset and settling, a capture, an "expect" check, and steps.
 START, CAPTURE, EXPECT = 3.0, 0.5, 1.0
 STEP_SECONDS = {"tap": 1.3, "back": 1.3, "tap_text": 3.0}
@@ -70,8 +73,8 @@ def valid_regex(pattern):
         return False
 
 
-if not isinstance(screens, list) or not 0 < len(screens) <= 100:
-    problems.append("screens must be a list of 1 to 100 screens")
+if not isinstance(screens, list) or not 0 < len(screens) <= MAX_SCREENS:
+    problems.append(f"screens must be a list of 1 to {MAX_SCREENS} screens")
     screens = []
 for s in screens:
     if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not SCREEN_NAME.fullmatch(s["name"]):

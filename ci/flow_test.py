@@ -152,17 +152,43 @@ def start(deck=None):
 
 def device_revlog():
     """(count, last ease) of the review log in the app's collection; the app is stopped first."""
-    db = device_db()
+    return read_revlog(device_db())
+
+
+def read_revlog(db):
     count, ease = db.execute(f"select count(*), (select ease from revlog where {REVIEWS} order by id desc limit 1)"
                              f" from revlog where {REVIEWS}").fetchone()
     db.close()
     return count, ease
 
 
+def expect_reviews(want, what, ease=None):
+    """Fails unless the review log has exactly `want` entries (and `ease` as the last one's). The app saves a moment
+    after the tap, and stopping it too early would lose the review: so it runs on until the entry is there, and for a
+    moment longer, in which nothing may follow. What counts is the log of the stopped app after that."""
+    end = time.time() + 10
+    while time.time() < end:
+        try:
+            if read_revlog(pull_collection("running.anki2"))[0] == want:
+                break
+        except sqlite3.Error:
+            pass  # copied while the app was writing
+        time.sleep(0.5)
+    time.sleep(2)
+    count, last = device_revlog()
+    if count != want or ease not in (None, last):
+        raise Failure(f"{what}: the review log has {count} entries (last ease {last});"
+                      f" want {want}" + (f" with ease {ease} last" if ease else ""))
+
+
 def device_db():
     """The app's collection, pulled from the device; the app is stopped first."""
     sh(f"am force-stop {PKG}")
-    local = os.path.join(TMP, "device.anki2")
+    return pull_collection("device.anki2")
+
+
+def pull_collection(name):
+    local = os.path.join(TMP, name)
     for suffix in ("", "-wal"):
         path = local + suffix
         if os.path.exists(path):
@@ -372,10 +398,7 @@ def undo():
     sh("input tap 227 180")
     tap(wait_for(r"^Good"))
     tap(wait_for(r"^Undo$", timeout=5, desc=True))
-    time.sleep(1.5)
-    count, _ = device_revlog()
-    if count != 1:
-        raise Failure(f"device review log has {count} entries after undo, want 1")
+    expect_reviews(1, "after undo")
 
 
 def toast_ends_on_next_answer():
@@ -415,6 +438,20 @@ def done_undo():
     # The card comes back with its answer and the rating buttons, as after any undo.
     wait_for(r"^Japan$", timeout=10)
     wait_for(r"^Again")
+
+
+def done_undo_suspend():
+    # Suspending the last card finishes the deck as grading it does. Undo is in view there and puts the card back.
+    start("Flags")
+    wait_for(r"Which country")
+    long_press()
+    tap(wait_for(r"^Suspend$", timeout=5))
+    wait_for(r"Well done", timeout=10)
+    wait_for(r"^Suspended$", timeout=5)
+    tap(wait_for(r"^Undo$", timeout=5, desc=True))
+    # The card was on its question, so that is the side it comes back on.
+    wait_for(r"Which country", timeout=10)
+    absent(r"^Again", seconds=1)
 
 
 def conflict():
@@ -636,6 +673,11 @@ def close_keyboard(appear=4):
                 break
             time.sleep(0.5)
         else:
+            # It counts as hidden from the back key on, but its window stays for a moment and still takes keys:
+            # KEYCODE_MOVE_END got lost there, and what was behind the cursor stayed in the field.
+            end = time.time() + 5
+            while not re.search(r"mImeWindowVis=0\b", sh("dumpsys input_method")) and time.time() < end:
+                time.sleep(0.2)
             return
     raise Failure("the on-screen keyboard is still shown after three back keys")
 
@@ -657,8 +699,8 @@ def form_field(label):
 
 def type_into(label, text, masked=False):
     """Replaces the content of the field under the label (only letters, digits and :/.@ in text).
-    A keyboard that comes up after close_keyboard stopped waiting can swallow the typed keys (see password_eye):
-    then it is closed and the text typed again, up to three times."""
+    A keyboard that comes up after close_keyboard stopped waiting can swallow keys (see password_eye): so the text is
+    typed only into a field that is seen empty, and if it does not arrive, all of it is done again, up to three times."""
     want = "\u2022" * len(text) if masked else text
     shown = None
     for _ in range(3):
@@ -666,8 +708,14 @@ def type_into(label, text, masked=False):
         _, center = form_field(label)
         sh(f"input tap {center[0]} {center[1]}")
         close_keyboard()
-        sh("input keyevent KEYCODE_MOVE_END")
-        sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 80))
+        for _ in range(3):
+            sh("input keyevent KEYCODE_MOVE_END")
+            sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 80))
+            close_keyboard(appear=0)
+            if not (shown := form_field(label)[0]):
+                break
+        else:
+            continue
         if text:
             sh(f"input text '{text}'")
         end = time.time() + 8
@@ -825,6 +873,7 @@ DECK_TIP = r"^Tap a deck to study"
 SWIPE_TIP = r"^Swipe to grade"
 BACK_TIP = r"^Swipe from the left edge"
 BUTTONS_TIP = r"^Customize these buttons"
+MENU_TIP = r"^Long-press the card"
 COMPLICATION_TIP = r"^Due cards on your watch face"
 EXIT_TOAST = r"^Go back once more to exit"
 
@@ -888,9 +937,7 @@ def tip_tap_stays_on_tip():
         tap(good)
         wait_for(r"^Again")  # the buttons are back, the answer is still there
         absent(SWIPE_TIP, seconds=1)
-        count, _ = device_revlog()
-        if count != before:
-            raise Failure(f"the tap on the tip graded: the review log went from {before} to {count} entries")
+        expect_reviews(before, "the tap on the tip grades nothing")
         # Same on the tip about these buttons, which keeps them in view.
         set_tips(unseen=("buttons",))
         start("Spanish")
@@ -900,9 +947,7 @@ def tip_tap_stays_on_tip():
         tap(good)
         wait_for(r"^Again")
         absent(BUTTONS_TIP, seconds=1)
-        count, _ = device_revlog()
-        if count != before:
-            raise Failure(f"the tap on the tip about the buttons graded: {before} to {count} entries")
+        expect_reviews(before, "the tap on the tip about the buttons grades nothing")
         # Same on the question side: a tap on the back tip neither reveals the answer nor goes back.
         set_tips(unseen=("back",))
         start("Spanish")
@@ -966,10 +1011,7 @@ def swipe_on_swipe_tip_grades_once():
         tip_up(SWIPE_TIP)
         sh("input swipe 230 200 445 200 150")  # right from the middle: Good
         absent(SWIPE_TIP, seconds=2)
-        count, ease = device_revlog()
-        if (count, ease) != (before + 1, 3):
-            raise Failure(f"review log went from {before} to {count} entries (last ease {ease});"
-                          f" want exactly one more, graded Good (3)")
+        expect_one_more(before, 3)
     finally:
         set_tips()
 
@@ -986,10 +1028,7 @@ def set_settings(entries="", note_seconds=30):
 
 
 def expect_one_more(before, ease):
-    count, last = device_revlog()
-    if (count, last) != (before + 1, ease):
-        raise Failure(f"review log went from {before} to {count} entries (last ease {last});"
-                      f" want exactly one more with ease {ease}")
+    expect_reviews(before + 1, "want exactly one more", ease)
 
 
 def chosen_buttons():
@@ -1118,9 +1157,7 @@ def image_above_thin_bar():
             raise Failure(f"the image {bounds} does not reach the tap at {x},{y}; the step proves nothing")
         sh(f"input tap {x} {y}")
         wait_for(r"^✕$", timeout=5)  # the enlarged image
-        count, _ = device_revlog()
-        if count != before + 1:
-            raise Failure(f"the tap on the image graded: {count} reviews, want {before + 1}")
+        expect_reviews(before + 1, "the tap on the image grades nothing")
     finally:
         set_settings()
 
@@ -1149,7 +1186,8 @@ def no_buttons():
 def expect_stored(entry):
     """Waits until `entry` (a piece of the XML) is in the app's stored settings."""
     end = time.time() + 10
-    while entry not in (stored := sh(f"run-as {PKG} cat shared_prefs/settings.xml")):
+    # While Android replaces the file, it is missing for a moment: app_prefs reads that as empty, not as an error.
+    while entry not in (stored := app_prefs("settings")):
         if time.time() > end:
             raise Failure(f"{entry!r} is not stored; settings: {stored}")
         time.sleep(1)
@@ -1353,6 +1391,164 @@ def back_on_tips():
         wait_for(r"Geography")
     finally:
         set_tips()
+
+
+def long_press():
+    """A finger resting on the card. Not on its rating buttons: what is held there is graded, as by a tap."""
+    sh("input swipe 227 180 227 180 900")
+
+
+def french(note_seconds=30):
+    """Opens the French deck, which only the steps about the card menu use, and returns the question on top."""
+    set_settings(note_seconds=note_seconds)
+    start("French")
+    return wait_for(r"^(the cat|good morning|the book)$")[0]
+
+
+def card_state(question):
+    """(flag, queue, tags of the note) of the card with this question in the app's collection; the app is stopped."""
+    db = device_db()
+    flags, queue, tags = db.execute("select c.flags & 7, c.queue, n.tags from cards c join notes n on n.id = c.nid"
+                                    " where n.flds like ?", (question + "\x1f%",)).fetchone()
+    db.close()
+    return flags, queue, tags.split()
+
+
+def card_menu_only_opens():
+    # A long press opens the menu and does nothing else: the question stays a question, the answer is not graded.
+    before, _ = device_revlog()
+    try:
+        question = french()
+        long_press()
+        for label in ("Flag", "Mark", "Bury", "Suspend"):
+            wait_for(f"^{label}$", timeout=5)
+        absent(r"^Again", seconds=1)
+        sh("input keyevent BACK")
+        wait_for(f"^{question}$", timeout=5)
+        absent(r"^Again|^Suspend$", seconds=1)
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        long_press()
+        wait_for(r"^Suspend$", timeout=5)
+        # A swipe that would grade the answer does nothing while the menu is open.
+        sh("input swipe 400 215 120 215 150")
+        time.sleep(1)
+        wait_for(r"^Suspend$", timeout=5)
+        sh("input keyevent BACK")
+        wait_for(r"^Again", timeout=5)
+        absent(r"^Undo$", seconds=1, desc=True)
+        expect_reviews(before, "the card menu grades nothing")
+    finally:
+        set_settings()
+
+
+def flag_and_mark():
+    # Both are saved in the collection, and the card keeps its place and its side.
+    try:
+        question = french()
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        long_press()
+        tap(wait_for(r"^Flag$", timeout=5))
+        tap(wait_for(r"^Green$", timeout=5, desc=True))
+        wait_for(r"^Flag: Green$", timeout=5, desc=True)
+        wait_for(r"^Again", timeout=5)
+        long_press()
+        tap(wait_for(r"^Mark$", timeout=5))
+        wait_for(r"^Marked$", timeout=5)
+        flag, queue, tags = card_state(question)
+        if flag != 3 or queue < 0 or "marked" not in tags:
+            raise Failure(f"want flag 3 and the tag marked, got flag {flag}, queue {queue}, tags {tags}")
+        # The other way round, after a restart.
+        if (again := french()) != question:
+            raise Failure(f"flag and mark moved the card: {again!r} is on top, not {question!r}")
+        wait_for(r"^Flag: Green$", timeout=5, desc=True)
+        long_press()
+        tap(wait_for(r"^Marked$", timeout=5))
+        wait_for(r"^Mark$", timeout=5)
+        tap(wait_for(r"^Flag$", timeout=5))
+        tap(wait_for(r"^Remove$", timeout=5))
+        wait_for(f"^{question}$", timeout=5)
+        absent(r"^Flag: ", seconds=1, desc=True)
+        flag, _, tags = card_state(question)
+        if flag or "marked" in tags:
+            raise Failure(f"want no flag and no tag marked, got flag {flag}, tags {tags}")
+    finally:
+        set_settings()
+
+
+def undo_only_what_it_names():
+    # A flag or mark set after a rating is the collection's last step then: the pill must go, or it would undo that.
+    try:
+        for change in ("flag", "mark"):
+            before, _ = device_revlog()
+            french()
+            sh("input tap 227 180")
+            tap(wait_for(r"^Good"))
+            wait_for(r"^Undo$", timeout=5, desc=True)
+            question = wait_for(r"^(the cat|good morning|the book)$", timeout=5)[0]
+            long_press()
+            if change == "flag":
+                tap(wait_for(r"^Flag$", timeout=5))
+                tap(wait_for(r"^Red$", timeout=5, desc=True))
+                wait_for(r"^Flag: Red$", timeout=5, desc=True)
+            else:
+                tap(wait_for(r"^Mark$", timeout=5))
+                wait_for(r"^Marked$", timeout=5)
+                sh("input keyevent BACK")
+                wait_for(f"^{question}$", timeout=5)
+            absent(r"^Undo$", seconds=1, desc=True)
+            expect_one_more(before, 3)
+            flag, _, tags = card_state(question)
+            if (flag != 1) if change == "flag" else ("marked" not in tags):
+                raise Failure(f"the {change} on {question!r} is gone: flag {flag}, tags {tags}")
+    finally:
+        set_settings()
+
+
+def bury_and_suspend():
+    # Undo brings the card back on the side it was on. Without it the card leaves the queue, and nothing is graded.
+    before, _ = device_revlog()
+    try:
+        for action, note, queue in (("Bury", "Buried", -3), ("Suspend", "Suspended", -1)):
+            question = french()
+            sh("input tap 227 180")
+            wait_for(r"^Again")
+            long_press()
+            tap(wait_for(f"^{action}$", timeout=5))
+            wait_for(f"^{note}$", timeout=5)
+            absent(f"^{question}$", seconds=1)
+            tap(wait_for(r"^Undo$", timeout=5, desc=True))
+            wait_for(r"^Again", timeout=5)
+            if (state := card_state(question))[1] < 0:
+                raise Failure(f"undo of {action} left {question!r} out of the queue: {state}")
+            if (again := french()) != question:
+                raise Failure(f"after undo of {action} {again!r} is on top, not {question!r}")
+            long_press()
+            tap(wait_for(f"^{action}$", timeout=5))
+            wait_for(f"^{note}$", timeout=5)
+            if (state := card_state(question))[1] != queue:
+                raise Failure(f"{action}: want queue {queue} for {question!r}, got {state}")
+        expect_reviews(before, "bury and suspend grade nothing")
+    finally:
+        set_settings()
+
+
+def menu_tip_opens_menu():
+    # The tip asks for a long press: one on the tip itself closes it and opens the menu.
+    try:
+        question = french()
+        set_tips(unseen=("menu",))
+        start("French")
+        tip_up(MENU_TIP)
+        long_press()
+        wait_for(r"^Suspend$", timeout=5)
+        sh("input keyevent BACK")
+        wait_for(f"^{question}$", timeout=5)
+        absent(MENU_TIP, seconds=1)
+    finally:
+        set_tips()
+        set_settings()
 
 
 def in_front():
@@ -2120,8 +2316,9 @@ step("undo removes the rating", undo)
 step("rating toast ends when the next answer is shown", toast_ends_on_next_answer)
 step("conflict asks which version wins", conflict)
 # After the conflict: these ratings may reach the server, which the conflict step counts.
-# Undo first: it brings the card back for the second step.
+# The undo steps first: they bring the card back for the next one.
 step("undo of the last card works on the finished screen", done_undo)
+step("undo of suspending the last card works on the finished screen", done_undo_suspend)
 step("back to decks is reachable after the last card", done_back_reachable)
 step("background sync brings changes from elsewhere", background_sync)
 step("eye button shows and hides the password", password_eye)
@@ -2152,6 +2349,11 @@ step("an image right above the thin rating bar opens and grades nothing", image_
 step("without buttons the answer comes without them", no_buttons)
 step("rating buttons and their height are changed in the settings", rating_bar_settings)
 step("the style and the values of the round buttons are changed in the settings", round_button_settings)
+step("a long press opens the card menu and does nothing else", card_menu_only_opens)
+step("flag and mark are saved, the card stays where it is", flag_and_mark)
+step("undo goes when a flag or mark was set after the rating", undo_only_what_it_names)
+step("bury and suspend take the card out, undo brings it back", bury_and_suspend)
+step("a long press on the menu tip opens the card menu", menu_tip_opens_menu)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("opened from the app list and the watch face, back leaves the app at once", back_after_second_start)

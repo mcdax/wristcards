@@ -73,8 +73,6 @@ class RoundButtonsTest {
         val top = d.height - (buttons.centres().minOf { it.y } - spec.size / 2f)
         assertEquals("$d $spec", top, spec.top(d.width, d.height), 0.01f)
         assertTrue("$d $spec: $top", top <= d.height / 2f - 4)
-        val fade = spec.fade(d.width, d.height)
-        assertTrue("$d $spec: $fade", fade.top >= top + 8 && fade.solid <= top + 0.01f && fade.top >= fade.solid + 20)
     }
 
     @Test fun `every step of size and distance within its range shows`() {
@@ -239,7 +237,5 @@ class RoundButtonsTest {
         assertEquals(GradeBarSpec(4, 30, true, 9), s.gradeSpec(d))
         assertEquals(RoundButtonsSpec(4, 36, 3, true, 7), s.copy(gradeStyle = GradeStyle.ROUND).gradeSpec(d))
         assertEquals(gradeBarTop(192, GradeBarSpec(4, 30, true)), s.gradeSpec(d).top(192, 192), 0f)
-        assertEquals(GradeFade(30f, 78f), s.gradeSpec(d).fade(192, 192))
-        assertEquals(GradeFade(30f, 50f), s.gradeSpec(d.copy(round = false)).fade(192, 192))
     }
 }

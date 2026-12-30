@@ -105,6 +105,8 @@ android {
 
     // SetupProtocolTest reads the setup protocol's test vectors, the same file as the relay's tests.
     testOptions.unitTests.all { it.inputs.file(rootProject.file("relay/vectors-v1.txt")) }
+    // ReviewSessionTest runs code that logs and asks for the time; without this, Android's stubs throw.
+    testOptions.unitTests.isReturnDefaultValues = true
 
     buildFeatures {
         compose = true

@@ -164,7 +164,7 @@ private fun <T : Enum<T>> PreviewChoiceScreen(
     }
 }
 
-/** A settings list that scrolls behind the real rating buttons and fades out towards them as a card does. */
+/** A settings list that scrolls behind the real rating buttons as a card does. */
 @Composable
 private fun PreviewList(s: AppSettings, start: Int = 0, content: TransformingLazyColumnScope.() -> Unit) {
     val spec = gradeBarSpec(s)
@@ -178,7 +178,6 @@ private fun PreviewList(s: AppSettings, start: Int = 0, content: TransformingLaz
             if (spec.count > 0) item { Spacer(Modifier.height(barHeight)) }
         }
         if (spec.count > 0) {
-            GradeFadeOut(spec, s.gradeTransparency, Modifier.align(Alignment.BottomCenter))
             PreviewBar(s, spec, pressed, transparency = s.gradeTransparency)
         }
     }
@@ -319,7 +318,7 @@ private fun BarStepScreen(
             .focusRequester(focus)
             .focusable(),
     ) {
-        if (showSampleText) SampleText(spec, s.gradeTransparency, Modifier.align(Alignment.BottomCenter))
+        if (showSampleText) SampleText(Modifier.align(Alignment.BottomCenter))
         BasicText(
             stringResource(title),
             style = MaterialTheme.typography.titleMedium.copy(color = c.text, textAlign = TextAlign.Center),
@@ -360,16 +359,15 @@ private fun StepButton(sign: String, description: String, enabled: Boolean, onCl
     }
 }
 
-/** Placeholder text in the lower half, fading out towards the buttons as a card's text does. */
+/** Placeholder text in the lower half, running on behind the buttons as a card's text does. */
 @Composable
-private fun SampleText(spec: GradeSpec, transparency: Int, modifier: Modifier) {
+private fun SampleText(modifier: Modifier) {
     Text(
         stringResource(R.string.sample_text),
         color = LocalAnkiColors.current.text, fontSize = 14.sp, textAlign = TextAlign.Center, overflow = TextOverflow.Clip,
         // Below the controls. Nothing to read, so screen readers pass it over.
         modifier = modifier.fillMaxWidth(0.9f).height((gradeDisplay().height / 2 - 22).dp).clearAndSetSemantics {},
     )
-    GradeFadeOut(spec, transparency, modifier)
 }
 
 /** The rating bar as on a card, with sample intervals; opaque without [transparency]. */
