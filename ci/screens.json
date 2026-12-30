@@ -551,10 +551,11 @@
       "steps": []
     },
     {
-      "name": "button height 35 dp",
+      "name": "button height 30 dp",
       "group": "settings",
       "route": "settings/page/HEIGHT",
-      "expect": "^35 dp$",
+      "extras": "--ei barHeight 30",
+      "expect": "^30 dp$",
       "steps": []
     },
     {
@@ -569,15 +570,16 @@
       "name": "tap area 0 dp",
       "group": "settings",
       "route": "settings/page/TAPAREA",
+      "extras": "--ei tapExtra 0",
       "expect": "^.0 dp$",
       "steps": []
     },
     {
-      "name": "tap area 12 dp",
+      "name": "tap area 14 dp",
       "group": "settings",
       "route": "settings/page/TAPAREA",
-      "extras": "--ei tapExtra 12",
-      "expect": "^.12 dp$",
+      "extras": "--ei tapExtra 14",
+      "expect": "^.14 dp$",
       "steps": []
     },
     {

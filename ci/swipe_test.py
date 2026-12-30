@@ -39,10 +39,8 @@ PREFS = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
          "<boolean name=\"syncOnDeckExit\" value=\"false\" /></map>")
 # The same with "Double tap" on, set to a grade no swipe gives.
 PREFS_DOUBLE_TAP = PREFS.replace("</map>", "<string name=\"doubleTap\">HARD</string></map>")
-# Both with a tap area that reaches 12 dp above the bar.
-TAP_EXTRA = "<int name=\"gradeTapExtra\" value=\"12\" /></map>"
-PREFS_TAP_EXTRA = PREFS.replace("</map>", TAP_EXTRA)
-PREFS_TAP_EXTRA_DOUBLE_TAP = PREFS_DOUBLE_TAP.replace("</map>", TAP_EXTRA)
+# Taps count for the bar only where it is drawn; by default they do up to 14 dp around it.
+PREFS_NO_TAP_EXTRA = PREFS.replace("</map>", "<int name=\"gradeTapExtra\" value=\"0\" /></map>")
 # No rating buttons and no swipes, only the double tap.
 PREFS_NO_BUTTONS = PREFS_DOUBLE_TAP.replace("AGAIN", "NONE").replace("GOOD", "NONE").replace(
     "</map>", "<string name=\"gradeButtons\"></string></map>")
@@ -260,8 +258,7 @@ SDK = int(sh("getprop ro.build.version.sdk").strip())
 SLOW_INPUT = "app_process" in sh("cat /system/bin/input 2>/dev/null || true")
 EVDEV = Evdev() if os.environ.get("GESTURES", "evdev" if SLOW_INPUT else "input") == "evdev" else None
 for prefs_file, prefs in (("settings.xml", PREFS), ("settings-doubletap.xml", PREFS_DOUBLE_TAP),
-                          ("settings-nobuttons.xml", PREFS_NO_BUTTONS), ("settings-tapextra.xml", PREFS_TAP_EXTRA),
-                          ("settings-tapextra-doubletap.xml", PREFS_TAP_EXTRA_DOUBLE_TAP)):
+                          ("settings-nobuttons.xml", PREFS_NO_BUTTONS), ("settings-notapextra.xml", PREFS_NO_TAP_EXTRA)):
     subprocess.run(["adb", "-s", SERIAL, "shell",
                     f"cat > /data/local/tmp/{prefs_file}; chmod 644 /data/local/tmp/{prefs_file}"],
                    input=prefs, text=True, timeout=20, check=True)
@@ -385,14 +382,14 @@ run("center, pause, edge", True, [swipe(200, 200, 440, 200, 80), pause(1.2), swi
 # The rating bar lies on the card: swipes and scrolls that start on it still belong to the card, and do not press it.
 run("swipe from the bar", True, [swipe(150, 420, 330, 420, 150)], "good")
 run("scroll from the bar", True, [swipe(200, 420, 208, 260, 300)], "none", deck="Physics", scrolls=40)
-# A tap on the drawn bar rates, one just above it belongs to the card. With a larger tap area that one rates too where
-# the card has nothing to tap (ci/flow_test.py taps an image there), and is never the first half of a double tap.
-ABOVE_BAR = tap(266, 368)
+# A tap on the drawn bar rates, and so does one just above it where the card has nothing to tap (ci/flow_test.py taps
+# an image there); that one is never the first half of a double tap. Without a tap area it belongs to the card.
+ABOVE_BAR = tap(266, 376)  # 36 dp from the edge: the bar is drawn 30 dp high and takes taps up to 44 dp
 run("tap on the bar", True, [tap(278, 412)], "button good")
-run("tap just above the bar", True, [ABOVE_BAR], "none")
-run("tap in the larger tap area", True, [ABOVE_BAR], "button good", prefs_file="settings-tapextra.xml")
-run("double tap in the larger tap area", True, [ABOVE_BAR, pause(0.1), ABOVE_BAR], "button good",
-    prefs_file="settings-tapextra-doubletap.xml")
+run("tap just above the bar, no tap area", True, [ABOVE_BAR], "none", prefs_file="settings-notapextra.xml")
+run("tap in the tap area", True, [ABOVE_BAR], "button good")
+run("double tap in the tap area", True, [ABOVE_BAR, pause(0.1), ABOVE_BAR], "button good",
+    prefs_file="settings-doubletap.xml")
 
 
 def above_arc_end():
@@ -404,10 +401,10 @@ def above_arc_end():
     return round(width / 2 + r * math.sin(angle)), round(454 - height / 2 + r * math.cos(angle))
 
 
-# The larger tap area also reaches beyond the ends of the arc.
+# The tap area also reaches beyond the ends of the arc.
 ABOVE_END = tap(*above_arc_end())
-run("tap above the end of the arc", True, [ABOVE_END], "none")
-run("tap above the end of the arc, larger tap area", True, [ABOVE_END], "button easy", prefs_file="settings-tapextra.xml")
+run("tap above the end of the arc, no tap area", True, [ABOVE_END], "none", prefs_file="settings-notapextra.xml")
+run("tap above the end of the arc", True, [ABOVE_END], "button easy")
 # Double tap to rate. The trailing right swipe from the middle tells which side is shown: it rates an answer and
 # reveals a question.
 TWICE = [tap(227, 180), pause(0.1), tap(227, 180)]

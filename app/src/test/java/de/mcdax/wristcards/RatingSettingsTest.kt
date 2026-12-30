@@ -8,12 +8,14 @@ import org.junit.Test
 class RatingSettingsTest {
     private val all = listOf(Grade.AGAIN, Grade.HARD, Grade.GOOD, Grade.EASY)
 
-    @Test fun `by default all four buttons, 35 dp high, and no double tap`() {
+    @Test fun `by default all four buttons, 30 dp high with 14 dp more for taps, and no double tap`() {
         assertEquals(all, AppSettings().gradeButtons)
-        assertEquals(35, AppSettings().gradeBarHeight)
+        assertEquals(30, AppSettings().gradeBarHeight)
         assertEquals(24..46, GRADE_BAR_HEIGHTS)
-        // Taps count exactly where the bar is drawn; the setting can only add to that.
-        assertEquals(0, AppSettings().gradeTapExtra)
+        assertEquals(0, AppSettings().gradeBarFade)
+        assertTrue(AppSettings().showButtonLabels && AppSettings().showIntervals)
+        // At 0 taps count exactly where the bar is drawn; the setting can only add to that.
+        assertEquals(14, AppSettings().gradeTapExtra)
         assertEquals(0, GRADE_TAP_EXTRAS.first)
         assertEquals(SwipeAction.NONE, AppSettings().doubleTap)
         assertEquals(GradeStyle.BAR, AppSettings().gradeStyle)
@@ -145,6 +147,7 @@ class RatingSettingsTest {
         assertEquals(70, round.gradeTransparency)
         assertEquals(round.copy(roundButtonTransparency = 75), round.withGradeTransparency(75))
         assertEquals(100, stepWithin(GRADE_TRANSPARENCIES, 98, 5))
-        assertEquals(0, AppSettings().gradeTransparency)
+        assertEquals(10, AppSettings().gradeTransparency)
+        assertEquals(0, AppSettings(gradeStyle = GradeStyle.ROUND).gradeTransparency)
     }
 }

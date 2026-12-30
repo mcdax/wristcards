@@ -20,7 +20,7 @@ import kotlin.math.sqrt
 class GradeBarTest {
     private val roundSizes = listOf(192f, 227f, 260f)
     private val flatSizes = listOf(180f to 180f, 201f to 238f, 227f to 227f)
-    private val heights = listOf(24, 35, 46)
+    private val heights = listOf(24, AppSettings().gradeBarHeight, 35, 46)
 
     private val extras = listOf(0, 1, 12, 24)
 
@@ -282,7 +282,7 @@ class GradeBarTest {
 
     @Test fun `labels are readable at the default height`() {
         for (size in roundSizes) for (i in 0..3) {
-            val scale = bar(size, size, true, 4, 35).labelScale(i, label("Again", 1f), 1.5f)
+            val scale = bar(size, size, true, 4, AppSettings().gradeBarHeight).arcLabelScale(i, label("Again", 1f), 1.5f)
             assertTrue("$size button $i: ${13 * scale}", 13 * scale >= 8f)
         }
     }

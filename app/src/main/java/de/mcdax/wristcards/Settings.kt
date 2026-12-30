@@ -66,11 +66,11 @@ data class AppSettings(
     // Rating buttons from left to right, each at most once; empty = no rating bar
     val gradeButtons: List<Grade> = Grade.entries,
     // Height of the rating bar in dp, within GRADE_BAR_HEIGHTS
-    val gradeBarHeight: Int = 35,
+    val gradeBarHeight: Int = 30,
     // How many dp around the bar as drawn taps still count for its buttons, within GRADE_TAP_EXTRAS
-    val gradeTapExtra: Int = 0,
+    val gradeTapExtra: Int = 14,
     // How far the card shows through the bar, in percent, within GRADE_TRANSPARENCIES
-    val gradeBarTransparency: Int = 0,
+    val gradeBarTransparency: Int = 10,
     // Over how much of its height the bar's colour runs out towards the card, in percent, within GRADE_BAR_FADES.
     // At 0 it ends at an edge.
     val gradeBarFade: Int = 0,

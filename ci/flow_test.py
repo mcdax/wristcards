@@ -1215,43 +1215,43 @@ def rating_bar_settings():
         expect_stored('<string name="gradeButtons">GOOD,AGAIN</string>')
         sh("input keyevent BACK")
         tap(scroll_to(r"^Button height$"))
-        wait_for(r"^35 dp$")
+        wait_for(r"^30 dp$")
         tap(wait_for(r"^Higher$", desc=True))
-        wait_for(r"^36 dp$")
+        wait_for(r"^31 dp$")
         for _ in range(2):
             tap(wait_for(r"^Lower$", desc=True))
-        wait_for(r"^34 dp$")
-        expect_stored('name="gradeBarHeight" value="34"')
+        wait_for(r"^29 dp$")
+        expect_stored('name="gradeBarHeight" value="29"')
         sh("input keyevent BACK")
         tap(scroll_to(r"^Tap area$"))
-        wait_for(r"^\+0 dp$")
-        for value in (1, 2):
+        wait_for(r"^\+14 dp$")
+        for value in (15, 16):
             tap(wait_for(r"^Larger$", desc=True))
             wait_for(rf"^\+{value} dp$")
         tap(wait_for(r"^Smaller$", desc=True))
-        wait_for(r"^\+1 dp$")
-        expect_stored('name="gradeTapExtra" value="1"')
+        wait_for(r"^\+15 dp$")
+        expect_stored('name="gradeTapExtra" value="15"')
         sh("input keyevent BACK")
-        set_transparency("gradeBarTransparency")
+        set_transparency("gradeBarTransparency", 10)
     finally:
         set_settings()
 
 
-def set_transparency(key):
-    """From the rating page: 5 % steps, up to 10 % and back to 5 %, stored under `key`."""
+def set_transparency(key, first):
+    """From the rating page: 5 % steps from the default `first`, two up and one back, stored under `key`."""
     tap(scroll_to(r"^Transparency$"))
-    wait_for(r"^0%$")
-    for name, value in (("Larger", 5), ("Larger", 10), ("Smaller", 5)):
+    wait_for(f"^{first}%$")
+    for name, value in (("Larger", first + 5), ("Larger", first + 10), ("Smaller", first + 5)):
         tap(wait_for(f"^{name}$", desc=True))
         wait_for(f"^{value}%$")
-    expect_stored(f'name="{key}" value="5"')
+    expect_stored(f'name="{key}" value="{first + 5}"')
 
 
 def round_button_settings():
     # The style page changes the buttons below at once, each value has its page, and the bar's height survives.
     above_buttons = (0.2, 0.62)
     try:
-        set_settings('<int name="gradeBarHeight" value="30" />', note_seconds=5)
+        set_settings('<int name="gradeBarHeight" value="33" />', note_seconds=5)
         open_settings(r"^Rating$")
         # The fade belongs to the bar: its page goes with it, and the value stays.
         tap(scroll_to(r"^Fade inwards$"))
@@ -1300,7 +1300,7 @@ def round_button_settings():
                 wait_for(rf"^{unit}{value} dp$")
             expect_stored(f'name="{key}" value="{first - 1}"')
             sh("input keyevent BACK")
-        set_transparency("roundButtonTransparency")
+        set_transparency("roundButtonTransparency", 0)
         # Back to the bar, from a fresh start: it has the height it had, and the round buttons keep their values.
         open_settings(r"^Rating$")
         tap(scroll_to(r"^Button style$"))
@@ -1308,9 +1308,9 @@ def round_button_settings():
         expect_stored('<string name="gradeStyle">BAR</string>')
         sh("input keyevent BACK")
         tap(scroll_to(r"^Button height$"))
-        wait_for(r"^30 dp$")
+        wait_for(r"^33 dp$")
         for key, value in (("roundButtonSize", 39), ("roundButtonDistance", 3), ("roundButtonTapExtra", 3),
-                           ("gradeBarTransparency", 0), ("roundButtonTransparency", 5)):
+                           ("gradeBarTransparency", 10), ("roundButtonTransparency", 5)):
             expect_stored(f'name="{key}" value="{value}"')
     finally:
         set_settings()

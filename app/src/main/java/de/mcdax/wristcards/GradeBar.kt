@@ -569,8 +569,8 @@ internal fun Modifier.gradeBarTaps(spec: GradeSpec, enabled: Boolean, pressed: M
  * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
  * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
  * otherwise invisible room around the buttons that takes taps (for its setting). [transparency] in percent fades the
- * buttons and their words alike, down to invisible; taps and screen readers still find them. The words then have an
- * outline against the card's text behind them, as on a bar that fades inwards.
+ * buttons and their words alike, down to invisible; taps and screen readers still find them. On a bar that fades
+ * inwards the words have an outline in their button's colour against the card's text behind them.
  */
 @Composable
 internal fun GradeBar(
@@ -679,9 +679,8 @@ internal fun GradeBar(
             }
             // One layer for areas and words, so that both fade alike.
             val layer = if (transparency > 0) Paint().apply { alpha = 1f - transparency / 100f } else null
-            val halo = if (transparency > 0 || mask != null) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
-            // In the button's own colour on a fading bar, where the background's would stand out as a dark patch.
-            val haloColors = buttons.indices.map { if (mask != null) colors[it] else scheme.background }
+            // In the button's own colour: the background's would stand out as a dark patch.
+            val halo = if (mask != null) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
             onDrawBehind {
                 extraPaths.forEachIndexed { i, path ->
                     val hue = hues[buttons[i].ordinal]
@@ -696,7 +695,7 @@ internal fun GradeBar(
                         if (pressed.value == i && layer == null) drawPath(path, hues[buttons[i].ordinal].copy(alpha = 0.2f))
                     }
                     // All outlines first, so that none of them cuts into a neighbouring line.
-                    if (halo != null) texts.forEach { rotate(it.turn, it.pivot) { drawText(it.layout, haloColors[it.button], it.topLeft, drawStyle = halo) } }
+                    if (halo != null) texts.forEach { rotate(it.turn, it.pivot) { drawText(it.layout, colors[it.button], it.topLeft, drawStyle = halo) } }
                     // Fill has to be named: a layout keeps the style it was last drawn with.
                     texts.forEach { rotate(it.turn, it.pivot) { drawText(it.layout, topLeft = it.topLeft, drawStyle = Fill) } }
                     if (layer != null) canvas.restore()
