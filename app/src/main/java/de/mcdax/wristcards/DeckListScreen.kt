@@ -314,7 +314,7 @@ private fun TransformingLazyColumnItemScope.DeckRow(
             )
         }
         Text(
-            (if (entry.pinned && entry.key.startsWith("pin-")) "★ " else "") + deck.name,
+            (if (entry.pinned) "★ " else "") + deck.name,
             color = if (empty) scheme.onSurfaceVariant else scheme.onSurface,
             fontSize = if (sub) 14.sp else label.fontSize,
             maxLines = 2,
