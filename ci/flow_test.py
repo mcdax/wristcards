@@ -972,7 +972,7 @@ def wizard_on_first_deck():
             start()
             wait_for(r"Geography")
             absent(first_step, seconds=1)
-            tap(wait_for(r"^Spanish$"))
+            tap(scroll_to(r"^Spanish$"))
             wait_for(first_step)
             time.sleep(0.5)  # TIP_GRACE_MS
             if leave == "back":
