@@ -3,6 +3,7 @@ package de.mcdax.wristcards
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.roundToIntRect
 import org.junit.Assert.assertEquals
@@ -315,5 +316,48 @@ class GradeBarTest {
         assertTrue(gradeBarTop(192, GradeBarSpec(4, 24, true)) < gradeBarTop(192, GradeBarSpec(4, 46, true)))
         assertEquals(0f, gradeBarTop(192, GradeBarSpec(0, 46, true)), 0f)
         assertEquals(0f, gradeBarTop(192, GradeBarSpec(0, 46, false)), 0f)
+    }
+
+    private fun touch(bar: GradeBarGeometry, down: Offset) =
+        GradeTouch(bar, bar.hit(down)!!, down, Density(1f), slop = 8f)
+
+    @Test fun `a finger may move on its button and in the room around it`() {
+        val bar = bar(227f, 227f, true, 4, 30, extra = 14)
+        val down = bar.at(15f, 15f)
+        val touch = touch(bar, down)
+        assertEquals(2, touch.index)
+        for (angle in listOf(1f, 15f, 30f)) for (fromEdge in listOf(1f, 15f, 29f, 31f, 43f)) {
+            assertTrue("$angle degrees, $fromEdge dp", touch.staysOn(bar.at(angle, fromEdge) - down))
+        }
+    }
+
+    @Test fun `a finger that leaves its button is no tap, also not on the next one`() {
+        val bar = bar(227f, 227f, true, 4, 30, extra = 14)
+        val down = bar.at(15f, 15f)
+        val touch = touch(bar, down)
+        for (to in listOf(bar.at(-2f, 15f), bar.at(33f, 15f), bar.at(15f, 46f), bar.at(-2f, 40f))) {
+            assertFalse("$to", touch.staysOn(to - down))
+        }
+        // However close: the next button never counts as this one.
+        val edge = bar.at(0.5f, 15f)
+        assertFalse(touch(bar, edge).staysOn(bar.at(-0.5f, 15f) - edge))
+    }
+
+    @Test fun `a tap at the edge may slip out a little`() {
+        val bar = bar(227f, 227f, true, 4, 30, extra = 14)
+        val down = bar.at(15f, 42f)
+        val touch = touch(bar, down)
+        assertTrue(touch.staysOn(bar.at(15f, 48f) - down))
+        assertFalse(touch.staysOn(bar.at(15f, 52f) - down))
+    }
+
+    @Test fun `a swipe on a wide button is no tap`() {
+        val bar = bar(227f, 227f, false, 1, 30, extra = 14)
+        val left = touch(bar, Offset(200f, 215f))
+        assertTrue(left.staysOn(Offset(-Gestures.LEFT_SWIPE_DP.toFloat(), 0f)))
+        assertFalse(left.staysOn(Offset(-Gestures.LEFT_SWIPE_DP - 1f, 0f)))
+        val right = touch(bar, Offset(20f, 215f))
+        assertTrue(right.staysOn(Offset(Gestures.RIGHT_SWIPE_DP.toFloat(), 0f)))
+        assertFalse(right.staysOn(Offset(Gestures.RIGHT_SWIPE_DP + 1f, 0f)))
     }
 }

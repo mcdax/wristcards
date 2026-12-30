@@ -175,6 +175,7 @@
     <string name="labels_times">Solo tempi</string>
     <string name="labels_symbols">Simboli</string>
     <string name="labels_none">Solo colori</string>
+    <string name="labels_question">Cosa vuoi sui pulsanti?</string>
     <string name="set_legend">Legenda sopra i mazzi</string>
     <string name="open_failed">Impossibile aprire la raccolta</string>
     <string name="load_failed">Impossibile caricare la carta</string>
@@ -211,6 +212,7 @@
     <string name="tip_complication_title">Carte da ripassare sul quadrante</string>
     <string name="tip_complication_body">Tieni premuto il quadrante › Modifica › Wristcards</string>
     <string name="tip_got_it">Ho capito</string>
+    <string name="done">Fine</string>
     <string name="set_show_tips">Mostra di nuovo i suggerimenti</string>
     <string name="tips_reset_done">I suggerimenti verranno mostrati di nuovo</string>
     <!-- Set up on phone -->

@@ -170,6 +170,7 @@
     <string name="labels_times">간격만</string>
     <string name="labels_symbols">기호</string>
     <string name="labels_none">색상만</string>
+    <string name="labels_question">버튼에 무엇을 표시할까요?</string>
     <string name="set_legend">덱 위에 범례</string>
     <string name="open_failed">컬렉션을 열 수 없음</string>
     <string name="load_failed">카드를 불러올 수 없음</string>
@@ -206,6 +207,7 @@
     <string name="tip_complication_title">시계 화면에 복습할 카드 표시</string>
     <string name="tip_complication_body">시계 화면 길게 누르기 › 편집 › Wristcards</string>
     <string name="tip_got_it">확인</string>
+    <string name="done">완료</string>
     <string name="set_show_tips">팁 다시 보기</string>
     <string name="tips_reset_done">팁이 다시 표시됩니다</string>
     <!-- Set up on phone -->

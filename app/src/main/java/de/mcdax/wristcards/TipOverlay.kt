@@ -115,7 +115,7 @@ import kotlin.math.sin
 internal const val HINT_PREFS = "ui_hints"
 
 /** Touches starting this soon after a tip appears are swallowed without closing it (see TipOverlay). */
-private const val TIP_GRACE_MS = 400L
+internal const val TIP_GRACE_MS = 400L
 
 /** Height of a tip's button (its touch target plus the gap to the text). */
 private val TIP_BUTTON_HEIGHT = 44.dp
@@ -136,6 +136,7 @@ internal class TipStore private constructor(context: Context) {
 
         private const val KEY_SEEN = "tipsSeen"
         private const val KEY_SYNCED = "tipsSyncedOnce"
+        private const val KEY_RATINGS = "ratingsGiven"
     }
 
     private val prefs = context.getSharedPreferences(HINT_PREFS, Context.MODE_PRIVATE)
@@ -144,6 +145,17 @@ internal class TipStore private constructor(context: Context) {
 
     val seen: StateFlow<Set<Tip>> = seenState.asStateFlow()
     val syncedOnce: StateFlow<Boolean> = syncedState.asStateFlow()
+
+    private val ratingsState = MutableStateFlow(prefs.getInt(KEY_RATINGS, 0))
+
+    /** Ratings given on this device, counted up to [RATINGS_BEFORE_LABELS_QUESTION]. */
+    val ratings: StateFlow<Int> = ratingsState.asStateFlow()
+
+    fun rated() {
+        if (ratingsState.value >= RATINGS_BEFORE_LABELS_QUESTION) return
+        ratingsState.value++
+        prefs.edit().putInt(KEY_RATINGS, ratingsState.value).apply()
+    }
 
     fun markSeen(tip: Tip) = store(seenState.value + tip)
 

@@ -173,6 +173,7 @@
     <string name="labels_times">Alleen tijden</string>
     <string name="labels_symbols">Symbolen</string>
     <string name="labels_none">Alleen kleuren</string>
+    <string name="labels_question">Wat wil je op de knoppen zien?</string>
     <string name="set_legend">Legenda boven stapels</string>
     <string name="open_failed">Collectie kon niet worden geopend</string>
     <string name="load_failed">Kaart kon niet worden geladen</string>
@@ -209,6 +210,7 @@
     <string name="tip_complication_title">Kaarten voor vandaag op je wijzerplaat</string>
     <string name="tip_complication_body">Wijzerplaat lang indrukken › Bewerken › Wristcards</string>
     <string name="tip_got_it">Begrepen</string>
+    <string name="done">Klaar</string>
     <string name="set_show_tips">Tips opnieuw tonen</string>
     <string name="tips_reset_done">Tips worden opnieuw getoond</string>
     <!-- Set up on phone -->

@@ -25,6 +25,8 @@ internal enum class Tip(val key: String) {
     BUTTONS("buttons"),
     /** Deck list on Wear OS, after the first successful sync: the watch-face complication. */
     COMPLICATION("complication"),
+    /** Question side after some ratings: what the buttons should show. A page of its own (LabelsQuestion.kt). */
+    LABELS("labels"),
 }
 
 /** What a gesture on a screen with a tip would do; the tip decides whether it happens (see [Tips.performs]). */
@@ -58,14 +60,16 @@ internal object Tips {
 
     /**
      * Tip for the question side. [undoShown]: the note of the previous rating with its undo is on screen (it only
-     * appears when the rated note is switched on).
+     * appears when the rated note is switched on). [askLabels]: enough cards are rated and the buttons are still as
+     * they came ([asksForLabels]).
      */
-    fun question(seen: Set<Tip>, undoShown: Boolean, tipInVisit: Boolean): Tip? = when {
+    fun question(seen: Set<Tip>, undoShown: Boolean, askLabels: Boolean, tipInVisit: Boolean): Tip? = when {
         tipInVisit -> null
         // The note goes away after a few seconds, the way back stays: undo first.
         undoShown && Tip.UNDO !in seen -> Tip.UNDO
         Tip.BACK !in seen -> Tip.BACK
         Tip.MENU !in seen -> Tip.MENU
+        askLabels && Tip.LABELS !in seen -> Tip.LABELS
         else -> null
     }
 

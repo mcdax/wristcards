@@ -278,15 +278,15 @@ def first_sync():
     wait_for(r"Synced", timeout=60)
 
 
-def set_tips(unseen=(), synced=False):
+def set_tips(unseen=(), synced=False, ratings=None):
     """The app's UI hints with every intro tip seen except `unseen` (ci/tips.py); None: none seen, as after installing.
-    synced: a sync has worked, which the tip about the watch face waits for.
+    synced: a sync has worked, which the tip about the watch face waits for. ratings: as in hints_xml.
     The "Tap to show answer" counter starts at 0 either way. The app is stopped first, it would write its own back."""
     sh(f"am force-stop {PKG}")
     if unseen is None:
         sh(f"run-as {PKG} rm -f shared_prefs/ui_hints.xml")
         return
-    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen, synced=synced))
+    adb("shell", "cat > /data/local/tmp/flow-hints.xml; chmod 644 /data/local/tmp/flow-hints.xml", input_text=hints_xml(unseen, synced=synced, ratings=ratings))
     sh(f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/flow-hints.xml shared_prefs/ui_hints.xml'")
 
 
@@ -961,6 +961,56 @@ def tip_tap_stays_on_tip():
         wait_for(r"^Again")
     finally:
         set_tips()
+
+
+LABELS_QUESTION = r"^What should the buttons show"
+
+
+def labels_question():
+    # After ten ratings the app asks once what the buttons should show; the bar's height follows from the answer.
+    above_bar = (0.2, 0.62)
+    try:
+        # Not yet counted enough: the tenth rating brings the question, ahead of the next card.
+        set_settings()
+        set_tips(unseen=("labels",), ratings=9)
+        start("Spanish")
+        wait_for(r".")
+        absent(LABELS_QUESTION, seconds=2)
+        sh("input tap 227 180")
+        tap(wait_for(r"^Good, "))
+        tip_up(LABELS_QUESTION)
+        tap(scroll_to(r"^Times only$", band=above_bar))
+        expect_stored('<int name="gradeBarHeight" value="26" />')
+        expect_stored('<boolean name="showButtonLabels" value="false" />')
+        # The page stays open to compare; the answer of before brings its height back.
+        for _ in range(3):
+            sh(f"input swipe {SIZE // 2} {SIZE // 4} {SIZE // 2} {int(SIZE * 0.6)} 300")
+        tap(scroll_to(r"^Words and times$", band=above_bar))
+        expect_stored('<int name="gradeBarHeight" value="30" />')
+        tap(scroll_to(r"^Done$", band=above_bar))
+        absent(LABELS_QUESTION, seconds=2)
+        # Asked once only, also with the bar as it came.
+        start("Spanish")
+        wait_for(r".")
+        absent(LABELS_QUESTION)
+        # Back closes it too and changes nothing.
+        set_settings()
+        set_tips(unseen=("labels",))
+        start("Spanish")
+        tip_up(LABELS_QUESTION)
+        sh("input keyevent BACK")
+        absent(LABELS_QUESTION, seconds=2)
+        if "gradeBarHeight" in app_prefs("settings"):
+            raise Failure("closing the question has changed the settings")
+        # Not for someone who has set the bar up already.
+        set_settings('<int name="gradeBarHeight" value="35" />')
+        set_tips(unseen=("labels",))
+        start("Spanish")
+        wait_for(r".")
+        absent(LABELS_QUESTION)
+    finally:
+        set_tips()
+        set_settings()
 
 
 def tips_shown_again():
@@ -2338,6 +2388,7 @@ step("phone setup: the code leads to a setup page that answers", with_relay(phon
 step("phone setup: on the same Wi-Fi the watch takes the message itself", with_relay(phone_setup_on_wifi))
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
+step("after ten ratings the app asks once what the buttons should show", labels_question)
 step("\"Show tips again\" brings the tips back", tips_shown_again)
 step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)

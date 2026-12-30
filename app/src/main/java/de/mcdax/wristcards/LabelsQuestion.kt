@@ -1,0 +1,126 @@
+package de.mcdax.wristcards
+
+import android.os.SystemClock
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.RadioButton
+import androidx.wear.compose.material3.Text
+
+// The one question about the rating bar (issue #134): after a few cards the app asks once what the buttons should show.
+// The bar's height follows from the answer.
+
+/** Ratings on this device before the question comes: by then the user has seen the buttons a few times. */
+internal const val RATINGS_BEFORE_LABELS_QUESTION = 10
+
+/** Height of the bar (dp) with a single line on the buttons, or none. Words and times need the default height. */
+internal const val ONE_LINE_BAR_HEIGHT = 26
+
+/** These settings with the answer [label]: what is on the buttons, and the height that fits it. */
+internal fun AppSettings.withLabelsAnswer(label: GradeLabel): AppSettings = withGradeLabel(label).copy(
+    gradeBarHeight = if (label == GradeLabel.WORD_AND_TIME) AppSettings().gradeBarHeight else ONE_LINE_BAR_HEIGHT,
+)
+
+/**
+ * Whether to ask, after [ratings] ratings: only while the bar is as it came. Whoever has changed its labels, height or
+ * style has found the settings, and an answer would overwrite that choice.
+ */
+internal fun AppSettings.asksForLabels(ratings: Int): Boolean {
+    val default = AppSettings()
+    return ratings >= RATINGS_BEFORE_LABELS_QUESTION && gradeButtons.isNotEmpty() &&
+        gradeStyle == default.gradeStyle && gradeLabel == default.gradeLabel && gradeBarHeight == default.gradeBarHeight
+}
+
+/**
+ * The question, over the whole display, above the real buttons. A choice applies at once and the page stays open, so
+ * the options can be compared; the button at the end and back close it. [ratedAt]: time of the last rating, whose
+ * gesture must not answer or close the question unseen.
+ */
+@Composable
+internal fun LabelsQuestion(ratedAt: Long, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { SettingsStore.get(context) }
+    val s by store.flow.collectAsState()
+    val c = LocalAnkiColors.current
+    val shownAt = remember { SystemClock.uptimeMillis() }
+    val close by rememberUpdatedState(onClose)
+    PredictiveBackHandler { progress ->
+        var swiped = false
+        progress.collect { swiped = true }
+        // A quick second swipe still belongs to the rating, as on a card.
+        if (!swiped || lastTouchDownTime - ratedAt >= RATE_LOCK_MS) close()
+    }
+    val title = stringResource(R.string.labels_question)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(c.background)
+            .semantics { paneTitle = title }
+            // A tap meant for the next card comes right after the rating and would choose an option.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    var early = true
+                    while (true) {
+                        val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                        changes.firstOrNull { it.changedToDown() }?.let { early = it.uptimeMillis - shownAt < TIP_GRACE_MS }
+                        if (early) changes.forEach { it.consume() }
+                    }
+                }
+            },
+    ) {
+        PreviewList(s) {
+            item { Header(R.string.labels_question) }
+            items(GradeLabel.entries, key = { it.name }) { label ->
+                RadioButton(
+                    selected = s.gradeLabel == label,
+                    onSelect = { store.update { it.withLabelsAnswer(label) } },
+                    colors = radioColors(),
+                    modifier = itemModifier().fillMaxWidth(),
+                    transformation = itemTransformation(),
+                    label = { Text(stringResource(label.label)) },
+                )
+            }
+            item {
+                ListText(
+                    stringResource(R.string.tip_settings_path, stringResource(R.string.settings), stringResource(R.string.page_rating)),
+                    color = c.textDim,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+            item {
+                Button(
+                    onClick = { close() },
+                    // Plain like the rows: a bright one would shine through the bar in front of it.
+                    colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.text),
+                    modifier = itemModifier().fillMaxWidth(),
+                    transformation = itemTransformation(),
+                    label = { Text(stringResource(R.string.done), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                )
+            }
+        }
+    }
+}

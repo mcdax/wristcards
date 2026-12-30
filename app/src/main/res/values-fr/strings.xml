@@ -175,6 +175,7 @@
     <string name="labels_times">Délais seuls</string>
     <string name="labels_symbols">Symboles</string>
     <string name="labels_none">Couleurs seules</string>
+    <string name="labels_question">Que voulez-vous sur les boutons ?</string>
     <string name="set_legend">Légende au-dessus</string>
     <string name="open_failed">Impossible d\'ouvrir la collection</string>
     <string name="load_failed">Impossible de charger la carte</string>
@@ -211,6 +212,7 @@
     <string name="tip_complication_title">Cartes à réviser sur votre cadran</string>
     <string name="tip_complication_body">Appui long sur le cadran › Modifier › Wristcards</string>
     <string name="tip_got_it">Compris</string>
+    <string name="done">Terminé</string>
     <string name="set_show_tips">Réafficher les astuces</string>
     <string name="tips_reset_done">Les astuces s\'afficheront à nouveau</string>
     <!-- Set up on phone -->

@@ -128,6 +128,9 @@ SCREENS = [
      "shows": r"^Tap image to enlarge"},
     {"name": "tip buttons", "deck": "Spanish", "tips": ["buttons"], "hints_seen": True, "steps": [["tap", 0.5, 0.4]],
      "shows": r"^Customize these buttons"},
+    # A list like the settings pages, so it is checked as one.
+    {"name": "labels question", "deck": "Spanish", "tips": ["labels"], "hints_seen": True, "rows": True, "steps": [["sleep", 1.0]],
+     "ends": ("What should the buttons show?", "Done")},
     {"name": "tip complication", "tips": ["complication"], "hints_seen": True, "steps": [],
      "shows": r"^Due cards on your watch face"},
 ]

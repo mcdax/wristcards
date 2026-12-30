@@ -173,6 +173,7 @@
     <string name="labels_times">Bara tider</string>
     <string name="labels_symbols">Symboler</string>
     <string name="labels_none">Bara färger</string>
+    <string name="labels_question">Vad ska stå på knapparna?</string>
     <string name="set_legend">Förklaring ovanför lekar</string>
     <string name="open_failed">Samlingen kunde inte öppnas</string>
     <string name="load_failed">Kortet kunde inte laddas</string>
@@ -209,6 +210,7 @@
     <string name="tip_complication_title">Kort att repetera på urtavlan</string>
     <string name="tip_complication_body">Tryck länge på urtavlan › Redigera › Wristcards</string>
     <string name="tip_got_it">Uppfattat</string>
+    <string name="done">Klar</string>
     <string name="set_show_tips">Visa tips igen</string>
     <string name="tips_reset_done">Tipsen visas igen</string>
     <!-- Set up on phone -->

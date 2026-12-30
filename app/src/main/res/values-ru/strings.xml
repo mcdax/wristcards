@@ -179,6 +179,7 @@
     <string name="labels_times">Только время</string>
     <string name="labels_symbols">Символы</string>
     <string name="labels_none">Только цвета</string>
+    <string name="labels_question">Что показывать на кнопках?</string>
     <string name="set_legend">Легенда над колодами</string>
     <string name="open_failed">Не удалось открыть коллекцию</string>
     <string name="load_failed">Не удалось загрузить карточку</string>
@@ -215,6 +216,7 @@
     <string name="tip_complication_title">Карточки к повторению на циферблате</string>
     <string name="tip_complication_body">Долгое нажатие на циферблат › Изменить › Wristcards</string>
     <string name="tip_got_it">Понятно</string>
+    <string name="done">Готово</string>
     <string name="set_show_tips">Показать подсказки снова</string>
     <string name="tips_reset_done">Подсказки появятся снова</string>
     <!-- Set up on phone -->

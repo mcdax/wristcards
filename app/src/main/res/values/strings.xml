@@ -186,6 +186,7 @@
     <string name="labels_times">Times only</string>
     <string name="labels_symbols">Symbols</string>
     <string name="labels_none">Colors only</string>
+    <string name="labels_question">What should the buttons show?</string>
     <string name="set_legend">Legend above decks</string>
     <string name="open_failed">Could not open the collection</string>
     <string name="load_failed">Card could not be loaded</string>
@@ -227,6 +228,7 @@
     <string name="tip_complication_title">Due cards on your watch face</string>
     <string name="tip_complication_body">Long-press the watch face › Edit › Wristcards</string>
     <string name="tip_got_it">Got it</string>
+    <string name="done">Done</string>
     <string name="set_show_tips">Show tips again</string>
     <string name="tips_reset_done">Tips will show again</string>
     <!-- Set up on phone -->

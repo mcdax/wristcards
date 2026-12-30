@@ -173,6 +173,7 @@
     <string name="labels_times">Yalnızca süreler</string>
     <string name="labels_symbols">Simgeler</string>
     <string name="labels_none">Yalnızca renkler</string>
+    <string name="labels_question">Düğmelerde ne görünsün?</string>
     <string name="set_legend">Destelerin üstünde açıklama</string>
     <string name="open_failed">Koleksiyon açılamadı</string>
     <string name="load_failed">Kart yüklenemedi</string>
@@ -209,6 +210,7 @@
     <string name="tip_complication_title">Kadranınızda tekrar edilecek kartlar</string>
     <string name="tip_complication_body">Kadrana uzun basın › Düzenle › Wristcards</string>
     <string name="tip_got_it">Anladım</string>
+    <string name="done">Bitti</string>
     <string name="set_show_tips">İpuçlarını yeniden göster</string>
     <string name="tips_reset_done">İpuçları yeniden gösterilecek</string>
     <!-- Set up on phone -->

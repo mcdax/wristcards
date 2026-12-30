@@ -173,6 +173,7 @@
     <string name="labels_times">Nur Zeiten</string>
     <string name="labels_symbols">Symbole</string>
     <string name="labels_none">Nur Farben</string>
+    <string name="labels_question">Was soll auf den Knöpfen stehen?</string>
     <string name="set_legend">Legende über den Decks</string>
     <string name="open_failed">Sammlung konnte nicht geöffnet werden</string>
     <string name="load_failed">Karte konnte nicht geladen werden</string>
@@ -209,6 +210,7 @@
     <string name="tip_complication_title">Fällige Karten auf dem Zifferblatt</string>
     <string name="tip_complication_body">Zifferblatt lange drücken › Bearbeiten › Wristcards</string>
     <string name="tip_got_it">Verstanden</string>
+    <string name="done">Fertig</string>
     <string name="set_show_tips">Tipps wieder anzeigen</string>
     <string name="tips_reset_done">Tipps erscheinen wieder</string>
     <!-- Set up on phone -->

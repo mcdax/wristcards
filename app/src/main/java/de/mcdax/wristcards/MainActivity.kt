@@ -38,14 +38,14 @@ class MainActivity : ComponentActivity() {
         // The study view handles each touch only once, so passing the event on to the card does no harm.
         val left = onLeftSwipe
         if (ev.actionMasked == android.view.MotionEvent.ACTION_UP && ev.downTime == lastTouchDownTime && left != null &&
-            Gestures.isLeftSwipe(ev.x - lastTouchDownX, ev.y - lastTouchDownY, 80 * resources.displayMetrics.density)
+            Gestures.isLeftSwipe(ev.x - lastTouchDownX, ev.y - lastTouchDownY, Gestures.LEFT_SWIPE_DP * resources.displayMetrics.density)
         ) left(ev.x - lastTouchDownX)
         // Here instead of in the card: very fast swipes arrive without intermediate points and would look like a tap there.
         // If the system intercepts the gesture, no ACTION_UP arrives; then the PredictiveBackHandler reports it.
         val handler = onRightSwipe
         val dx = ev.x - lastTouchDownX
         if (ev.actionMasked == android.view.MotionEvent.ACTION_UP && ev.downTime == lastTouchDownTime && handler != null &&
-            Gestures.isRightSwipe(dx, ev.y - lastTouchDownY, 50 * resources.displayMetrics.density)
+            Gestures.isRightSwipe(dx, ev.y - lastTouchDownY, Gestures.RIGHT_SWIPE_DP * resources.displayMetrics.density)
         ) {
             val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
             super.dispatchTouchEvent(cancel)
@@ -197,7 +197,7 @@ internal inline fun debugLog(tag: String, message: () -> String) {
 
 /** Start point of the last touch in pixels. */
 internal var lastTouchDownX = 0f
-private var lastTouchDownY = 0f
+internal var lastTouchDownY = 0f
 internal var lastTouchDownTime = 0L
 
 /** Set by the study view: right swipe that the app itself gets to see. */

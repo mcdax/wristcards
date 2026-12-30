@@ -166,7 +166,7 @@ private fun <T : Enum<T>> PreviewChoiceScreen(
 
 /** A settings list that scrolls behind the real rating buttons as a card does. */
 @Composable
-private fun PreviewList(s: AppSettings, start: Int = 0, content: TransformingLazyColumnScope.() -> Unit) {
+internal fun PreviewList(s: AppSettings, start: Int = 0, content: TransformingLazyColumnScope.() -> Unit) {
     val spec = gradeBarSpec(s)
     val pressed = rememberPressedGrade()
     val barHeight = gradeBarClearance(spec)

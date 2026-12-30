@@ -175,6 +175,7 @@
     <string name="labels_times">Só tempos</string>
     <string name="labels_symbols">Símbolos</string>
     <string name="labels_none">Só cores</string>
+    <string name="labels_question">O que você quer nos botões?</string>
     <string name="set_legend">Legenda acima dos baralhos</string>
     <string name="open_failed">Não foi possível abrir a coleção</string>
     <string name="load_failed">Não foi possível carregar o cartão</string>
@@ -211,6 +212,7 @@
     <string name="tip_complication_title">Cartões pendentes no mostrador</string>
     <string name="tip_complication_body">Pressione e segure o mostrador › Editar › Wristcards</string>
     <string name="tip_got_it">Entendi</string>
+    <string name="done">Concluir</string>
     <string name="set_show_tips">Mostrar dicas novamente</string>
     <string name="tips_reset_done">As dicas aparecerão novamente</string>
     <!-- Set up on phone -->

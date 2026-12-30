@@ -43,27 +43,56 @@ class TipsTest {
     // --- Question side ---
 
     @Test fun `the back tip comes on the first question`() {
-        assertEquals(Tip.BACK, Tips.question(setOf(Tip.DECKS), undoShown = false, tipInVisit = false))
+        assertEquals(Tip.BACK, Tips.question(setOf(Tip.DECKS), undoShown = false, askLabels = false, tipInVisit = false))
     }
 
     @Test fun `the undo tip comes with the first rated note and goes before the back tip`() {
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.DECKS), undoShown = true, tipInVisit = false))
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.BACK), undoShown = true, tipInVisit = false))
+        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.DECKS), undoShown = true, askLabels = false, tipInVisit = false))
+        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.BACK), undoShown = true, askLabels = false, tipInVisit = false))
     }
 
     @Test fun `the card menu tip comes last on the question side`() {
-        assertEquals(Tip.MENU, Tips.question(setOf(Tip.BACK), undoShown = false, tipInVisit = false))
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.BACK, Tip.MENU), undoShown = true, tipInVisit = false))
-        assertNull(Tips.question(setOf(Tip.BACK), undoShown = false, tipInVisit = true))
-        assertNull(Tips.question(seenAllBut(Tip.SWIPE), undoShown = true, tipInVisit = false))
+        assertEquals(Tip.MENU, Tips.question(setOf(Tip.BACK), undoShown = false, askLabels = false, tipInVisit = false))
+        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.BACK, Tip.MENU), undoShown = true, askLabels = false, tipInVisit = false))
+        assertNull(Tips.question(setOf(Tip.BACK), undoShown = false, askLabels = false, tipInVisit = true))
+        assertNull(Tips.question(seenAllBut(Tip.SWIPE), undoShown = true, askLabels = false, tipInVisit = false))
     }
 
     @Test fun `the undo tip is skipped while the rated note is not shown (off in the settings)`() {
-        assertNull(Tips.question(seenAllBut(Tip.UNDO), undoShown = false, tipInVisit = false))
+        assertNull(Tips.question(seenAllBut(Tip.UNDO), undoShown = false, askLabels = false, tipInVisit = false))
+    }
+
+    @Test fun `the question about the labels comes after the tips, once`() {
+        fun tip(seen: Set<Tip>, ask: Boolean = true) = Tips.question(seen, undoShown = false, askLabels = ask, tipInVisit = false)
+        assertEquals(Tip.LABELS, tip(seenAllBut(Tip.LABELS)))
+        assertEquals(Tip.MENU, tip(seenAllBut(Tip.LABELS, Tip.MENU)))
+        assertNull(tip(seenAllBut(Tip.LABELS), ask = false))
+        assertNull(tip(seenAllBut()))
+        assertNull(Tips.question(seenAllBut(Tip.LABELS), undoShown = false, askLabels = true, tipInVisit = true))
+    }
+
+    @Test fun `the labels are asked for only with enough ratings and an unchanged bar`() {
+        val enough = RATINGS_BEFORE_LABELS_QUESTION
+        val s = AppSettings()
+        assertTrue(s.asksForLabels(enough))
+        assertFalse(s.asksForLabels(enough - 1))
+        assertFalse(s.copy(gradeBarHeight = 35).asksForLabels(enough))
+        assertFalse(s.copy(gradeStyle = GradeStyle.ROUND).asksForLabels(enough))
+        assertFalse(s.copy(gradeButtons = emptyList()).asksForLabels(enough))
+        GradeLabel.entries.filter { it != GradeLabel.WORD_AND_TIME }.forEach { assertFalse(s.withGradeLabel(it).asksForLabels(enough)) }
+    }
+
+    @Test fun `the bar is lower with one thing on the buttons`() {
+        GradeLabel.entries.forEach { label ->
+            val s = AppSettings().withLabelsAnswer(GradeLabel.TIME).withLabelsAnswer(label)
+            assertEquals(label, s.gradeLabel)
+            assertEquals(if (label == GradeLabel.WORD_AND_TIME) 30 else 26, s.gradeBarHeight)
+        }
+        assertEquals(AppSettings(), AppSettings().withLabelsAnswer(GradeLabel.WORD).withLabelsAnswer(GradeLabel.WORD_AND_TIME))
     }
 
     @Test fun `one tip per question side`() {
-        assertNull(Tips.question(none, undoShown = true, tipInVisit = true))
+        assertNull(Tips.question(none, undoShown = true, askLabels = false, tipInVisit = true))
     }
 
     // --- Answer side ---
@@ -112,7 +141,7 @@ class TipsTest {
         val seen = Tips.skipAll(setOf(Tip.DECKS))
         assertEquals(Tip.entries.toSet(), seen)
         assertNull(Tips.deckList(seen, hasDeck = true, watch = true, syncedOnce = true, tipInVisit = false))
-        assertNull(Tips.question(seen, undoShown = true, tipInVisit = false))
+        assertNull(Tips.question(seen, undoShown = true, askLabels = false, tipInVisit = false))
         assertNull(Tips.answer(seen, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, hasButtons = true, tipInVisit = false))
     }
 
@@ -129,7 +158,7 @@ class TipsTest {
 
     @Test fun `stored keys stay what they were`() {
         // Renaming a key would show the tip again to everyone who has seen it.
-        assertEquals(listOf("decks", "swipe", "undo", "back", "menu", "zoom", "buttons", "complication"), Tip.entries.map { it.key })
+        assertEquals(listOf("decks", "swipe", "undo", "back", "menu", "zoom", "buttons", "complication", "labels"), Tip.entries.map { it.key })
     }
 
     @Test fun `a new tip in a later release still shows for users who skipped all`() {

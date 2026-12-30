@@ -405,6 +405,23 @@ def above_arc_end():
 ABOVE_END = tap(*above_arc_end())
 run("tap above the end of the arc, no tap area", True, [ABOVE_END], "none", prefs_file="settings-notapextra.xml")
 run("tap above the end of the arc", True, [ABOVE_END], "button easy")
+# A finger that moves still taps, as long as it stays on its button and the room around it. On another button or beyond
+# that room it is none, not even back on the button. "Good" is the third of four.
+run("moved on the button", True, [path((278, 412), (268, 408), (258, 412), (252, 420))], "button good")
+run("moved right on the button", True, [path((258, 412), (268, 412), (278, 412), (290, 408))], "button good")
+run("from the button into the tap area", True, [path((278, 412), (274, 395), (268, 378))], "button good")
+run("from the tap area onto the button", True, [path((266, 376), (270, 392), (276, 410))], "button good")
+run("moved in the tap area", True, [path((266, 376), (253, 378), (240, 380))], "button good")
+run("moved right in the tap area", True, [path((240, 380), (253, 378), (266, 376))], "button good")
+run("moved to the button on the left", True, [path((278, 412), (240, 418), (200, 416))], "none")
+run("moved to the button on the right", True, [path((278, 412), (300, 405), (325, 393), (345, 380))], "none")
+run("moved off the button", True, [path((278, 412), (270, 370), (262, 320))], "none")
+run("moved off the button and back", True, [path((278, 412), (270, 370), (262, 320), (270, 370), (278, 412))], "none")
+run("left swipe from the bar", True, [swipe(340, 385, 120, 400, 150)], "again")
+# Long text: from the button as drawn the tap wins, from the room around it the text scrolls.
+run("moved on the button over long text", True, [path((278, 412), (274, 395), (268, 378))], "button good", deck="Physics")
+run("scroll within the tap area", True, [path((240, 391), (240, 383), (240, 375), (240, 367))], "none", deck="Physics",
+    scrolls=1)
 # Double tap to rate. The trailing right swipe from the middle tells which side is shown: it rates an answer and
 # reveals a question.
 TWICE = [tap(227, 180), pause(0.1), tap(227, 180)]

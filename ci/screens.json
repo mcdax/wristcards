@@ -978,6 +978,20 @@
       ]
     },
     {
+      "name": "answer 2 buttons",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "extras": "--es gradeButtons AGAIN,GOOD",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
       "name": "answer 1 button",
       "group": "study",
       "deck": "Capitals",
@@ -1091,11 +1105,55 @@
       ]
     },
     {
+      "name": "answer bar colours only fading",
+      "group": "study",
+      "deck": "Physics",
+      "hints_seen": true,
+      "extras": "--es buttonText none --ei barFade 80",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
       "name": "answer round buttons colours only",
       "group": "study",
       "deck": "Physics",
       "hints_seen": true,
       "extras": "--es buttonText none --ez roundButtons true",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer short bar fading",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "extras": "--ei barFade 80",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer bar transparent",
+      "group": "study",
+      "deck": "Physics",
+      "extras": "--ei transparency 50",
       "expect": "^Good, ",
       "steps": [
         [
@@ -1589,6 +1647,21 @@
         [
           "sleep",
           1.5
+        ]
+      ]
+    },
+    {
+      "name": "labels question",
+      "group": "tips",
+      "deck": "Spanish",
+      "tips": [
+        "labels"
+      ],
+      "hints_seen": true,
+      "steps": [
+        [
+          "sleep",
+          1.0
         ]
       ]
     },
