@@ -17,7 +17,7 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 
 ## Video
 
-<a href="https://youtu.be/QwXJ83Jzsgg"><img src="docs/screenshots/video.jpg" width="720" alt="Watch the Wristcards video on YouTube (1 minute)"></a>
+<a href="https://youtu.be/xZyFYv892Nc"><img src="docs/screenshots/video.jpg" width="720" alt="Watch the Wristcards video on YouTube (1 minute)"></a>
 
 ## Screenshots
 
@@ -29,13 +29,14 @@ Not affiliated with Ankitects or AnkiDroid. "Anki" is a trademark of Ankitects P
 
 **Highly configurable:** choose how many answer buttons you see, which ones, in which order and how tall. As a bar along the edge or as separate round buttons, whose size, distance to the edge and tap area you set, and as transparent as you like. Or none, and grade by swipe or double tap.
 
-<img src="docs/screenshots/highly-configurable.png" width="720" alt="Ten watches with different answer buttons: four, taller, two, another order, fading inwards, round, round and large, symbols, just colors and none">
+<img src="docs/screenshots/highly-configurable.png" width="720" alt="Ten watches with different answer buttons: four, slim, two, another order, fading inwards, round, round and large, symbols, just colors and none">
 
 ## Features
 
 - Native card rendering (no WebView): cloze, images, audio, Image Occlusion (native and Enhanced), Ultimate Geography
 - Grade buttons with words, next interval, both, symbols or just colors, as a bar along the edge of the display or as round buttons; choose which, their order, size, distance to the edge, tap area and transparency, how far the bar fades inwards, or none
 - Grading by swipe (left = Again, right = Good, both can be changed or turned off), optionally by double tap, undo
+- An assistant sets the buttons up with you when you open your first deck, with a live preview (again any time in the settings)
 - Card menu (long press): flag, mark, bury or suspend the card, as in Anki, and undo
 - Sign in from your phone: scan the QR code on the watch and enter your account in the browser. It is end-to-end
   encrypted between phone and watch, over the internet or directly in the same Wi-Fi; signing in on the watch works too
