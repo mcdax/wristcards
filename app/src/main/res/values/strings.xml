@@ -190,7 +190,9 @@
     <string name="opt_extra_large">Extra large</string>
     <string name="wizard_look">Look</string>
     <string name="look_solid">Solid</string>
+    <string name="look_slightly_see_through">Slightly see-through</string>
     <string name="look_see_through">See-through</string>
+    <string name="look_very_see_through">Very see-through</string>
     <string name="wizard_custom">Custom</string>
     <string name="set_button_labels">Button labels</string>
     <string name="labels_words_times">Words and times</string>

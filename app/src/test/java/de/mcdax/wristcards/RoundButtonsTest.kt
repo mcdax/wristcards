@@ -31,7 +31,7 @@ class RoundButtonsTest {
 
     /** A few of them for checks that look at many points. */
     private fun some(tapExtra: Int, check: (GradeDisplay, RoundButtonsSpec, RoundButtonsGeometry) -> Unit) {
-        for (d in displays) for (count in 1..4) for (size in listOf(28, 40, 60)) for (distance in listOf(0, 4, 24)) {
+        for (d in displays) for (count in 1..4) for (size in listOf(28, 40, 60)) for (distance in listOf(0, 4, GRADE_TAP_EXTRAS.last)) {
             val spec = d.fitRoundButtons(count, size, distance, tapExtra)
             check(d, spec, spec.on(d))
         }
@@ -122,7 +122,7 @@ class RoundButtonsTest {
 
     /** Points all over the lower two thirds of the display, closer together than the gaps are wide. */
     @Test fun `taps on a button and in the room around it go to the nearest one, all others to none`() {
-        for (extra in listOf(0, 4, 24)) some(extra) { d, spec, buttons ->
+        for (extra in listOf(0, 4, GRADE_TAP_EXTRAS.last)) some(extra) { d, spec, buttons ->
             val centres = buttons.centres()
             for (ix in 0..d.width step 2) for (iy in d.height / 3..d.height step 2) {
                 val p = Offset(ix + 0.25f, iy + 0.25f)
@@ -144,7 +144,7 @@ class RoundButtonsTest {
         }
     }
 
-    @Test fun `every button takes the taps on its whole outline at every setting`() = each(tapExtra = 24) { d, spec, buttons ->
+    @Test fun `every button takes the taps on its whole outline at every setting`() = each(tapExtra = GRADE_TAP_EXTRAS.last) { d, spec, buttons ->
         for (i in 0 until spec.count) for (angle in 0 until 360 step 15) {
             val a = Math.toRadians(angle.toDouble())
             val p = buttons.centre(i) + Offset(cos(a).toFloat(), sin(a).toFloat()) * (spec.size / 2f - 0.1f)
@@ -155,7 +155,7 @@ class RoundButtonsTest {
 
     /** What the tap area page draws is what hit() does: just inside the outline it is this button, just outside not. */
     @Test fun `the tap area is drawn exactly as it is used`() {
-        for (extra in listOf(1, 4, 12, 24)) some(extra) { d, spec, buttons ->
+        for (extra in listOf(1, 4, 12, GRADE_TAP_EXTRAS.last)) some(extra) { d, spec, buttons ->
             for (i in 0 until spec.count) for (angle in 0 until 360 step 3) {
                 val name = "$d $spec button $i at $angle°"
                 val a = Math.toRadians(angle.toDouble())
@@ -193,7 +193,7 @@ class RoundButtonsTest {
         }
     }
 
-    @Test fun `a larger tap area does not change what screen readers get`() = some(24) { d, spec, larger ->
+    @Test fun `a larger tap area does not change what screen readers get`() = some(GRADE_TAP_EXTRAS.last) { d, spec, larger ->
         val plain = spec.copy(tapExtra = 0).on(d)
         for (i in 0 until spec.count) assertEquals(plain.nodeBounds(i), larger.nodeBounds(i))
     }

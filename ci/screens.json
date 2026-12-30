@@ -583,11 +583,11 @@
       "steps": []
     },
     {
-      "name": "tap area 24 dp thick bar",
+      "name": "tap area 32 dp thick bar",
       "group": "settings",
       "route": "settings/page/TAPAREA",
-      "extras": "--ei barHeight 46 --ei tapExtra 24",
-      "expect": "^.24 dp$",
+      "extras": "--ei barHeight 46 --ei tapExtra 32",
+      "expect": "^.32 dp$",
       "steps": []
     },
     {
@@ -618,36 +618,43 @@
       "name": "button assistant 1",
       "group": "settings",
       "route": "settings/page/WIZARD",
-      "expect": "^Step 1 of 5$",
+      "expect": "^Step 1 of 6$",
       "steps": []
     },
     {
       "name": "button assistant 2",
       "group": "settings",
       "route": "settings/page/WIZARD",
-      "expect": "^Step 2 of 5$",
+      "expect": "^Step 2 of 6$",
       "steps": [["tap_text", "^Next$"]]
     },
     {
       "name": "button assistant 3",
       "group": "settings",
       "route": "settings/page/WIZARD",
-      "expect": "^Step 3 of 5$",
+      "expect": "^Step 3 of 6$",
       "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"]]
     },
     {
       "name": "button assistant 4",
       "group": "settings",
       "route": "settings/page/WIZARD",
-      "expect": "^Step 4 of 5$",
+      "expect": "^Step 4 of 6$",
       "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
     },
     {
       "name": "button assistant 5",
       "group": "settings",
       "route": "settings/page/WIZARD",
-      "expect": "^Step 5 of 5$",
+      "expect": "^Step 5 of 6$",
       "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
+    },
+    {
+      "name": "button assistant 6",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 6 of 6$",
+      "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
     },
     {
       "name": "button labels symbols",
@@ -762,19 +769,19 @@
       "steps": []
     },
     {
-      "name": "round tap area 24 dp small buttons",
+      "name": "round tap area 32 dp small buttons",
       "group": "settings",
       "route": "settings/page/ROUNDTAPAREA",
-      "extras": "--ez roundButtons true --ei roundSize 32 --ei roundTapExtra 24",
-      "expect": "^.24 dp$",
+      "extras": "--ez roundButtons true --ei roundSize 32 --ei roundTapExtra 32",
+      "expect": "^.32 dp$",
       "steps": []
     },
     {
-      "name": "round tap area 24 dp 2 buttons",
+      "name": "round tap area 32 dp 2 buttons",
       "group": "settings",
       "route": "settings/page/ROUNDTAPAREA",
-      "extras": "--ez roundButtons true --ei roundTapExtra 24 --es gradeButtons AGAIN,GOOD",
-      "expect": "^.24 dp$",
+      "extras": "--ez roundButtons true --ei roundTapExtra 32 --es gradeButtons AGAIN,GOOD",
+      "expect": "^.32 dp$",
       "steps": []
     },
     {
@@ -1680,7 +1687,7 @@
       "tips": [
         "wizard"
       ],
-      "expect": "^Step 1 of 5$",
+      "expect": "^Step 1 of 6$",
       "hints_seen": true,
       "steps": [
         [

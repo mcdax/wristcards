@@ -183,7 +183,9 @@
     <string name="opt_extra_large">Дуже великий</string>
     <string name="wizard_look">Зовнішній вигляд</string>
     <string name="look_solid">Непрозорі</string>
+    <string name="look_slightly_see_through">Трохи прозорі</string>
     <string name="look_see_through">Напівпрозорі</string>
+    <string name="look_very_see_through">Дуже прозорі</string>
     <string name="wizard_custom">Власний варіант</string>
     <string name="set_button_labels">Підписи кнопок</string>
     <string name="labels_words_times">Слова й час</string>

@@ -177,7 +177,9 @@
     <string name="opt_extra_large">Extra stor</string>
     <string name="wizard_look">Utseende</string>
     <string name="look_solid">Täckande</string>
+    <string name="look_slightly_see_through">Lite genomskinliga</string>
     <string name="look_see_through">Genomskinliga</string>
+    <string name="look_very_see_through">Mycket genomskinliga</string>
     <string name="wizard_custom">Eget</string>
     <string name="set_button_labels">Text på knapparna</string>
     <string name="labels_words_times">Ord och tider</string>

@@ -174,7 +174,9 @@
     <string name="opt_extra_large">아주 크게</string>
     <string name="wizard_look">모습</string>
     <string name="look_solid">불투명</string>
+    <string name="look_slightly_see_through">약간 투명</string>
     <string name="look_see_through">반투명</string>
+    <string name="look_very_see_through">많이 투명</string>
     <string name="wizard_custom">사용자 지정</string>
     <string name="set_button_labels">버튼 표시</string>
     <string name="labels_words_times">글자와 간격</string>

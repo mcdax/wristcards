@@ -174,7 +174,9 @@
     <string name="opt_extra_large">特大</string>
     <string name="wizard_look">外观</string>
     <string name="look_solid">不透明</string>
+    <string name="look_slightly_see_through">轻微透明</string>
     <string name="look_see_through">半透明</string>
+    <string name="look_very_see_through">高度透明</string>
     <string name="wizard_custom">自定义</string>
     <string name="set_button_labels">按钮标签</string>
     <string name="labels_words_times">文字和间隔</string>

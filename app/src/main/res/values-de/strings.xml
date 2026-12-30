@@ -177,7 +177,9 @@
     <string name="opt_extra_large">Sehr groß</string>
     <string name="wizard_look">Aussehen</string>
     <string name="look_solid">Deckend</string>
+    <string name="look_slightly_see_through">Leicht durchscheinend</string>
     <string name="look_see_through">Durchscheinend</string>
+    <string name="look_very_see_through">Stark durchscheinend</string>
     <string name="wizard_custom">Eigene</string>
     <string name="set_button_labels">Knopfbeschriftung</string>
     <string name="labels_words_times">Wörter und Zeiten</string>

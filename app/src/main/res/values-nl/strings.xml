@@ -177,7 +177,9 @@
     <string name="opt_extra_large">Extra groot</string>
     <string name="wizard_look">Uiterlijk</string>
     <string name="look_solid">Dekkend</string>
+    <string name="look_slightly_see_through">Licht doorschijnend</string>
     <string name="look_see_through">Doorschijnend</string>
+    <string name="look_very_see_through">Sterk doorschijnend</string>
     <string name="wizard_custom">Aangepast</string>
     <string name="set_button_labels">Tekst op knoppen</string>
     <string name="labels_words_times">Woorden en tijden</string>

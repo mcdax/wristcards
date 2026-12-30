@@ -177,7 +177,9 @@
     <string name="opt_extra_large">Çok büyük</string>
     <string name="wizard_look">Görünüm</string>
     <string name="look_solid">Opak</string>
+    <string name="look_slightly_see_through">Hafif saydam</string>
     <string name="look_see_through">Yarı saydam</string>
+    <string name="look_very_see_through">Çok saydam</string>
     <string name="wizard_custom">Özel</string>
     <string name="set_button_labels">Düğme yazıları</string>
     <string name="labels_words_times">Kelimeler ve süreler</string>

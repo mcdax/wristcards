@@ -179,7 +179,9 @@
     <string name="opt_extra_large">Muito grande</string>
     <string name="wizard_look">Aparência</string>
     <string name="look_solid">Opaco</string>
+    <string name="look_slightly_see_through">Levemente translúcido</string>
     <string name="look_see_through">Translúcido</string>
+    <string name="look_very_see_through">Muito translúcido</string>
     <string name="wizard_custom">Personalizado</string>
     <string name="set_button_labels">Texto dos botões</string>
     <string name="labels_words_times">Palavras e tempos</string>

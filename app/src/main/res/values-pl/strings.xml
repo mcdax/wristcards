@@ -183,7 +183,9 @@
     <string name="opt_extra_large">Bardzo duży</string>
     <string name="wizard_look">Wygląd</string>
     <string name="look_solid">Kryjące</string>
+    <string name="look_slightly_see_through">Lekko przezroczyste</string>
     <string name="look_see_through">Półprzezroczyste</string>
+    <string name="look_very_see_through">Bardzo przezroczyste</string>
     <string name="wizard_custom">Własne</string>
     <string name="set_button_labels">Opis przycisków</string>
     <string name="labels_words_times">Słowa i czasy</string>

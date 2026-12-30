@@ -58,7 +58,7 @@ import androidx.wear.compose.material3.MaterialTheme
 
 // The assistant for the rating buttons (issue #134): a few questions, each above the real buttons. It comes by itself when
 // the first deck is opened, later it is at the top of the rating settings. It works on a draft
-// that is stored at the end, and works out itself what is not worth a question (tap area, height for the labels, fade).
+// that is stored at the end, and works out itself what is not worth a question (height for the labels, fade).
 // A step nobody touches changes nothing, so values set by hand survive tapping through.
 
 internal enum class WizardStep(@StringRes val title: Int) {
@@ -67,6 +67,7 @@ internal enum class WizardStep(@StringRes val title: Int) {
     LABELS(R.string.set_button_labels),
     SIZE(R.string.set_round_size),
     LOOK(R.string.wizard_look),
+    TAP_AREA(R.string.set_tap_extra),
 }
 
 internal enum class WizardSize(@StringRes val label: Int) {
@@ -74,11 +75,16 @@ internal enum class WizardSize(@StringRes val label: Int) {
     EXTRA_LARGE(R.string.opt_extra_large)
 }
 
-internal enum class WizardLook(@StringRes val label: Int) {
-    SOLID(R.string.look_solid), SEE_THROUGH(R.string.look_see_through), FADING(R.string.set_bar_fading)
+/** The looks, with their [transparency] in percent; null: that of the defaults. */
+internal enum class WizardLook(@StringRes val label: Int, val transparency: Int?) {
+    SOLID(R.string.look_solid, 0),
+    SLIGHTLY_SEE_THROUGH(R.string.look_slightly_see_through, 10), // the default bar
+    SEE_THROUGH(R.string.look_see_through, 40),
+    VERY_SEE_THROUGH(R.string.look_very_see_through, 70),
+    FADING(R.string.set_bar_fading, null)
 }
 
-/** What a bar and a round button should at least offer a finger (dp), drawn part and tap area together: as with the defaults. */
+/** What a bar and a round button normally offer a finger (dp), drawn part and tap area together: as with the defaults. */
 private const val BAR_TAP_HEIGHT = 44
 private const val ROUND_TAP_SIZE = 48
 
@@ -91,20 +97,17 @@ private const val ONE_LINE_BAR_HEIGHT = 26
 /** Fade (percent) of [WizardLook.FADING]. */
 private const val FADE = 80
 
-/** Transparency (percent) of [WizardLook.SEE_THROUGH]. */
-private const val SEE_THROUGH = 45
-
 /** The questions for these settings: without buttons there is nothing to say about their labels, size and look. */
 internal val AppSettings.wizardSteps: List<WizardStep>
     get() = if (gradeButtons.isEmpty()) listOf(WizardStep.STYLE, WizardStep.BUTTONS) else WizardStep.entries
 
 // Style
 
-internal fun AppSettings.withWizardStyle(style: GradeStyle): AppSettings {
+internal fun AppSettings.withWizardStyle(style: GradeStyle, display: GradeDisplay): AppSettings {
     val size = wizardSize
     val changed = copy(gradeStyle = style)
     // The size goes along, so the bar's height also suits labels chosen for the round buttons. One set by hand stays with its style.
-    return if (style == gradeStyle || size == null) changed else changed.withWizardSize(size)
+    return if (style == gradeStyle || size == null) changed else changed.withWizardSize(size, display)
 }
 
 // Buttons
@@ -113,6 +116,13 @@ internal fun AppSettings.withWizardStyle(style: GradeStyle): AppSettings {
 internal fun AppSettings.wizardButtons(): List<List<Grade>> =
     (listOf(Grade.entries.toList(), listOf(Grade.AGAIN, Grade.GOOD)) + listOf(gradeButtons, emptyList())).distinct()
 
+/** These settings with [buttons]. Fewer round buttons may be larger, so the tap area goes along. One set by hand stays. */
+internal fun AppSettings.withWizardButtons(buttons: List<Grade>, display: GradeDisplay): AppSettings {
+    val area = wizardTap(display)
+    val changed = copy(gradeButtons = buttons)
+    return if (area == null) changed else changed.withWizardTap(area, display)
+}
+
 // Labels
 
 /** Symbols are only in the settings, unless they are the present choice. */
@@ -120,15 +130,15 @@ internal fun AppSettings.wizardLabels(): List<GradeLabel> =
     listOf(GradeLabel.WORD_AND_TIME, GradeLabel.WORD, GradeLabel.TIME, GradeLabel.NONE, gradeLabel).distinct()
 
 /** These settings with [label], the size kept in proportion. A bar of nothing but colors fades. */
-internal fun AppSettings.withWizardLabel(label: GradeLabel): AppSettings {
+internal fun AppSettings.withWizardLabel(label: GradeLabel, display: GradeDisplay): AppSettings {
     if (label == gradeLabel) return this
     val size = wizardSize ?: WizardSize.NORMAL
-    val labelled = withGradeLabel(label).withWizardSize(size)
+    val labelled = withGradeLabel(label).withWizardSize(size, display)
     if (gradeStyle == GradeStyle.ROUND) return labelled
     return when {
         label == GradeLabel.NONE -> labelled.withWizardLook(WizardLook.FADING)
         // The fade came with "colors only".
-        gradeLabel == GradeLabel.NONE && wizardLook == WizardLook.FADING -> labelled.withWizardLook(WizardLook.SOLID)
+        gradeLabel == GradeLabel.NONE && wizardLook == WizardLook.FADING -> labelled.copy(gradeBarFade = 0)
         else -> labelled
     }
 }
@@ -155,13 +165,11 @@ internal val AppSettings.wizardSize: WizardSize?
         wizardDp(it) == if (gradeStyle == GradeStyle.ROUND) roundButtonSize else gradeBarHeight
     }
 
-/** These settings with [size], and with a tap area that makes up for what the buttons lack to a comfortable target. */
-internal fun AppSettings.withWizardSize(size: WizardSize): AppSettings {
+/** These settings with [size]. The tap area goes along with it, so it stays as chosen in relation to the buttons. */
+internal fun AppSettings.withWizardSize(size: WizardSize, display: GradeDisplay): AppSettings {
     val dp = wizardDp(size)
-    return when (gradeStyle) {
-        GradeStyle.BAR -> copy(gradeBarHeight = dp, gradeTapExtra = (BAR_TAP_HEIGHT - dp).coerceIn(MIN_BAR_TAP_EXTRA..GRADE_TAP_EXTRAS.last))
-        GradeStyle.ROUND -> copy(roundButtonSize = dp, roundButtonTapExtra = ((ROUND_TAP_SIZE - dp + 1) / 2).coerceIn(MIN_ROUND_TAP_EXTRA..GRADE_TAP_EXTRAS.last))
-    }
+    val sized = if (gradeStyle == GradeStyle.ROUND) copy(roundButtonSize = dp) else copy(gradeBarHeight = dp)
+    return sized.withWizardTap(wizardTap(display) ?: WizardSize.NORMAL, display)
 }
 
 private const val MIN_BAR_TAP_EXTRA = 6
@@ -169,8 +177,38 @@ private const val MIN_ROUND_TAP_EXTRA = 2
 
 /** The sizes that differ on [display]: many round buttons may already be as large as fits. */
 internal fun AppSettings.wizardSizes(display: GradeDisplay): List<WizardSize> = WizardSize.entries.distinctBy {
-    if (gradeStyle == GradeStyle.ROUND) withWizardSize(it).fittedRoundButtons(display).size else it.ordinal
+    if (gradeStyle == GradeStyle.ROUND) copy(roundButtonSize = wizardDp(it)).fittedRoundButtons(display).size else it.ordinal
 }
+
+// Tap area
+
+/**
+ * The room (dp) around the buttons that takes taps too. Normal makes up for what the buttons, as large as they are on
+ * [display], lack to a comfortable target. The smallest is none.
+ */
+private fun AppSettings.wizardTapDp(area: WizardSize, display: GradeDisplay): Int {
+    val round = gradeStyle == GradeStyle.ROUND
+    val normal = if (round) ((ROUND_TAP_SIZE - fittedRoundButtons(display).size + 1) / 2).coerceAtLeast(MIN_ROUND_TAP_EXTRA)
+    else (BAR_TAP_HEIGHT - gradeBarHeight).coerceAtLeast(MIN_BAR_TAP_EXTRA)
+    return when (area) {
+        WizardSize.EXTRA_SMALL -> 0
+        WizardSize.SMALL -> normal / 2
+        // Round buttons grow on both sides.
+        else -> normal + (area.ordinal - WizardSize.NORMAL.ordinal) * if (round) SIZE_STEP / 2 else SIZE_STEP
+    }.coerceIn(GRADE_TAP_EXTRAS)
+}
+
+private val AppSettings.tapExtra: Int get() = if (gradeStyle == GradeStyle.ROUND) roundButtonTapExtra else gradeTapExtra
+
+/** The tap area these settings have on [display]; null if it is none of those offered. */
+internal fun AppSettings.wizardTap(display: GradeDisplay): WizardSize? = WizardSize.entries.firstOrNull { wizardTapDp(it, display) == tapExtra }
+
+internal fun AppSettings.withWizardTap(area: WizardSize, display: GradeDisplay): AppSettings = wizardTapDp(area, display).let {
+    if (gradeStyle == GradeStyle.ROUND) copy(roundButtonTapExtra = it) else copy(gradeTapExtra = it)
+}
+
+/** The tap areas that differ: next to a thin bar the largest may already be as large as allowed. */
+internal fun AppSettings.wizardTaps(display: GradeDisplay): List<WizardSize> = WizardSize.entries.distinctBy { wizardTapDp(it, display) }
 
 // Look
 
@@ -178,10 +216,8 @@ internal fun AppSettings.wizardSizes(display: GradeDisplay): List<WizardSize> = 
 internal fun AppSettings.wizardLooks(): List<WizardLook> =
     if (gradeStyle == GradeStyle.ROUND) WizardLook.entries - WizardLook.FADING else WizardLook.entries
 
-private fun AppSettings.plainTransparency(): Int = AppSettings(gradeStyle = gradeStyle).gradeTransparency
-
 internal fun AppSettings.withWizardLook(look: WizardLook): AppSettings =
-    withGradeTransparency(if (look == WizardLook.SEE_THROUGH) SEE_THROUGH else plainTransparency()).let {
+    withGradeTransparency(look.transparency ?: AppSettings(gradeStyle = gradeStyle).gradeTransparency).let {
         if (gradeStyle == GradeStyle.ROUND) it else it.copy(gradeBarFade = if (look == WizardLook.FADING) FADE else 0)
     }
 
@@ -219,6 +255,7 @@ internal fun ButtonWizardScreen(onDone: () -> Unit) {
     var draft by remember { mutableStateOf(store.current) }
     var step by remember { mutableStateOf(WizardStep.STYLE) }
     val steps = draft.wizardSteps
+    val display = gradeDisplay()
     val at = steps.indexOf(step)
     // On the first step back leaves the page, as everywhere.
     val back = { step = steps[at - 1] }
@@ -234,26 +271,30 @@ internal fun ButtonWizardScreen(onDone: () -> Unit) {
     key(step) {
         when (step) {
             WizardStep.STYLE -> WizardPage(
-                step, at, steps.size, draft, GradeStyle.entries, draft.gradeStyle, { stringResource(it.label) }, { draft = draft.withWizardStyle(it) }, next, previous,
+                step, at, steps.size, draft, GradeStyle.entries, draft.gradeStyle, { stringResource(it.label) }, { draft = draft.withWizardStyle(it, display) }, next, previous,
             )
             WizardStep.BUTTONS -> WizardPage(
                 // As it was on opening the step: the present choice must not vanish with a tap to another.
                 step, at, steps.size, draft, remember { draft.wizardButtons() }, draft.gradeButtons,
                 { if (it.isEmpty()) stringResource(R.string.wizard_no_buttons) else gradeNames(it).replace(" ·", "\u00A0·") }, // no line starts with a dot
-                { draft = draft.copy(gradeButtons = it) }, next, previous,
+                { draft = draft.withWizardButtons(it, display) }, next, previous,
             )
             WizardStep.LABELS -> WizardPage(
                 // Likewise.
                 step, at, steps.size, draft, remember { draft.wizardLabels() }, draft.gradeLabel, { stringResource(it.label) },
-                { draft = draft.withWizardLabel(it) }, next, previous,
+                { draft = draft.withWizardLabel(it, display) }, next, previous,
             )
             WizardStep.SIZE -> WizardPage(
-                step, at, steps.size, draft, draft.wizardSizes(gradeDisplay()), draft.wizardSize, { stringResource(it.label) },
-                { draft = draft.withWizardSize(it) }, next, previous,
+                step, at, steps.size, draft, draft.wizardSizes(display), draft.wizardSize, { stringResource(it.label) },
+                { draft = draft.withWizardSize(it, display) }, next, previous,
             )
             WizardStep.LOOK -> WizardPage(
                 step, at, steps.size, draft, draft.wizardLooks(), draft.wizardLook, { stringResource(it.label) },
                 { draft = draft.withWizardLook(it) }, next, previous,
+            )
+            WizardStep.TAP_AREA -> WizardPage(
+                step, at, steps.size, draft, draft.wizardTaps(display), draft.wizardTap(display), { stringResource(it.label) },
+                { draft = draft.withWizardTap(it, display) }, next, previous,
             )
         }
     }
@@ -357,7 +398,7 @@ private fun <T : Any> WizardPage(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        PreviewBar(draft, spec, pressed, transparency = draft.gradeTransparency)
+        PreviewBar(draft, spec, pressed, showTapExtra = step == WizardStep.TAP_AREA, transparency = draft.gradeTransparency)
         if (onBack != null) Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.align(Alignment.Center).offset(y = (nextTop + nextHeight + backHeight / 2).dp).size(76.dp, backHeight.dp)

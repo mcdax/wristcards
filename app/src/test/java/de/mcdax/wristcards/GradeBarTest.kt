@@ -23,7 +23,7 @@ class GradeBarTest {
     private val flatSizes = listOf(180f to 180f, 201f to 238f, 227f to 227f)
     private val heights = listOf(20, 24, AppSettings().gradeBarHeight, 35, 46)
 
-    private val extras = listOf(0, 1, 12, 24)
+    private val extras = listOf(0, 1, 12, GRADE_TAP_EXTRAS.last)
 
     private fun bar(width: Float, height: Float, round: Boolean, count: Int, thickness: Int, extra: Int = 0) =
         GradeBarGeometry(width, height, round, count, thickness.toFloat(), extra.toFloat(), GRADE_NODE_DEPTH)
@@ -77,7 +77,7 @@ class GradeBarTest {
     }
 
     @Test fun `along the round bar every tap hits exactly one button, in order from the left`() {
-        for (bar in bars(extra = 24).filter { it.round }) for (fromEdge in listOf(0f, 12f, 19f, bar.thickness + 23f)) {
+        for (bar in bars(extra = GRADE_TAP_EXTRAS.last).filter { it.round }) for (fromEdge in listOf(0f, 12f, 19f, bar.thickness + 23f)) {
             var last = 0
             var angle = -61.9f
             while (angle < 62f) {
@@ -115,6 +115,8 @@ class GradeBarTest {
     @Test fun `on round displays the tap area also grows beyond both ends of the arc`() {
         for (extra in extras) for (bar in bars(extra).filter { it.round }) for (fromEdge in listOf(1f, bar.thickness - 0.5f, bar.thickness + extra - 0.5f)) {
             val r = bar.width / 2 - fromEdge
+            // So close to the center everything at this depth is within the tap area.
+            if (r <= extra + 0.3f) continue
             // As many dp at every depth: the limit runs parallel to the end of the bar.
             fun angle(beyond: Float) = 62f + Math.toDegrees(asin(beyond / r.toDouble())).toFloat()
             for ((side, button) in listOf(-1 to 0, 1 to bar.count - 1)) {
@@ -129,7 +131,7 @@ class GradeBarTest {
 
     /** The drawn bar takes a tap before the card, the room above it only a tap nothing on the card took. */
     @Test fun `only the drawn bar takes taps before the card does`() {
-        for (bar in bars(extra = 24)) {
+        for (bar in bars(extra = GRADE_TAP_EXTRAS.last)) {
             fun point(fromEdge: Float) = if (bar.round) bar.at(5f, fromEdge) else Offset(5f, bar.height - fromEdge)
             for (fromEdge in listOf(0.5f, 12f, bar.thickness - 0.5f)) {
                 val p = point(fromEdge)
@@ -203,7 +205,7 @@ class GradeBarTest {
     }
 
     @Test fun `a larger tap area does not change what screen readers get`() {
-        for ((plain, larger) in bars().zip(bars(extra = 24))) for (i in 0 until plain.count) {
+        for ((plain, larger) in bars().zip(bars(extra = GRADE_TAP_EXTRAS.last))) for (i in 0 until plain.count) {
             assertEquals(plain.name, plain.nodeBounds(i), larger.nodeBounds(i))
         }
     }

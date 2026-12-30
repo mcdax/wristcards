@@ -964,7 +964,7 @@ def tip_tap_stays_on_tip():
 
 def wizard_on_first_deck():
     # The first deck opened starts the assistant for the buttons, once. Back on its first step closes it and changes nothing.
-    first_step = r"^Step 1 of 5$"
+    first_step = r"^Step 1 of 6$"
     try:
         for leave in ("back", "finish"):
             set_settings()
@@ -981,7 +981,8 @@ def wizard_on_first_deck():
                 for _ in range(3):
                     tap(wait_for(r"^Next$"))
                 tap(wait_for(r"^Large$", desc=True))
-                tap(wait_for(r"^Next$"))
+                for _ in range(2):
+                    tap(wait_for(r"^Next$"))
                 tap(wait_for(r"^Done$"))
             absent(r"^Step ", seconds=2)
             # Still in the deck, and the card takes the tap.
@@ -1125,7 +1126,7 @@ def round_nodes_apart():
         for size, distance in ((28, 0), (60, 0), (28, 24)):
             expect_nodes_apart(f'{ROUND_STYLE}<int name="roundButtonSize" value="{size}" />'
                                f'<int name="roundButtonDistance" value="{distance}" />'
-                               '<int name="roundButtonTapExtra" value="24" />')
+                               '<int name="roundButtonTapExtra" value="32" />')
     finally:
         set_settings()
 
@@ -1177,7 +1178,7 @@ def image_above_thin_bar():
         sh(f"chmod 644 /data/local/tmp/flow-collection.anki2; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal"
            f" files/collection.anki2-shm; cp /data/local/tmp/flow-collection.anki2 files/collection.anki2'")
         set_settings('<string name="fontSize">LARGE</string><int name="gradeBarHeight" value="24" />'
-                     '<int name="gradeTapExtra" value="24" />')
+                     '<int name="gradeTapExtra" value="32" />')
         start("Physics")
         wait_for(r"inertia")
         sh("input tap 227 180")
@@ -1585,29 +1586,31 @@ def button_wizard():
         set_settings()
         open_settings(r"^Rating$")
         tap(wait_for(r"^Set up buttons$"))
-        wait_for(r"^Step 1 of 5$")
-        next_step(r"^Step 2 of 5$")
+        wait_for(r"^Step 1 of 6$")
+        next_step(r"^Step 2 of 6$")
         choose("None, swipe only")
         wait_for(r"^Step 2 of 2$")
         absent(r"^Good, ", seconds=1)
         choose(r"Again\s· Good")
         wait_for(r"^Good, ")
-        next_step(r"^Step 3 of 5$")
+        next_step(r"^Step 3 of 6$")
         for back in (lambda: sh("input keyevent BACK"), lambda: tap(wait_for(r"^Back$"))):
             back()
-            wait_for(r"^Step 2 of 5$")
-            next_step(r"^Step 3 of 5$")
+            wait_for(r"^Step 2 of 6$")
+            next_step(r"^Step 3 of 6$")
         choose("Words only")
         choose("Times only")
-        next_step(r"^Step 4 of 5$")
+        next_step(r"^Step 4 of 6$")
         choose("Small")
         choose("Extra small")
-        next_step(r"^Step 5 of 5$")
+        next_step(r"^Step 5 of 6$")
         choose("See-through")
+        next_step(r"^Step 6 of 6$")
+        choose("Large")
         tap(wait_for(r"^Done$"))
         wait_for(r"^Set up buttons$")
         for stored in ('<string name="gradeButtons">AGAIN,GOOD</string>', '<int name="gradeBarHeight" value="20" />',
-                       '<int name="gradeTapExtra" value="24" />', '<int name="gradeBarTransparency" value="45" />',
+                       '<int name="gradeTapExtra" value="32" />', '<int name="gradeBarTransparency" value="40" />',
                        '<boolean name="showButtonLabels" value="false" />'):
             expect_stored(stored)
     finally:

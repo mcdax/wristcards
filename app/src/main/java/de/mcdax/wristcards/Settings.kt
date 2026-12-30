@@ -31,7 +31,7 @@ enum class GradeStyle { BAR, ROUND }
 internal val GRADE_BAR_HEIGHTS = 20..46
 
 /** Room above the rating bar that takes taps for its buttons, in dp, see [AppSettings.gradeTapExtra]. */
-internal val GRADE_TAP_EXTRAS = 0..24
+internal val GRADE_TAP_EXTRAS = 0..32
 
 /** Size of the round rating buttons in dp, see [AppSettings.roundButtonSize]. The display may not have room for the largest. */
 internal val ROUND_BUTTON_SIZES = 28..60
