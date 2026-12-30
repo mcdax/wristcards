@@ -41,8 +41,10 @@ internal const val ONE_LINE_BAR_HEIGHT = 26
 /** An answer: what is on the buttons, and how strongly their colour fades towards the card (percent). */
 internal data class LabelsAnswer(val label: GradeLabel, val fade: Int = 0)
 
-/** All answers: every label, and the bare colours a second time, fading. */
-internal val LABELS_ANSWERS = GradeLabel.entries.map { LabelsAnswer(it) } + LabelsAnswer(GradeLabel.NONE, fade = 80)
+/** The answers, few on purpose: symbols and colours that do not fade are only in the settings. */
+internal val LABELS_ANSWERS = listOf(
+    LabelsAnswer(GradeLabel.WORD_AND_TIME), LabelsAnswer(GradeLabel.WORD), LabelsAnswer(GradeLabel.TIME), LabelsAnswer(GradeLabel.NONE, fade = 80),
+)
 
 /** These settings with [answer], and the height that fits it. */
 internal fun AppSettings.withLabelsAnswer(answer: LabelsAnswer): AppSettings = withGradeLabel(answer.label).copy(
