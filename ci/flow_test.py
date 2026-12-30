@@ -1846,6 +1846,8 @@ class SystemRotation:
                 raise Failure(f"display rotation is {state[0] * 90}°, was {self.rotation * 90}° before the step; {state[1]};"
                               f" accelerometer {self.measured()}, before the step {self.acceleration}")
             time.sleep(1)
+            # Wear OS 3 and 4 can take this tilt, too, for a wrist moving away; asleep, the display does not turn.
+            sh("input keyevent WAKEUP")
 
 
 marks = 0
