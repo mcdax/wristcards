@@ -31,7 +31,7 @@ class RoundButtonsTest {
 
     /** A few of them for checks that look at many points. */
     private fun some(tapExtra: Int, check: (GradeDisplay, RoundButtonsSpec, RoundButtonsGeometry) -> Unit) {
-        for (d in displays) for (count in 1..4) for (size in listOf(32, 40, 60)) for (distance in listOf(0, 4, 24)) {
+        for (d in displays) for (count in 1..4) for (size in listOf(28, 40, 60)) for (distance in listOf(0, 4, GRADE_TAP_EXTRAS.last)) {
             val spec = d.fitRoundButtons(count, size, distance, tapExtra)
             check(d, spec, spec.on(d))
         }
@@ -78,7 +78,7 @@ class RoundButtonsTest {
     @Test fun `every step of size and distance within its range shows`() {
         for (d in displays) for (count in 1..4) {
             val sizes = d.roundButtonSizes(count)
-            assertEquals("$d $count", 32, sizes.first)
+            assertEquals("$d $count", 28, sizes.first)
             assertTrue("$d $count: $sizes", sizes.last >= 40)
             for (size in sizes) {
                 val distances = d.roundButtonDistances(count, size)
@@ -122,7 +122,7 @@ class RoundButtonsTest {
 
     /** Points all over the lower two thirds of the display, closer together than the gaps are wide. */
     @Test fun `taps on a button and in the room around it go to the nearest one, all others to none`() {
-        for (extra in listOf(0, 4, 24)) some(extra) { d, spec, buttons ->
+        for (extra in listOf(0, 4, GRADE_TAP_EXTRAS.last)) some(extra) { d, spec, buttons ->
             val centres = buttons.centres()
             for (ix in 0..d.width step 2) for (iy in d.height / 3..d.height step 2) {
                 val p = Offset(ix + 0.25f, iy + 0.25f)
@@ -144,7 +144,7 @@ class RoundButtonsTest {
         }
     }
 
-    @Test fun `every button takes the taps on its whole outline at every setting`() = each(tapExtra = 24) { d, spec, buttons ->
+    @Test fun `every button takes the taps on its whole outline at every setting`() = each(tapExtra = GRADE_TAP_EXTRAS.last) { d, spec, buttons ->
         for (i in 0 until spec.count) for (angle in 0 until 360 step 15) {
             val a = Math.toRadians(angle.toDouble())
             val p = buttons.centre(i) + Offset(cos(a).toFloat(), sin(a).toFloat()) * (spec.size / 2f - 0.1f)
@@ -155,7 +155,7 @@ class RoundButtonsTest {
 
     /** What the tap area page draws is what hit() does: just inside the outline it is this button, just outside not. */
     @Test fun `the tap area is drawn exactly as it is used`() {
-        for (extra in listOf(1, 4, 12, 24)) some(extra) { d, spec, buttons ->
+        for (extra in listOf(1, 4, 12, GRADE_TAP_EXTRAS.last)) some(extra) { d, spec, buttons ->
             for (i in 0 until spec.count) for (angle in 0 until 360 step 3) {
                 val name = "$d $spec button $i at $angle°"
                 val a = Math.toRadians(angle.toDouble())
@@ -185,7 +185,7 @@ class RoundButtonsTest {
                 assertTrue(name, buttons.drawnAt(middle.x, middle.y))
                 // Half a pixel, because 213 dp at 1.5 are not whole pixels.
                 assertTrue(name, node.left >= 0 && node.right <= d.width * density + 0.5f && node.bottom <= d.height * density + 0.5f)
-                assertTrue(name, node.width >= 28 * density && node.height >= 34 * density)
+                assertTrue(name, node.width >= 26 * density && node.height >= 34 * density)
                 // ci/screens.py taps the middle of a node down to this height.
                 assertTrue(name, middle.y <= d.height * density * 0.95f)
                 for (other in nodes.drop(i + 1)) assertFalse("$name, $other", node.overlaps(other))
@@ -193,7 +193,7 @@ class RoundButtonsTest {
         }
     }
 
-    @Test fun `a larger tap area does not change what screen readers get`() = some(24) { d, spec, larger ->
+    @Test fun `a larger tap area does not change what screen readers get`() = some(GRADE_TAP_EXTRAS.last) { d, spec, larger ->
         val plain = spec.copy(tapExtra = 0).on(d)
         for (i in 0 until spec.count) assertEquals(plain.nodeBounds(i), larger.nodeBounds(i))
     }

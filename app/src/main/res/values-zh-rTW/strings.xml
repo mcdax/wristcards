@@ -79,6 +79,7 @@
     <string name="buttons_position">位置 %1$d</string>
     <string name="buttons_all_off">全部關閉</string>
     <string name="cannot_rate">這樣無法評分：沒有按鈕，滑動和點兩下也不會評分。</string>
+    <string name="set_show_time">在頂端顯示時間</string>
     <string name="set_keep_screen_on">保持螢幕常亮</string>
     <string name="set_lock_orientation">鎖定螢幕方向</string>
     <string name="set_hide_status_bar">隱藏狀態列</string>
@@ -99,6 +100,7 @@
     <plurals name="deck_count">
         <item quantity="other">%1$d 個牌組</item>
     </plurals>
+    <string name="opt_extra_small">特小</string>
     <string name="opt_small">小</string>
     <string name="opt_normal">正常</string>
     <string name="opt_large">大</string>
@@ -164,6 +166,19 @@
     <string name="page_sync_summary">帳戶、媒體、行動網路</string>
     <string name="page_decks_summary">圖例、空牌組、退出</string>
     <string name="set_scrollbar">長卡片顯示捲軸</string>
+    <string name="wizard_title">設定按鈕</string>
+    <string name="wizard_summary">逐步設定</string>
+    <string name="wizard_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="wizard_next">下一步</string>
+    <string name="wizard_back">上一步</string>
+    <string name="wizard_no_buttons">無，僅滑動</string>
+    <string name="opt_extra_large">特大</string>
+    <string name="wizard_look">外觀</string>
+    <string name="look_solid">不透明</string>
+    <string name="look_slightly_see_through">輕微透明</string>
+    <string name="look_see_through">半透明</string>
+    <string name="look_very_see_through">高度透明</string>
+    <string name="wizard_custom">自訂</string>
     <string name="set_button_labels">按鈕標籤</string>
     <string name="labels_words_times">文字和間隔</string>
     <string name="labels_words">僅文字</string>
@@ -192,20 +207,16 @@
     <string name="tip_swipe_body">或輕觸按鈕</string>
     <string name="tip_swipe_left_spoken">向左滑動：%1$s</string>
     <string name="tip_swipe_right_spoken">向右滑動：%1$s</string>
-    <string name="tip_undo_title">評錯了嗎？</string>
-    <string name="tip_undo_body">輕觸 ↶ 復原</string>
-    <string name="tip_undo_spoken">輕觸底部的復原箭頭即可撤回評分</string>
     <string name="tip_back_title">從左邊緣滑動返回</string>
     <string name="tip_back_body">或按返回鍵</string>
-    <string name="tip_menu_title">長按卡片可顯示更多操作</string>
-    <string name="tip_menu_body">旗標、標記、推遲或擱置</string>
     <string name="tip_zoom_title">輕觸圖片放大</string>
     <string name="tip_zoom_body">然後轉動錶冠縮放</string>
     <string name="tip_buttons_title">可自訂這些按鈕</string>
-    <string name="tip_buttons_body">種類、順序、高度，或全部關閉</string>
+    <string name="tip_buttons_change">可隨時在「%1$s」中變更</string>
     <string name="tip_complication_title">在錶面上顯示待複習卡片</string>
     <string name="tip_complication_body">長按錶面 › 編輯 › Wristcards</string>
     <string name="tip_got_it">知道了</string>
+    <string name="done">完成</string>
     <string name="set_show_tips">重新顯示提示</string>
     <string name="tips_reset_done">提示將再次顯示</string>
     <!-- Set up on phone -->

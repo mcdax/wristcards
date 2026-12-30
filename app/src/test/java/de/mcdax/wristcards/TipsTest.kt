@@ -42,28 +42,24 @@ class TipsTest {
 
     // --- Question side ---
 
-    @Test fun `the back tip comes on the first question`() {
-        assertEquals(Tip.BACK, Tips.question(setOf(Tip.DECKS), undoShown = false, tipInVisit = false))
+    @Test fun `the back tip comes on the next question`() {
+        assertEquals(Tip.BACK, Tips.question(setOf(Tip.DECKS, Tip.WIZARD), tipInVisit = false))
     }
 
-    @Test fun `the undo tip comes with the first rated note and goes before the back tip`() {
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.DECKS), undoShown = true, tipInVisit = false))
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.BACK), undoShown = true, tipInVisit = false))
+    @Test fun `one tip per question side, and none once all are seen`() {
+        assertNull(Tips.question(none, tipInVisit = true))
+        assertNull(Tips.question(seenAllBut(Tip.SWIPE), tipInVisit = false))
     }
 
-    @Test fun `the card menu tip comes last on the question side`() {
-        assertEquals(Tip.MENU, Tips.question(setOf(Tip.BACK), undoShown = false, tipInVisit = false))
-        assertEquals(Tip.UNDO, Tips.question(setOf(Tip.BACK, Tip.MENU), undoShown = true, tipInVisit = false))
-        assertNull(Tips.question(setOf(Tip.BACK), undoShown = false, tipInVisit = true))
-        assertNull(Tips.question(seenAllBut(Tip.SWIPE), undoShown = true, tipInVisit = false))
-    }
-
-    @Test fun `the undo tip is skipped while the rated note is not shown (off in the settings)`() {
-        assertNull(Tips.question(seenAllBut(Tip.UNDO), undoShown = false, tipInVisit = false))
+    @Test fun `the assistant for the buttons comes first, once`() {
+        assertEquals(Tip.WIZARD, Tips.question(none, tipInVisit = false))
+        assertEquals(Tip.WIZARD, Tips.question(seenAllBut(Tip.WIZARD), tipInVisit = false))
+        assertEquals(Tip.BACK, Tips.question(setOf(Tip.WIZARD), tipInVisit = false))
+        assertNull(Tips.question(seenAllBut(Tip.WIZARD), tipInVisit = true))
     }
 
     @Test fun `one tip per question side`() {
-        assertNull(Tips.question(none, undoShown = true, tipInVisit = true))
+        assertNull(Tips.question(none, tipInVisit = true))
     }
 
     // --- Answer side ---
@@ -108,11 +104,13 @@ class TipsTest {
 
     // --- Skip all, reset, storage ---
 
-    @Test fun `skip all marks every tip as seen`() {
-        val seen = Tips.skipAll(setOf(Tip.DECKS))
-        assertEquals(Tip.entries.toSet(), seen)
+    @Test fun `skip all marks every tip as seen, only the button assistant still comes once`() {
+        val skipped = Tips.skipAll(setOf(Tip.DECKS))
+        assertEquals(Tip.entries.toSet() - Tip.WIZARD, skipped)
+        assertEquals(Tip.WIZARD, Tips.question(skipped, tipInVisit = false))
+        val seen = skipped + Tip.WIZARD
         assertNull(Tips.deckList(seen, hasDeck = true, watch = true, syncedOnce = true, tipInVisit = false))
-        assertNull(Tips.question(seen, undoShown = true, tipInVisit = false))
+        assertNull(Tips.question(seen, tipInVisit = false))
         assertNull(Tips.answer(seen, SwipeAction.AGAIN, SwipeAction.GOOD, zoomableImage = true, hasButtons = true, tipInVisit = false))
     }
 
@@ -129,7 +127,7 @@ class TipsTest {
 
     @Test fun `stored keys stay what they were`() {
         // Renaming a key would show the tip again to everyone who has seen it.
-        assertEquals(listOf("decks", "swipe", "undo", "back", "menu", "zoom", "buttons", "complication"), Tip.entries.map { it.key })
+        assertEquals(listOf("decks", "swipe", "back", "zoom", "buttons", "complication", "wizard"), Tip.entries.map { it.key })
     }
 
     @Test fun `a new tip in a later release still shows for users who skipped all`() {
@@ -147,7 +145,7 @@ class TipsTest {
         assertTrue(Tips.performs(Tip.BACK, TipGesture.BACK))
         assertFalse(Tips.performs(Tip.BACK, TipGesture.RATE))
         assertFalse(Tips.performs(Tip.BACK, TipGesture.OTHER))
-        for (tip in listOf(Tip.DECKS, Tip.UNDO, Tip.MENU, Tip.ZOOM, Tip.BUTTONS, Tip.COMPLICATION)) {
+        for (tip in listOf(Tip.DECKS, Tip.ZOOM, Tip.BUTTONS, Tip.COMPLICATION)) {
             for (g in TipGesture.entries) assertFalse("$tip $g", Tips.performs(tip, g))
         }
     }

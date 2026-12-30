@@ -79,6 +79,7 @@
     <string name="buttons_position">Pozycja %1$d</string>
     <string name="buttons_all_off">Wyłącz wszystkie</string>
     <string name="cannot_rate">Tak nie da się oceniać: nie ma przycisków, a przesunięcie i podwójne dotknięcie nie oceniają.</string>
+    <string name="set_show_time">Pokaż godzinę u góry</string>
     <string name="set_keep_screen_on">Nie wygaszaj ekranu</string>
     <string name="set_lock_orientation">Zablokuj orientację</string>
     <string name="set_hide_status_bar">Ukryj pasek stanu</string>
@@ -102,6 +103,7 @@
         <item quantity="many">%1$d talii</item>
         <item quantity="other">%1$d talii</item>
     </plurals>
+    <string name="opt_extra_small">Bardzo mały</string>
     <string name="opt_small">Mały</string>
     <string name="opt_normal">Normalny</string>
     <string name="opt_large">Duży</string>
@@ -173,6 +175,19 @@
     <string name="page_sync_summary">Konto, media, komórkowe</string>
     <string name="page_decks_summary">Legenda, puste talie, wyjście</string>
     <string name="set_scrollbar">Pasek przy długich kartach</string>
+    <string name="wizard_title">Skonfiguruj przyciski</string>
+    <string name="wizard_summary">Krok po kroku</string>
+    <string name="wizard_step">Krok %1$d z %2$d</string>
+    <string name="wizard_next">Dalej</string>
+    <string name="wizard_back">Wstecz</string>
+    <string name="wizard_no_buttons">Brak, tylko przesuwanie</string>
+    <string name="opt_extra_large">Bardzo duży</string>
+    <string name="wizard_look">Wygląd</string>
+    <string name="look_solid">Kryjące</string>
+    <string name="look_slightly_see_through">Lekko przezroczyste</string>
+    <string name="look_see_through">Półprzezroczyste</string>
+    <string name="look_very_see_through">Bardzo przezroczyste</string>
+    <string name="wizard_custom">Własne</string>
     <string name="set_button_labels">Opis przycisków</string>
     <string name="labels_words_times">Słowa i czasy</string>
     <string name="labels_words">Tylko słowa</string>
@@ -201,20 +216,16 @@
     <string name="tip_swipe_body">lub dotknij przycisku</string>
     <string name="tip_swipe_left_spoken">Przesuń w lewo: %1$s</string>
     <string name="tip_swipe_right_spoken">Przesuń w prawo: %1$s</string>
-    <string name="tip_undo_title">Oceniono przez pomyłkę?</string>
-    <string name="tip_undo_body">Dotknij ↶, aby cofnąć</string>
-    <string name="tip_undo_spoken">Dotknij strzałki cofania na dole, aby wycofać ocenę</string>
     <string name="tip_back_title">Przesuń od lewej krawędzi, aby wrócić</string>
     <string name="tip_back_body">lub naciśnij przycisk Wstecz</string>
-    <string name="tip_menu_title">Przytrzymaj kartę, aby zobaczyć więcej</string>
-    <string name="tip_menu_body">Flaga, wyróżnianie, zakopywanie, zawieszanie</string>
     <string name="tip_zoom_title">Dotknij obrazu, aby go powiększyć</string>
     <string name="tip_zoom_body">potem obróć koronkę, aby przybliżyć</string>
     <string name="tip_buttons_title">Dostosuj te przyciski</string>
-    <string name="tip_buttons_body">Wybór, kolejność, wysokość lub brak</string>
+    <string name="tip_buttons_change">Możesz to zmienić w każdej chwili: %1$s</string>
     <string name="tip_complication_title">Karty do powtórki na tarczy zegarka</string>
     <string name="tip_complication_body">Przytrzymaj tarczę › Edytuj › Wristcards</string>
     <string name="tip_got_it">Rozumiem</string>
+    <string name="done">Gotowe</string>
     <string name="set_show_tips">Pokaż wskazówki ponownie</string>
     <string name="tips_reset_done">Wskazówki pojawią się ponownie</string>
     <!-- Set up on phone -->

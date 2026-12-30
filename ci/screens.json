@@ -551,10 +551,11 @@
       "steps": []
     },
     {
-      "name": "button height 35 dp",
+      "name": "button height 30 dp",
       "group": "settings",
       "route": "settings/page/HEIGHT",
-      "expect": "^35 dp$",
+      "extras": "--ei barHeight 30",
+      "expect": "^30 dp$",
       "steps": []
     },
     {
@@ -569,23 +570,24 @@
       "name": "tap area 0 dp",
       "group": "settings",
       "route": "settings/page/TAPAREA",
+      "extras": "--ei tapExtra 0",
       "expect": "^.0 dp$",
       "steps": []
     },
     {
-      "name": "tap area 12 dp",
+      "name": "tap area 14 dp",
       "group": "settings",
       "route": "settings/page/TAPAREA",
-      "extras": "--ei tapExtra 12",
-      "expect": "^.12 dp$",
+      "extras": "--ei tapExtra 14",
+      "expect": "^.14 dp$",
       "steps": []
     },
     {
-      "name": "tap area 24 dp thick bar",
+      "name": "tap area 32 dp thick bar",
       "group": "settings",
       "route": "settings/page/TAPAREA",
-      "extras": "--ei barHeight 46 --ei tapExtra 24",
-      "expect": "^.24 dp$",
+      "extras": "--ei barHeight 46 --ei tapExtra 32",
+      "expect": "^.32 dp$",
       "steps": []
     },
     {
@@ -611,6 +613,48 @@
       "route": "settings/page/STYLE",
       "expect": "^Edge bar$",
       "steps": []
+    },
+    {
+      "name": "button assistant 1",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 1 of 6$",
+      "steps": []
+    },
+    {
+      "name": "button assistant 2",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 2 of 6$",
+      "steps": [["tap_text", "^Next$"]]
+    },
+    {
+      "name": "button assistant 3",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 3 of 6$",
+      "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"]]
+    },
+    {
+      "name": "button assistant 4",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 4 of 6$",
+      "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
+    },
+    {
+      "name": "button assistant 5",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 5 of 6$",
+      "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
+    },
+    {
+      "name": "button assistant 6",
+      "group": "settings",
+      "route": "settings/page/WIZARD",
+      "expect": "^Step 6 of 6$",
+      "steps": [["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"], ["tap_text", "^Next$"]]
     },
     {
       "name": "button labels symbols",
@@ -725,19 +769,19 @@
       "steps": []
     },
     {
-      "name": "round tap area 24 dp small buttons",
+      "name": "round tap area 32 dp small buttons",
       "group": "settings",
       "route": "settings/page/ROUNDTAPAREA",
-      "extras": "--ez roundButtons true --ei roundSize 32 --ei roundTapExtra 24",
-      "expect": "^.24 dp$",
+      "extras": "--ez roundButtons true --ei roundSize 32 --ei roundTapExtra 32",
+      "expect": "^.32 dp$",
       "steps": []
     },
     {
-      "name": "round tap area 24 dp 2 buttons",
+      "name": "round tap area 32 dp 2 buttons",
       "group": "settings",
       "route": "settings/page/ROUNDTAPAREA",
-      "extras": "--ez roundButtons true --ei roundTapExtra 24 --es gradeButtons AGAIN,GOOD",
-      "expect": "^.24 dp$",
+      "extras": "--ez roundButtons true --ei roundTapExtra 32 --es gradeButtons AGAIN,GOOD",
+      "expect": "^.32 dp$",
       "steps": []
     },
     {
@@ -976,6 +1020,20 @@
       ]
     },
     {
+      "name": "answer 2 buttons",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "extras": "--es gradeButtons AGAIN,GOOD",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
       "name": "answer 1 button",
       "group": "study",
       "deck": "Capitals",
@@ -1089,11 +1147,55 @@
       ]
     },
     {
+      "name": "answer bar colours only fading",
+      "group": "study",
+      "deck": "Physics",
+      "hints_seen": true,
+      "extras": "--es buttonText none --ei barFade 80",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
       "name": "answer round buttons colours only",
       "group": "study",
       "deck": "Physics",
       "hints_seen": true,
       "extras": "--es buttonText none --ez roundButtons true",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer short bar fading",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "extras": "--ei barFade 80",
+      "expect": "^Good, ",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ]
+      ]
+    },
+    {
+      "name": "answer bar transparent",
+      "group": "study",
+      "deck": "Physics",
+      "extras": "--ei transparency 50",
       "expect": "^Good, ",
       "steps": [
         [
@@ -1181,6 +1283,32 @@
       "deck": "Physics",
       "hints_seen": true,
       "steps": []
+    },
+    {
+      "name": "card menu with undo",
+      "group": "study",
+      "deck": "Capitals",
+      "hints_seen": true,
+      "expect": "^Suspend$",
+      "steps": [
+        [
+          "tap",
+          0.5,
+          0.4
+        ],
+        [
+          "tap_text",
+          "^Good"
+        ],
+        [
+          "swipe",
+          0.5,
+          0.4,
+          0.5,
+          0.4,
+          900
+        ]
+      ]
     },
     {
       "name": "card menu",
@@ -1490,49 +1618,11 @@
       ]
     },
     {
-      "name": "tip undo",
-      "group": "tips",
-      "deck": "Spanish",
-      "tips": [
-        "undo"
-      ],
-      "hints_seen": true,
-      "steps": [
-        [
-          "tap",
-          0.5,
-          0.4
-        ],
-        [
-          "swipe",
-          0.5,
-          0.45,
-          0.99,
-          0.45,
-          150
-        ],
-        [
-          "sleep",
-          0.6
-        ]
-      ]
-    },
-    {
       "name": "tip back",
       "group": "tips",
       "deck": "Spanish",
       "tips": [
         "back"
-      ],
-      "hints_seen": true,
-      "steps": []
-    },
-    {
-      "name": "tip menu",
-      "group": "tips",
-      "deck": "Spanish",
-      "tips": [
-        "menu"
       ],
       "hints_seen": true,
       "steps": []
@@ -1587,6 +1677,22 @@
         [
           "sleep",
           1.5
+        ]
+      ]
+    },
+    {
+      "name": "button assistant on the first deck",
+      "group": "tips",
+      "deck": "Spanish",
+      "tips": [
+        "wizard"
+      ],
+      "expect": "^Step 1 of 6$",
+      "hints_seen": true,
+      "steps": [
+        [
+          "sleep",
+          1.0
         ]
       ]
     },

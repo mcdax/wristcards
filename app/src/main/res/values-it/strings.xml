@@ -79,6 +79,7 @@
     <string name="buttons_position">Posizione %1$d</string>
     <string name="buttons_all_off">Disattiva tutti</string>
     <string name="cannot_rate">Così non puoi valutare: non ci sono pulsanti e né lo scorrimento né il doppio tocco valutano.</string>
+    <string name="set_show_time">Mostra l\'ora in alto</string>
     <string name="set_keep_screen_on">Schermo sempre acceso</string>
     <string name="set_lock_orientation">Blocca orientamento</string>
     <string name="set_hide_status_bar">Nascondi barra di stato</string>
@@ -101,6 +102,7 @@
         <item quantity="many">%1$d di mazzi</item>
         <item quantity="other">%1$d mazzi</item>
     </plurals>
+    <string name="opt_extra_small">Molto piccolo</string>
     <string name="opt_small">Piccolo</string>
     <string name="opt_normal">Normale</string>
     <string name="opt_large">Grande</string>
@@ -169,6 +171,19 @@
     <string name="page_sync_summary">Account, media, rete</string>
     <string name="page_decks_summary">Legenda, mazzi vuoti, uscita</string>
     <string name="set_scrollbar">Barra su carte lunghe</string>
+    <string name="wizard_title">Configura i pulsanti</string>
+    <string name="wizard_summary">Passo dopo passo</string>
+    <string name="wizard_step">Passo %1$d di %2$d</string>
+    <string name="wizard_next">Avanti</string>
+    <string name="wizard_back">Indietro</string>
+    <string name="wizard_no_buttons">Nessuno, solo scorrimento</string>
+    <string name="opt_extra_large">Molto grande</string>
+    <string name="wizard_look">Aspetto</string>
+    <string name="look_solid">Opaco</string>
+    <string name="look_slightly_see_through">Leggermente traslucido</string>
+    <string name="look_see_through">Traslucido</string>
+    <string name="look_very_see_through">Molto traslucido</string>
+    <string name="wizard_custom">Personalizzato</string>
     <string name="set_button_labels">Testo dei pulsanti</string>
     <string name="labels_words_times">Parole e tempi</string>
     <string name="labels_words">Solo parole</string>
@@ -197,20 +212,16 @@
     <string name="tip_swipe_body">o tocca un pulsante</string>
     <string name="tip_swipe_left_spoken">Scorri a sinistra: %1$s</string>
     <string name="tip_swipe_right_spoken">Scorri a destra: %1$s</string>
-    <string name="tip_undo_title">Valutato per errore?</string>
-    <string name="tip_undo_body">Tocca ↶ per annullare</string>
-    <string name="tip_undo_spoken">Tocca la freccia Annulla in basso per ritirare la valutazione</string>
     <string name="tip_back_title">Scorri dal bordo sinistro per tornare indietro</string>
     <string name="tip_back_body">o premi il tasto Indietro</string>
-    <string name="tip_menu_title">Tieni premuta la carta per altre opzioni</string>
-    <string name="tip_menu_body">Bandiera, contrassegna, seppellisci o sospendi</string>
     <string name="tip_zoom_title">Tocca l\'immagine per ingrandirla</string>
     <string name="tip_zoom_body">poi ruota la corona per lo zoom</string>
     <string name="tip_buttons_title">Personalizza questi pulsanti</string>
-    <string name="tip_buttons_body">Quali, ordine, altezza o nessuno</string>
+    <string name="tip_buttons_change">Puoi cambiarlo quando vuoi in %1$s</string>
     <string name="tip_complication_title">Carte da ripassare sul quadrante</string>
     <string name="tip_complication_body">Tieni premuto il quadrante › Modifica › Wristcards</string>
     <string name="tip_got_it">Ho capito</string>
+    <string name="done">Fine</string>
     <string name="set_show_tips">Mostra di nuovo i suggerimenti</string>
     <string name="tips_reset_done">I suggerimenti verranno mostrati di nuovo</string>
     <!-- Set up on phone -->

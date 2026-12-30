@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -76,6 +78,7 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import anki.decks.DeckTreeNode
 import anki.scheduler.CardAnswer
@@ -113,6 +116,8 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val haptics = LocalHapticFeedback.current
     // Overlay after every rating, with undo, for as long as it is visible.
     var ratedNote by remember { mutableStateOf<RatedNote?>(null) }
+    // The last rating, bury or suspend, for undo in the card menu: also after the overlay, or without one.
+    var undoable by remember { mutableStateOf<UndoableStep?>(null) }
     val ratedLabels = listOf(
         stringResource(R.string.rated_again), stringResource(R.string.rated_hard),
         stringResource(R.string.rated_good), stringResource(R.string.rated_easy),
@@ -137,27 +142,29 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     // The menu of the card shown (long press): down time of the touch that opened it (0 = screen reader), null = closed.
     var menuOpenedBy by remember(sideKey) { mutableStateOf<Long?>(null) }
     val menuOpen = menuOpenedBy != null
+    // The assistant for the buttons (ButtonWizard.kt), once in place of a tip.
+    var wizardOpen by remember(sideKey) { mutableStateOf(false) }
     // Something lies over the card that takes all touches and the way back.
-    val covered = zoomed != null || menuOpen
+    val covered = zoomed != null || menuOpen || wizardOpen
     fun dismissTip() {
         val tip = shownTip ?: return
         tipStore.markSeen(tip)
         shownTip = null
         tipDoneOnSide = true
     }
-    // The undo tip keeps the note (and its undo) on screen until it is closed; the note's time starts again then.
-    val undoTipShown = shownTip == Tip.UNDO
-    LaunchedEffect(ratedNote, undoTipShown) {
-        if (ratedNote != null && !undoTipShown) {
-            kotlinx.coroutines.delay(settings.ratedNoteSeconds * 1000L)
+    val noCard = session.card == null
+    LaunchedEffect(ratedNote, noCard) {
+        if (ratedNote != null) {
+            kotlinx.coroutines.delay(ratedNoteSeconds(settings.ratedNoteSeconds, noCard) * 1000L)
             ratedNote = null
         }
     }
-    // Or as soon as its step can no longer be undone, e.g. because a sync has started.
-    LaunchedEffect(ratedNote) {
-        val note = ratedNote ?: return@LaunchedEffect
-        repo.undoStep.first { it !== note.step.undo }
-        ratedNote = null
+    // Undo goes as soon as its step can no longer be undone, e.g. because a sync has started.
+    LaunchedEffect(undoable) {
+        val step = undoable ?: return@LaunchedEffect
+        repo.undoStep.first { it !== step.undo }
+        if (ratedNote?.step === step) ratedNote = null
+        undoable = null
     }
     // At the latest when the next card's answer is shown: undo then refers to a card no longer in view.
     LaunchedEffect(session.revealed) {
@@ -253,6 +260,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     fun rate(current: ReviewCard, idx: Int) = session.rate(
         current, idx,
         onRated = { step ->
+            undoable = step
             if (settings.ratedNoteSeconds > 0) {
                 ratedNote = RatedNote(ratedLabels[idx], listOf(c.again, c.hard, c.good, c.easy)[idx], step)
             }
@@ -266,6 +274,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         val started = session.remove(
             current, how,
             onRemoved = { step ->
+                undoable = step
                 if (settings.ratedNoteSeconds > 0) ratedNote = RatedNote(removedLabels[how.ordinal], removedColor, step)
             },
             onDeckDone = ::deckDone,
@@ -276,12 +285,12 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         debugLog(TAG) { "result $how" }
     }
 
-    // Flag and mark are the core's last step from then on. The note's undo would take them back instead of what the
-    // note names, so it goes.
+    // Flag and mark are the core's last step from then on. Undo would take them back instead of the rating, so it goes.
     fun setFlag(current: ReviewCard, flag: Int) {
         if (flag != current.flag) {
             if (!session.setFlag(current, flag)) return
             ratedNote = null
+            undoable = null
             debugLog(TAG) { "result flag $flag" }
         }
         menuOpenedBy = null
@@ -289,6 +298,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     fun setMarked(current: ReviewCard, marked: Boolean) {
         if (!session.setMarked(current, marked)) return
         ratedNote = null
+        undoable = null
         debugLog(TAG) { "result marked $marked" }
     }
 
@@ -317,6 +327,15 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         if (ratedNote === note && session.undo(note.step)) ratedNote = null
     }
 
+    /** Undo from the card menu. While a change is still being saved, the menu stays open and the tap does nothing. */
+    fun undoFromMenu(step: UndoableStep) {
+        if (!session.undo(step)) return
+        ratedNote = null
+        undoable = null
+        menuOpenedBy = null
+        debugLog(TAG) { "result undo" }
+    }
+
     fun revealByTap() {
         // The time of the touch, not of handling it: a slow watch gets to a quick tap only after the lock has ended.
         val touchedAt = questionTouchedAt[0].takeIf { it != 0L } ?: android.os.SystemClock.uptimeMillis()
@@ -331,7 +350,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     // The system intercepts right swipes before the card sees them. From the left edge (BACK_ZONE) = back,
     // otherwise revealed = rate, hidden = nothing. The back button gives no swipe progress and always goes back.
     val screenWidth = context.resources.displayMetrics.widthPixels
-    val swipeMin = with(LocalDensity.current) { 50.dp.toPx() }
+    val swipeMin = with(LocalDensity.current) { Gestures.RIGHT_SWIPE_DP.dp.toPx() }
     // Card and system may report the same gesture; going back twice would close the deck list.
     var left by remember { mutableStateOf(false) }
     fun leave() {
@@ -353,6 +372,15 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         leave()
     }
     var handledGesture by remember { mutableLongStateOf(0L) }
+    fun tappedButton(position: Int) {
+        val shown = session.card ?: return
+        val grade = settings.gradeButtons.getOrNull(position) ?: return
+        handledGesture = lastTouchDownTime
+        rateByButton(shown, grade)
+    }
+    // A tap on a rating button that the system took for its back gesture, because the finger moved to the right a
+    // little. Belongs to the touch that began at the given time.
+    val interruptedTap = remember { mutableStateOf<Pair<Long, GradeTouch>?>(null) }
     /** Opens the card menu; [byTouch]: with the finger still down, so this touch must do nothing else. */
     fun openMenu(byTouch: Boolean): Boolean {
         if (session.card == null || session.busy || zoomed != null || menuOpenedBy != null || shownTip != null && tipVisible) return false
@@ -406,7 +434,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             }
         }
     }
-    val leftMin = with(LocalDensity.current) { 80.dp.toPx() }
+    val leftMin = with(LocalDensity.current) { Gestures.LEFT_SWIPE_DP.dp.toPx() }
     // Left swipe, from the card (with intermediate points) or the activity (very fast, without); once per touch.
     fun swipedLeft(dx: Float) {
         val shown = session.card ?: return
@@ -454,49 +482,66 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
         var swiped = false
         var lastX = 0f
         var maxX = 0f
+        // The touch began on a rating button, and whether it is still a tap there. Known once the first progress is
+        // here: by then the touch was interrupted.
+        var fromButton = false
+        var tap: GradeTouch? = null
+        fun finished(counts: Boolean) {
+            val button = tap
+            when {
+                button != null -> tappedButton(button.index)
+                // Off the button, but not far enough for a swipe.
+                fromButton && lastX - lastTouchDownX <= swipeMin -> Unit
+                counts -> swipedRight()
+            }
+        }
         try {
             progress.collect {
+                if (!swiped) {
+                    tap = interruptedTap.value?.takeIf { (touch, _) -> touch == lastTouchDownTime }?.second
+                    fromButton = tap != null
+                }
                 swiped = true
                 lastX = it.touchX
                 maxX = maxOf(maxX, lastX)
+                val moved = Offset(it.touchX - lastTouchDownX, it.touchY - lastTouchDownY)
+                debugLog(TAG) { "progress moved=$moved tap=${tap?.index}" }
+                tap = tap?.takeIf { touch -> touch.staysOn(moved) }
             }
             debugLog(TAG) { "invoked swiped=$swiped down=$lastTouchDownX last=$lastX" }
-            if (swiped) swipedRight() else pressedBack()
+            if (swiped) finished(counts = true) else pressedBack()
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             debugLog(TAG) { "cancelled down=$lastTouchDownX last=$lastX max=$maxX" }
             // The system sometimes cancels fast swipes. Fingers pulled back stay a cancel.
-            if (swiped && Gestures.cancelledBackCounts(lastTouchDownX, lastX, maxX, swipeMin)) swipedRight()
+            if (swiped) finished(counts = Gestures.cancelledBackCounts(lastTouchDownX, lastX, maxX, swipeMin))
             throw e
         }
     }
     // Which tip this side shows, if any. Only on a card that is fully there: not while rating, covered or failed.
     val minImage = with(LocalDensity.current) { 32.dp.toPx() }
-    // The undo tip speaks of a rating.
-    val undoShown = ratedNote?.let { it.step.removal == null } == true && tipTargets[TipTargetKeys.UNDO] != null
     val zoomable = revealed && (tipTargets[TipTargetKeys.IMAGE]?.bounds?.height ?: 0f) >= minImage
     val tipReady = previewCard == null && session.loaded && current != null && !session.busy && !covered && session.error == null
     val tipCandidate = when {
         !tipReady -> null
         revealed -> Tips.answer(tipsSeen, settings.swipeLeft, settings.swipeRight, zoomable, settings.gradeButtons.isNotEmpty(), tipInVisit = tipDoneOnSide || shownTip != null)
-        else -> Tips.question(tipsSeen, undoShown, tipInVisit = tipDoneOnSide || shownTip != null)
+        else -> Tips.question(tipsSeen, tipInVisit = tipDoneOnSide || shownTip != null)
     }
     LaunchedEffect(tipCandidate) {
-        if (tipCandidate != null && shownTip == null && !tipDoneOnSide) shownTip = tipCandidate
+        if (tipCandidate == null || shownTip != null || tipDoneOnSide) return@LaunchedEffect
+        if (tipCandidate == Tip.WIZARD) wizardOpen = true else shownTip = tipCandidate
     }
     val activeTip = shownTip.takeIf { tipReady }
     val tipFrame = when (activeTip) {
         Tip.SWIPE -> swipeTip(settings.swipeLeft, settings.swipeRight, hasButtons = settings.gradeButtons.isNotEmpty(), ::dismissTip)
-        Tip.UNDO -> undoTip(::dismissTip)
         Tip.BACK -> backTip(::dismissTip)
-        Tip.MENU -> menuTip(::dismissTip, onOpenMenu = { openMenu(byTouch = true) })
         Tip.ZOOM -> zoomTip(::dismissTip)
         Tip.BUTTONS -> buttonsTip(gradeBarSpec(settings), ::dismissTip)
         else -> null
     }
     val tipOnScreen = activeTip != null && tipVisible
-    // The tip or the menu had the crown; give it back to the card.
-    LaunchedEffect(tipOnScreen, menuOpen) {
-        if (!tipOnScreen && !menuOpen && session.loaded && session.card != null) runCatching { focus.requestFocus() }
+    // The tip, the menu or the assistant had the crown; give it back to the card.
+    LaunchedEffect(tipOnScreen, menuOpen, wizardOpen) {
+        if (!tipOnScreen && !menuOpen && !wizardOpen && session.loaded && session.card != null) runCatching { focus.requestFocus() }
     }
     // A chosen tip whose target is gone again (an image scrolled out of view) is dropped, not counted as seen; it
     // comes back at its next occasion.
@@ -513,7 +558,20 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val sideMargin = if (round) 28.dp else 12.dp
     // Card flags sit above the text, where a square display has no room without a wider margin.
     val shownFlag = current?.let { CardFlag.of(it.flag) }
-    val topMargin = if (round) 36.dp else if (shownFlag != null) 26.dp else 16.dp
+    // With the time at the top the flag sits below it.
+    val clock = showsClock()
+    // In a long card it doesn't come back while text is under it: that would cover the line being read.
+    val clockOut = with(LocalDensity.current) { CLOCK_OUT.roundToPx() }
+    val textUnderClock by remember(scroll, clockOut) { derivedStateOf { scroll.value > clockOut } }
+    if (clock && textUnderClock) HideClock()
+    val flagTop = if (clock) clockSpace() - 1.dp else if (round) 15.dp else 6.dp
+    val topMargin = when {
+        shownFlag != null && clock -> flagTop + 20.dp
+        round -> 36.dp
+        shownFlag != null -> 26.dp
+        clock -> clockSpace()
+        else -> 16.dp
+    }
     val gradeBar = gradeBarSpec(settings)
     val pressedGrade = rememberPressedGrade()
     val barHeight = gradeBarClearance(gradeBar)
@@ -526,16 +584,18 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
     val menuLabel = stringResource(R.string.menu_card)
     val density = LocalDensity.current
     val doubleTapDistance = with(LocalDensity.current) { DOUBLE_TAP_DISTANCE.toPx() }
+    // The time at the top scrolls away with the card.
+    ScreenScaffold(scroll, scrollIndicator = null, overscrollEffect = null) {
     TipHost(tipTargets, tipFrame, onShowing = { tipVisible = it }) {
     Box(
         Modifier.fillMaxSize().background(c.background).gradeBarTaps(
             gradeBar, enabled = revealed && current != null && !session.busy && !covered && !tipVisible, pressedGrade,
-        ) { position ->
-            val grade = settings.gradeButtons.getOrNull(position)
-            session.card?.let { card -> grade?.let { rateByButton(card, it) } }
-        }.then(
-            // Behind the menu the card is out of reach, for screen readers too.
-            if (menuOpen) Modifier.clearAndSetSemantics { } else Modifier,
+            scrolls = { scroll.canScrollForward || scroll.canScrollBackward },
+            onInterrupted = { interruptedTap.value = lastTouchDownTime to it },
+            onTap = { tappedButton(it) },
+        ).then(
+            // Behind the menu or the question the card is out of reach, for screen readers too.
+            if (menuOpen || wizardOpen) Modifier.clearAndSetSemantics { } else Modifier,
         ),
     ) {
         // Don't clamp an existing scroll position to 0 with an empty loading column.
@@ -713,7 +773,7 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                 tint = shownFlag.color,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = if (round) 15.dp else 6.dp)
+                    .padding(top = flagTop)
                     .offset { IntOffset(0, -scroll.value) }
                     .size(18.dp),
             )
@@ -756,7 +816,6 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                     modifier = Modifier
                         .widthIn(max = noteWidth)
                         .height(NOTE_HEIGHT.dp)
-                        .tipTarget(TipTargetKeys.UNDO_NOTE)
                         .clip(ButtonDefaults.shape)
                         .background(scheme.surfaceContainer.copy(alpha = 0.97f)),
                 ) {
@@ -775,7 +834,6 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxHeight()
-                            .tipTarget(TipTargetKeys.UNDO, onTap = { undo(note) })
                             .clickable(onClickLabel = undoLabel) { undo(note) }
                             .padding(start = 8.dp, end = 12.dp),
                     ) {
@@ -799,8 +857,15 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
             onFlag = { setFlag(menuCard, it) },
             onMark = { setMarked(menuCard, it) },
             onRemove = { remove(menuCard, it) },
+            onUndo = undoable?.let { step -> { undoFromMenu(step) } },
             onClose = { menuOpenedBy = null },
         )
+    }
+    if (wizardOpen) FirstButtonWizard {
+        tipStore.markSeen(Tip.WIZARD)
+        tipDoneOnSide = true
+        wizardOpen = false
+    }
     }
     }
 }
@@ -808,6 +873,13 @@ internal fun ReviewScreen(repo: AnkiRepository, deck: DeckTreeNode?, previewCard
 /** Overlay after a rating, bury or suspend; [step] is what its undo takes back. */
 private data class RatedNote(val text: String, val color: Color, val step: UndoableStep)
 
+/**
+ * How long the note is there, in seconds, as [chosen] in the settings. On the finished screen ([deckDone]) there is no
+ * card whose menu has undo as well, so the button there stays a little longer.
+ */
+internal fun ratedNoteSeconds(chosen: Int, deckDone: Boolean): Int = if (deckDone) maxOf(chosen, DONE_UNDO_SECONDS) else chosen
+
+private const val DONE_UNDO_SECONDS = 3
 private const val NOTE_BOTTOM = 22f
 private const val NOTE_HEIGHT = 32f
 /** Paddings, divider and arrow of the note. */

@@ -37,7 +37,7 @@ data class DeckEntry(
 
 private fun DeckTreeNode.isEmpty() = newCount + learnCount + reviewCount == 0
 
-/** [decks] in pre-order, as AnkiRepository.decks() returns them. */
+/** The rows of the deck list, pinned decks first. [decks] in pre-order, as AnkiRepository.decks() returns them. */
 fun arrangeDecks(decks: List<DeckTreeNode>, s: AppSettings): List<DeckEntry> {
     // Hidden decks disappear together with their subdecks.
     val visible = mutableListOf<Int>()
@@ -47,7 +47,6 @@ fun arrangeDecks(decks: List<DeckTreeNode>, s: AppSettings): List<DeckEntry> {
         skipBelow = Int.MAX_VALUE
         if (d.deckId in s.hiddenDecks) skipBelow = d.level else visible += i
     }
-    fun hasChildren(i: Int) = decks.getOrNull(i + 1)?.let { it.level > decks[i].level } == true
     // Empty here means: the deck and all subdecks have nothing to do.
     fun subtreeEmpty(i: Int): Boolean {
         val level = decks[i].level
@@ -59,26 +58,36 @@ fun arrangeDecks(decks: List<DeckTreeNode>, s: AppSettings): List<DeckEntry> {
         return true
     }
 
-    val pinned = visible
-        .filter { decks[it].deckId in s.pinnedDecks }
-        .map { DeckEntry(decks[it], 1, false, false, true, "pin-${decks[it].deckId}") }
-
-    val tree = mutableListOf<DeckEntry>()
-    var collapsedBelow = Int.MAX_VALUE
-    for (i in visible) {
-        val d = decks[i]
-        if (d.level > collapsedBelow) continue
-        collapsedBelow = Int.MAX_VALUE
-        if (s.hideEmptyDecks && subtreeEmpty(i)) {
-            collapsedBelow = d.level
-            continue
-        }
-        val children = hasChildren(i)
-        val collapsed = children && s.isCollapsed(d.deckId)
-        if (collapsed) collapsedBelow = d.level
-        tree += DeckEntry(d, d.level, children, collapsed, d.deckId in s.pinnedDecks, d.deckId.toString())
+    // A pinned deck moves to the top together with its subdecks, so no deck is in the list twice. A pinned subdeck
+    // leaves its parent. Groups: by pinned deck, and null for the decks that stay where they are.
+    val pins = ArrayDeque<Int>()
+    val groups = visible.groupBy { i ->
+        while (pins.isNotEmpty() && decks[pins.last()].level >= decks[i].level) pins.removeLast()
+        if (decks[i].deckId in s.pinnedDecks) pins.addLast(i)
+        pins.lastOrNull()
     }
-    return pinned + tree
+
+    fun rows(pin: Int?): List<DeckEntry> = buildList {
+        val group = groups[pin].orEmpty()
+        // Pinned decks start at level 1, whatever they were below.
+        val shift = if (pin == null) 0 else decks[pin].level - 1
+        var collapsedBelow = Int.MAX_VALUE
+        group.forEachIndexed { n, i ->
+            val d = decks[i]
+            if (d.level > collapsedBelow) return@forEachIndexed
+            collapsedBelow = Int.MAX_VALUE
+            // A pinned deck stays in view, also with nothing to do.
+            if (i != pin && s.hideEmptyDecks && subtreeEmpty(i)) {
+                collapsedBelow = d.level
+                return@forEachIndexed
+            }
+            val children = group.getOrNull(n + 1)?.let { decks[it].level > d.level } == true
+            val collapsed = children && s.isCollapsed(d.deckId)
+            if (collapsed) collapsedBelow = d.level
+            add(DeckEntry(d, d.level - shift, children, collapsed, i == pin, if (i == pin) "pin-${d.deckId}" else d.deckId.toString()))
+        }
+    }
+    return groups.keys.filterNotNull().sorted().flatMap(::rows) + rows(null)
 }
 
 /** Small menu after a long press on a deck: pin/unpin or hide. */
@@ -90,6 +99,7 @@ fun DeckMenu(
     onHide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    HideClock()
     val c = LocalAnkiColors.current
     BackHandler(onBack = onDismiss)
     Box(

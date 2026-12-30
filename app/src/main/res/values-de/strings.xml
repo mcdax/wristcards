@@ -79,6 +79,7 @@
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">Alle aus</string>
     <string name="cannot_rate">So kannst du nicht bewerten: Es gibt keine Knöpfe, und weder Wischen noch Doppeltippen bewertet.</string>
+    <string name="set_show_time">Uhrzeit oben anzeigen</string>
     <string name="set_keep_screen_on">Bildschirm anlassen</string>
     <string name="set_lock_orientation">Ausrichtung sperren</string>
     <string name="set_hide_status_bar">Statusleiste ausblenden</string>
@@ -100,6 +101,7 @@
         <item quantity="one">%1$d Deck</item>
         <item quantity="other">%1$d Decks</item>
     </plurals>
+    <string name="opt_extra_small">Sehr klein</string>
     <string name="opt_small">Klein</string>
     <string name="opt_normal">Normal</string>
     <string name="opt_large">Groß</string>
@@ -167,6 +169,19 @@
     <string name="page_sync_summary">Konto, Medien, Mobilfunk</string>
     <string name="page_decks_summary">Legende, leere Decks, Beenden</string>
     <string name="set_scrollbar">Scrollbalken bei langen Karten</string>
+    <string name="wizard_title">Knöpfe einrichten</string>
+    <string name="wizard_summary">Schritt für Schritt</string>
+    <string name="wizard_step">Schritt %1$d von %2$d</string>
+    <string name="wizard_next">Weiter</string>
+    <string name="wizard_back">Zurück</string>
+    <string name="wizard_no_buttons">Keine, nur wischen</string>
+    <string name="opt_extra_large">Sehr groß</string>
+    <string name="wizard_look">Aussehen</string>
+    <string name="look_solid">Deckend</string>
+    <string name="look_slightly_see_through">Leicht durchscheinend</string>
+    <string name="look_see_through">Durchscheinend</string>
+    <string name="look_very_see_through">Stark durchscheinend</string>
+    <string name="wizard_custom">Eigene</string>
     <string name="set_button_labels">Knopfbeschriftung</string>
     <string name="labels_words_times">Wörter und Zeiten</string>
     <string name="labels_words">Nur Wörter</string>
@@ -195,20 +210,16 @@
     <string name="tip_swipe_body">oder eine Taste antippen</string>
     <string name="tip_swipe_left_spoken">Nach links wischen: %1$s</string>
     <string name="tip_swipe_right_spoken">Nach rechts wischen: %1$s</string>
-    <string name="tip_undo_title">Versehentlich bewertet?</string>
-    <string name="tip_undo_body">↶ antippen zum Rückgängigmachen</string>
-    <string name="tip_undo_spoken">Tippe unten auf den Rückgängig-Pfeil, um die Bewertung zurückzunehmen</string>
     <string name="tip_back_title">Vom linken Rand wischen, um zurückzugehen</string>
     <string name="tip_back_body">oder die Zurück-Taste drücken</string>
-    <string name="tip_menu_title">Für mehr lange auf die Karte drücken</string>
-    <string name="tip_menu_body">Flagge, Kennzeichnen, Aufschieben, Ausschließen</string>
     <string name="tip_zoom_title">Bild antippen zum Vergrößern</string>
     <string name="tip_zoom_body">dann die Krone drehen zum Zoomen</string>
     <string name="tip_buttons_title">Diese Knöpfe kannst du anpassen</string>
-    <string name="tip_buttons_body">Auswahl, Reihenfolge, Höhe oder ganz aus</string>
+    <string name="tip_buttons_change">Jederzeit änderbar unter %1$s</string>
     <string name="tip_complication_title">Fällige Karten auf dem Zifferblatt</string>
     <string name="tip_complication_body">Zifferblatt lange drücken › Bearbeiten › Wristcards</string>
     <string name="tip_got_it">Verstanden</string>
+    <string name="done">Fertig</string>
     <string name="set_show_tips">Tipps wieder anzeigen</string>
     <string name="tips_reset_done">Tipps erscheinen wieder</string>
     <!-- Set up on phone -->

@@ -79,6 +79,7 @@
     <string name="buttons_position">Positie %1$d</string>
     <string name="buttons_all_off">Alles uit</string>
     <string name="cannot_rate">Zo kun je niet beoordelen: er zijn geen knoppen, en vegen en dubbeltikken beoordelen ook niet.</string>
+    <string name="set_show_time">Tijd bovenaan tonen</string>
     <string name="set_keep_screen_on">Scherm aanhouden</string>
     <string name="set_lock_orientation">Oriëntatie vergrendelen</string>
     <string name="set_hide_status_bar">Statusbalk verbergen</string>
@@ -100,6 +101,7 @@
         <item quantity="one">%1$d stapel</item>
         <item quantity="other">%1$d stapels</item>
     </plurals>
+    <string name="opt_extra_small">Extra klein</string>
     <string name="opt_small">Klein</string>
     <string name="opt_normal">Normaal</string>
     <string name="opt_large">Groot</string>
@@ -167,6 +169,19 @@
     <string name="page_sync_summary">Account, media, mobiel</string>
     <string name="page_decks_summary">Legenda, lege stapels, afsluiten</string>
     <string name="set_scrollbar">Schuifbalk bij lange kaarten</string>
+    <string name="wizard_title">Knoppen instellen</string>
+    <string name="wizard_summary">Stap voor stap</string>
+    <string name="wizard_step">Stap %1$d van %2$d</string>
+    <string name="wizard_next">Volgende</string>
+    <string name="wizard_back">Terug</string>
+    <string name="wizard_no_buttons">Geen, alleen vegen</string>
+    <string name="opt_extra_large">Extra groot</string>
+    <string name="wizard_look">Uiterlijk</string>
+    <string name="look_solid">Dekkend</string>
+    <string name="look_slightly_see_through">Licht doorschijnend</string>
+    <string name="look_see_through">Doorschijnend</string>
+    <string name="look_very_see_through">Sterk doorschijnend</string>
+    <string name="wizard_custom">Aangepast</string>
     <string name="set_button_labels">Tekst op knoppen</string>
     <string name="labels_words_times">Woorden en tijden</string>
     <string name="labels_words">Alleen woorden</string>
@@ -195,20 +210,16 @@
     <string name="tip_swipe_body">of tik op een knop</string>
     <string name="tip_swipe_left_spoken">Naar links vegen: %1$s</string>
     <string name="tip_swipe_right_spoken">Naar rechts vegen: %1$s</string>
-    <string name="tip_undo_title">Per ongeluk beoordeeld?</string>
-    <string name="tip_undo_body">Tik op ↶ om ongedaan te maken</string>
-    <string name="tip_undo_spoken">Tik onderaan op de pijl Ongedaan om de beoordeling terug te nemen</string>
     <string name="tip_back_title">Veeg vanaf de linkerrand om terug te gaan</string>
     <string name="tip_back_body">of druk op de terugknop</string>
-    <string name="tip_menu_title">Houd de kaart ingedrukt voor meer</string>
-    <string name="tip_menu_body">Vlag, markeren, begraven of opschorten</string>
     <string name="tip_zoom_title">Tik op de afbeelding om te vergroten</string>
     <string name="tip_zoom_body">draai dan de kroon om te zoomen</string>
     <string name="tip_buttons_title">Pas deze knoppen aan</string>
-    <string name="tip_buttons_body">Welke, volgorde, hoogte of geen</string>
+    <string name="tip_buttons_change">Altijd te wijzigen via %1$s</string>
     <string name="tip_complication_title">Kaarten voor vandaag op je wijzerplaat</string>
     <string name="tip_complication_body">Wijzerplaat lang indrukken › Bewerken › Wristcards</string>
     <string name="tip_got_it">Begrepen</string>
+    <string name="done">Klaar</string>
     <string name="set_show_tips">Tips opnieuw tonen</string>
     <string name="tips_reset_done">Tips worden opnieuw getoond</string>
     <!-- Set up on phone -->

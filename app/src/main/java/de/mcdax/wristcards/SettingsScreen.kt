@@ -78,6 +78,7 @@ fun NavGraphBuilder.settingsGraph(nav: NavHostController, repo: AnkiRepository, 
     composable("settings/page/{page}") { entry ->
         val page = SettingsPage.entries.firstOrNull { it.name == entry.arguments?.getString("page") } ?: return@composable
         when (page) {
+            SettingsPage.WIZARD -> ButtonWizardScreen(onDone = { nav.popBackStack() })
             SettingsPage.BUTTONS -> GradeButtonsScreen()
             SettingsPage.HEIGHT -> GradeBarHeightScreen()
             SettingsPage.TAPAREA -> GradeTapExtraScreen()
@@ -163,6 +164,7 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
     SOUND(R.string.page_sound, R.string.page_sound_summary),
     SYNC(R.string.group_sync, R.string.page_sync_summary),
     DECKS(R.string.group_decks, R.string.page_decks_summary),
+    WIZARD(R.string.wizard_title, R.string.page_rating_summary),
     BUTTONS(R.string.set_buttons, R.string.page_rating_summary),
     HEIGHT(R.string.set_bar_height, R.string.page_rating_summary),
     TAPAREA(R.string.set_tap_extra, R.string.page_rating_summary),
@@ -176,7 +178,7 @@ private enum class SettingsPage(@StringRes val title: Int, @StringRes val summar
 }
 
 private val barPages = listOf(
-    SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA, SettingsPage.FADE,
+    SettingsPage.WIZARD, SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA, SettingsPage.FADE,
     SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
     SettingsPage.TRANSPARENCY, SettingsPage.LABELS,
 )
@@ -217,6 +219,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
                 item { ChoiceRow(fontSizeChoice, s, onNavigate) }
                 item { ChoiceRow(extraChoice, s, onNavigate) }
                 item { Toggle(R.string.set_scrollbar, s.showScrollbar) { v -> store.update { it.copy(showScrollbar = v) } } }
+                item { Toggle(R.string.set_show_time, s.showTime) { v -> store.update { it.copy(showTime = v) } } }
                 item { Toggle(R.string.set_keep_screen_on, s.keepScreenOn) { v -> store.update { it.copy(keepScreenOn = v) } } }
                 item { Toggle(R.string.set_lock_orientation, s.lockOrientation) { v -> store.update { it.copy(lockOrientation = v) } } }
                 // Only where the device has a status bar at all (Android watches without Wear OS); stays visible
@@ -227,6 +230,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
             }
 
             SettingsPage.RATING -> {
+                item { NavRow(R.string.wizard_title, stringResource(R.string.wizard_summary)) { onNavigate("settings/page/${SettingsPage.WIZARD.name}") } }
                 item { NavRow(R.string.set_buttons, gradeNames(s.gradeButtons)) { onNavigate("settings/page/${SettingsPage.BUTTONS.name}") } }
                 if (!s.canRate) item { Warning(R.string.cannot_rate) }
                 if (s.gradeButtons.isNotEmpty()) {
@@ -285,7 +289,7 @@ private fun SettingsScreen(repo: AnkiRepository, page: SettingsPage?, onNavigate
             }
 
             // Screens of their own, see settingsGraph.
-            SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA, SettingsPage.FADE,
+            SettingsPage.WIZARD, SettingsPage.BUTTONS, SettingsPage.HEIGHT, SettingsPage.TAPAREA, SettingsPage.FADE,
             SettingsPage.STYLE, SettingsPage.ROUNDSIZE, SettingsPage.ROUNDDISTANCE, SettingsPage.ROUNDTAPAREA,
             SettingsPage.TRANSPARENCY, SettingsPage.LABELS -> Unit
 

@@ -29,10 +29,16 @@ class SettingsStorageTest {
         assertEquals(s, MapPreferences().also { writeSettings(it, s) }.let(::readSettings))
     }
 
+    @Test fun `the time at the top is there unless switched off`() {
+        assertEquals(true, readSettings(MapPreferences()).showTime)
+        val s = AppSettings(showTime = false)
+        assertEquals(s, MapPreferences().also { writeSettings(it, s) }.let(::readSettings))
+    }
+
     @Test fun `an unknown style and values out of range are put right`() {
         val s = readSettings(MapPreferences("gradeStyle" to "SQUARE", "roundButtonSize" to 999, "roundButtonDistance" to -5, "roundButtonTapExtra" to 99,
             "gradeBarTransparency" to -1, "gradeBarFade" to 101, "roundButtonTransparency" to 101))
-        assertEquals(AppSettings(gradeBarFade = 100, roundButtonSize = 60, roundButtonDistance = 0, roundButtonTapExtra = 24, roundButtonTransparency = 100), s)
+        assertEquals(AppSettings(gradeBarTransparency = 0, gradeBarFade = 100, roundButtonSize = 60, roundButtonDistance = 0, roundButtonTapExtra = 32, roundButtonTransparency = 100), s)
     }
 }
 

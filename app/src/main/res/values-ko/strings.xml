@@ -79,6 +79,7 @@
     <string name="buttons_position">%1$d번째</string>
     <string name="buttons_all_off">모두 끄기</string>
     <string name="cannot_rate">이 설정으로는 평가할 수 없습니다. 버튼이 없고 스와이프나 두 번 탭으로도 평가되지 않습니다.</string>
+    <string name="set_show_time">상단에 시간 표시</string>
     <string name="set_keep_screen_on">화면 켜 두기</string>
     <string name="set_lock_orientation">화면 방향 고정</string>
     <string name="set_hide_status_bar">상태 표시줄 숨기기</string>
@@ -99,6 +100,7 @@
     <plurals name="deck_count">
         <item quantity="other">덱 %1$d개</item>
     </plurals>
+    <string name="opt_extra_small">아주 작게</string>
     <string name="opt_small">작게</string>
     <string name="opt_normal">보통</string>
     <string name="opt_large">크게</string>
@@ -164,6 +166,19 @@
     <string name="page_sync_summary">계정, 미디어, 셀룰러</string>
     <string name="page_decks_summary">범례, 빈 덱, 종료</string>
     <string name="set_scrollbar">긴 카드에 스크롤바</string>
+    <string name="wizard_title">버튼 설정</string>
+    <string name="wizard_summary">단계별 안내</string>
+    <string name="wizard_step">%1$d/%2$d단계</string>
+    <string name="wizard_next">다음</string>
+    <string name="wizard_back">뒤로</string>
+    <string name="wizard_no_buttons">없음, 스와이프만</string>
+    <string name="opt_extra_large">아주 크게</string>
+    <string name="wizard_look">모습</string>
+    <string name="look_solid">불투명</string>
+    <string name="look_slightly_see_through">약간 투명</string>
+    <string name="look_see_through">반투명</string>
+    <string name="look_very_see_through">많이 투명</string>
+    <string name="wizard_custom">사용자 지정</string>
     <string name="set_button_labels">버튼 표시</string>
     <string name="labels_words_times">글자와 간격</string>
     <string name="labels_words">글자만</string>
@@ -192,20 +207,16 @@
     <string name="tip_swipe_body">또는 버튼을 탭하세요</string>
     <string name="tip_swipe_left_spoken">왼쪽으로 스와이프: %1$s</string>
     <string name="tip_swipe_right_spoken">오른쪽으로 스와이프: %1$s</string>
-    <string name="tip_undo_title">실수로 평가했나요?</string>
-    <string name="tip_undo_body">↶ 을 탭하여 실행 취소</string>
-    <string name="tip_undo_spoken">아래의 실행 취소 화살표를 탭하면 평가가 취소됩니다</string>
     <string name="tip_back_title">왼쪽 가장자리에서 스와이프하여 뒤로 가기</string>
     <string name="tip_back_body">또는 뒤로 버튼을 누르세요</string>
-    <string name="tip_menu_title">카드를 길게 누르면 메뉴가 열립니다</string>
-    <string name="tip_menu_body">플래그, 표시, 미루기, 일시중단</string>
     <string name="tip_zoom_title">이미지를 탭하여 확대</string>
     <string name="tip_zoom_body">그다음 크라운을 돌려 확대/축소</string>
     <string name="tip_buttons_title">버튼을 원하는 대로 바꾸세요</string>
-    <string name="tip_buttons_body">종류, 순서, 높이, 모두 끄기</string>
+    <string name="tip_buttons_change">%1$s에서 언제든지 바꿀 수 있습니다</string>
     <string name="tip_complication_title">시계 화면에 복습할 카드 표시</string>
     <string name="tip_complication_body">시계 화면 길게 누르기 › 편집 › Wristcards</string>
     <string name="tip_got_it">확인</string>
+    <string name="done">완료</string>
     <string name="set_show_tips">팁 다시 보기</string>
     <string name="tips_reset_done">팁이 다시 표시됩니다</string>
     <!-- Set up on phone -->

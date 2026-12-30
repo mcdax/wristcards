@@ -15,6 +15,12 @@ internal object Gestures {
 
     enum class Left { RATE, REVEAL, NONE }
 
+    /** How far in dp the finger must go for a swipe to the right, which the system takes for its back gesture early on. */
+    const val RIGHT_SWIPE_DP = 50
+
+    /** The same to the left. */
+    const val LEFT_SWIPE_DP = 80
+
     /**
      * Direction of a card gesture so far, or null while undecided. Horizontal only once the movement is
      * clearly horizontal (|dy| < |dx|/2): on the round watch the thumb moves in an arc, and diagonal

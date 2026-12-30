@@ -873,7 +873,6 @@ DECK_TIP = r"^Tap a deck to study"
 SWIPE_TIP = r"^Swipe to grade"
 BACK_TIP = r"^Swipe from the left edge"
 BUTTONS_TIP = r"^Customize these buttons"
-MENU_TIP = r"^Long-press the card"
 COMPLICATION_TIP = r"^Due cards on your watch face"
 EXIT_TOAST = r"^Go back once more to exit"
 
@@ -961,6 +960,45 @@ def tip_tap_stays_on_tip():
         wait_for(r"^Again")
     finally:
         set_tips()
+
+
+def wizard_on_first_deck():
+    # The first deck opened starts the assistant for the buttons, once. Back on its first step closes it and changes nothing.
+    first_step = r"^Step 1 of 6$"
+    try:
+        for leave in ("back", "finish"):
+            set_settings()
+            set_tips(unseen=("wizard",))
+            start()
+            wait_for(r"Geography")
+            absent(first_step, seconds=1)
+            tap(scroll_to(r"^Spanish$"))
+            wait_for(first_step)
+            time.sleep(0.5)  # TIP_GRACE_MS
+            if leave == "back":
+                sh("input keyevent BACK")
+            else:
+                for _ in range(3):
+                    tap(wait_for(r"^Next$"))
+                tap(wait_for(r"^Large$", desc=True))
+                for _ in range(2):
+                    tap(wait_for(r"^Next$"))
+                tap(wait_for(r"^Done$"))
+            absent(r"^Step ", seconds=2)
+            # Still in the deck, and the card takes the tap.
+            sh("input tap 227 180")
+            wait_for(r"^Again")
+            if leave == "back":
+                if "gradeBarHeight" in app_prefs("settings"):
+                    raise Failure("closing the assistant has changed the settings")
+            else:
+                expect_stored('<int name="gradeBarHeight" value="38" />')
+            start("Spanish")
+            wait_for(r".")
+            absent(r"^Step ", seconds=2)
+    finally:
+        set_tips()
+        set_settings()
 
 
 def tips_shown_again():
@@ -1073,7 +1111,7 @@ def expect_nodes_apart(settings):
 def rating_nodes_apart():
     # Screen readers find a button by its rectangle. On the arc of the thinnest bar the rectangles come closest.
     try:
-        expect_nodes_apart('<int name="gradeBarHeight" value="24" />')
+        expect_nodes_apart('<int name="gradeBarHeight" value="20" />')
     finally:
         set_settings()
 
@@ -1085,10 +1123,10 @@ def round_nodes_apart():
     # The same for the round buttons: the smallest are closest together, most of all far from the edge, the largest reach
     # furthest up, and the largest tap area must not make the rectangles grow into each other.
     try:
-        for size, distance in ((32, 0), (60, 0), (32, 24)):
+        for size, distance in ((28, 0), (60, 0), (28, 24)):
             expect_nodes_apart(f'{ROUND_STYLE}<int name="roundButtonSize" value="{size}" />'
                                f'<int name="roundButtonDistance" value="{distance}" />'
-                               '<int name="roundButtonTapExtra" value="24" />')
+                               '<int name="roundButtonTapExtra" value="32" />')
     finally:
         set_settings()
 
@@ -1140,7 +1178,7 @@ def image_above_thin_bar():
         sh(f"chmod 644 /data/local/tmp/flow-collection.anki2; run-as {PKG} sh -c 'rm -f files/collection.anki2-wal"
            f" files/collection.anki2-shm; cp /data/local/tmp/flow-collection.anki2 files/collection.anki2'")
         set_settings('<string name="fontSize">LARGE</string><int name="gradeBarHeight" value="24" />'
-                     '<int name="gradeTapExtra" value="24" />')
+                     '<int name="gradeTapExtra" value="32" />')
         start("Physics")
         wait_for(r"inertia")
         sh("input tap 227 180")
@@ -1215,43 +1253,43 @@ def rating_bar_settings():
         expect_stored('<string name="gradeButtons">GOOD,AGAIN</string>')
         sh("input keyevent BACK")
         tap(scroll_to(r"^Button height$"))
-        wait_for(r"^35 dp$")
+        wait_for(r"^30 dp$")
         tap(wait_for(r"^Higher$", desc=True))
-        wait_for(r"^36 dp$")
+        wait_for(r"^31 dp$")
         for _ in range(2):
             tap(wait_for(r"^Lower$", desc=True))
-        wait_for(r"^34 dp$")
-        expect_stored('name="gradeBarHeight" value="34"')
+        wait_for(r"^29 dp$")
+        expect_stored('name="gradeBarHeight" value="29"')
         sh("input keyevent BACK")
         tap(scroll_to(r"^Tap area$"))
-        wait_for(r"^\+0 dp$")
-        for value in (1, 2):
+        wait_for(r"^\+14 dp$")
+        for value in (15, 16):
             tap(wait_for(r"^Larger$", desc=True))
             wait_for(rf"^\+{value} dp$")
         tap(wait_for(r"^Smaller$", desc=True))
-        wait_for(r"^\+1 dp$")
-        expect_stored('name="gradeTapExtra" value="1"')
+        wait_for(r"^\+15 dp$")
+        expect_stored('name="gradeTapExtra" value="15"')
         sh("input keyevent BACK")
-        set_transparency("gradeBarTransparency")
+        set_transparency("gradeBarTransparency", 10)
     finally:
         set_settings()
 
 
-def set_transparency(key):
-    """From the rating page: 5 % steps, up to 10 % and back to 5 %, stored under `key`."""
+def set_transparency(key, first):
+    """From the rating page: 5 % steps from the default `first`, two up and one back, stored under `key`."""
     tap(scroll_to(r"^Transparency$"))
-    wait_for(r"^0%$")
-    for name, value in (("Larger", 5), ("Larger", 10), ("Smaller", 5)):
+    wait_for(f"^{first}%$")
+    for name, value in (("Larger", first + 5), ("Larger", first + 10), ("Smaller", first + 5)):
         tap(wait_for(f"^{name}$", desc=True))
         wait_for(f"^{value}%$")
-    expect_stored(f'name="{key}" value="5"')
+    expect_stored(f'name="{key}" value="{first + 5}"')
 
 
 def round_button_settings():
     # The style page changes the buttons below at once, each value has its page, and the bar's height survives.
     above_buttons = (0.2, 0.62)
     try:
-        set_settings('<int name="gradeBarHeight" value="30" />', note_seconds=5)
+        set_settings('<int name="gradeBarHeight" value="33" />', note_seconds=5)
         open_settings(r"^Rating$")
         # The fade belongs to the bar: its page goes with it, and the value stays.
         tap(scroll_to(r"^Fade inwards$"))
@@ -1300,7 +1338,7 @@ def round_button_settings():
                 wait_for(rf"^{unit}{value} dp$")
             expect_stored(f'name="{key}" value="{first - 1}"')
             sh("input keyevent BACK")
-        set_transparency("roundButtonTransparency")
+        set_transparency("roundButtonTransparency", 0)
         # Back to the bar, from a fresh start: it has the height it had, and the round buttons keep their values.
         open_settings(r"^Rating$")
         tap(scroll_to(r"^Button style$"))
@@ -1308,9 +1346,9 @@ def round_button_settings():
         expect_stored('<string name="gradeStyle">BAR</string>')
         sh("input keyevent BACK")
         tap(scroll_to(r"^Button height$"))
-        wait_for(r"^30 dp$")
+        wait_for(r"^33 dp$")
         for key, value in (("roundButtonSize", 39), ("roundButtonDistance", 3), ("roundButtonTapExtra", 3),
-                           ("gradeBarTransparency", 0), ("roundButtonTransparency", 5)):
+                           ("gradeBarTransparency", 10), ("roundButtonTransparency", 5)):
             expect_stored(f'name="{key}" value="{value}"')
     finally:
         set_settings()
@@ -1534,20 +1572,77 @@ def bury_and_suspend():
         set_settings()
 
 
-def menu_tip_opens_menu():
-    # The tip asks for a long press: one on the tip itself closes it and opens the menu.
+def button_wizard():
+    # Every step with a choice; stored only at the end, and back (button or key) goes one step back. The arrows are called what they lead to.
+    def next_step(shows):
+        tap(wait_for(r"^Next$"))
+        wait_for(shows)
+
+    def choose(option):
+        tap(wait_for(f"^{option}$", desc=True))
+        wait_for(f"^{option}$")
+
     try:
-        question = french()
-        set_tips(unseen=("menu",))
-        start("French")
-        tip_up(MENU_TIP)
+        set_settings()
+        open_settings(r"^Rating$")
+        tap(wait_for(r"^Set up buttons$"))
+        wait_for(r"^Step 1 of 6$")
+        next_step(r"^Step 2 of 6$")
+        choose("None, swipe only")
+        wait_for(r"^Step 2 of 2$")
+        absent(r"^Good, ", seconds=1)
+        choose(r"Again\s· Good")
+        wait_for(r"^Good, ")
+        next_step(r"^Step 3 of 6$")
+        for back in (lambda: sh("input keyevent BACK"), lambda: tap(wait_for(r"^Back$"))):
+            back()
+            wait_for(r"^Step 2 of 6$")
+            next_step(r"^Step 3 of 6$")
+        choose("Words only")
+        choose("Times only")
+        next_step(r"^Step 4 of 6$")
+        choose("Small")
+        choose("Extra small")
+        next_step(r"^Step 5 of 6$")
+        choose("See-through")
+        next_step(r"^Step 6 of 6$")
+        choose("Large")
+        tap(wait_for(r"^Done$"))
+        wait_for(r"^Set up buttons$")
+        for stored in ('<string name="gradeButtons">AGAIN,GOOD</string>', '<int name="gradeBarHeight" value="20" />',
+                       '<int name="gradeTapExtra" value="32" />', '<int name="gradeBarTransparency" value="40" />',
+                       '<boolean name="showButtonLabels" value="false" />'):
+            expect_stored(stored)
+    finally:
+        set_settings()
+
+
+def undo_from_menu():
+    # The pill is gone after a second; the card menu still has undo, also with the next answer on screen, once.
+    try:
+        before, _ = device_revlog()
+        question = french(note_seconds=1)
         long_press()
         wait_for(r"^Suspend$", timeout=5)
+        absent(r"^Undo$", seconds=1, desc=True)
         sh("input keyevent BACK")
         wait_for(f"^{question}$", timeout=5)
-        absent(MENU_TIP, seconds=1)
+        sh("input tap 227 180")
+        tap(wait_for(r"^Good"))
+        absent(f"^{question}$", seconds=3)
+        absent(r"^Undo$", seconds=1, desc=True)
+        sh("input tap 227 180")
+        wait_for(r"^Again")
+        long_press()
+        tap(wait_for(r"^Undo$", timeout=5, desc=True))
+        # The rated card comes back on its answer side.
+        wait_for({"the cat": "^le chat$", "good morning": "^bonjour$", "the book": "^le livre$"}[question], timeout=5)
+        wait_for(r"^Again", timeout=5)
+        long_press()
+        wait_for(r"^Suspend$", timeout=5)
+        absent(r"^Undo$", seconds=1, desc=True)
+        expect_reviews(before, "after undo from the card menu")  # stops the app
     finally:
-        set_tips()
         set_settings()
 
 
@@ -1584,7 +1679,7 @@ def back_after_second_start():
 
 
 def skip_all_tips():
-    # "Skip all tips" on the first tip: no tip anywhere, also after a restart.
+    # "Skip all tips" on the first tip: no tip anywhere, also after a restart. The button assistant is no tip: it comes once.
     try:
         set_tips(None)
         start()
@@ -1595,8 +1690,13 @@ def skip_all_tips():
         wait_for(r"Geography")
         absent(DECK_TIP, seconds=1)
         start("Spanish")
+        wait_for(r"^Step 1 of 6$")
+        time.sleep(0.5)  # TIP_GRACE_MS
+        sh("input keyevent BACK")
+        absent(f"{BACK_TIP}|^Step ", seconds=2)
+        start("Spanish")
         wait_for(r".")
-        absent(BACK_TIP, seconds=2)
+        absent(f"{BACK_TIP}|^Step ", seconds=2)
         sh("input tap 227 180")
         wait_for(r"^Again")
         absent(SWIPE_TIP, seconds=2)
@@ -1746,6 +1846,8 @@ class SystemRotation:
                 raise Failure(f"display rotation is {state[0] * 90}°, was {self.rotation * 90}° before the step; {state[1]};"
                               f" accelerometer {self.measured()}, before the step {self.acceleration}")
             time.sleep(1)
+            # Wear OS 3 and 4 can take this tilt, too, for a wrist moving away; asleep, the display does not turn.
+            sh("input keyevent WAKEUP")
 
 
 marks = 0
@@ -2232,8 +2334,8 @@ def orientation_auto_rotate():
         upright, on_its_side = system.UPRIGHT, system.ON_ITS_SIDE
         system.set(auto_rotate=True, user_rotation=0)
         system.tilt(upright)
-        if SDK == 30:
-            # Wear OS 3 can take this first tilt for a wrist moving away (GESTURE UNGAZE) and put the
+        if SDK <= 33:
+            # Wear OS 3 and 4 can take this first tilt for a wrist moving away (GESTURE UNGAZE) and put the
             # watch to sleep. Let the switch to the charging screen finish before waking it for the test.
             time.sleep(2)
             sh("input keyevent WAKEUP")
@@ -2338,6 +2440,7 @@ step("phone setup: the code leads to a setup page that answers", with_relay(phon
 step("phone setup: on the same Wi-Fi the watch takes the message itself", with_relay(phone_setup_on_wifi))
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
+step("the first deck opened starts the assistant for the buttons, once", wizard_on_first_deck)
 step("\"Show tips again\" brings the tips back", tips_shown_again)
 step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)
@@ -2351,9 +2454,11 @@ step("rating buttons and their height are changed in the settings", rating_bar_s
 step("the style and the values of the round buttons are changed in the settings", round_button_settings)
 step("a long press opens the card menu and does nothing else", card_menu_only_opens)
 step("flag and mark are saved, the card stays where it is", flag_and_mark)
+# Before the steps that take cards out of the French deck: it needs a next card after the rating.
+step("undo is in the card menu once the pill is gone", undo_from_menu)
 step("undo goes when a flag or mark was set after the rating", undo_only_what_it_names)
 step("bury and suspend take the card out, undo brings it back", bury_and_suspend)
-step("a long press on the menu tip opens the card menu", menu_tip_opens_menu)
+step("the assistant sets up the buttons step by step", button_wizard)
 step("a tap on the ringed deck closes the tip and opens the deck", tip_ring_tap_opens_deck)
 step("back on a tip closes it; only the back tip goes back", back_on_tips)
 step("opened from the app list and the watch face, back leaves the app at once", back_after_second_start)

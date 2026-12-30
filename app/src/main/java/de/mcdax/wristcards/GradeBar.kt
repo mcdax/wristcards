@@ -521,35 +521,80 @@ internal fun gradeBarClearance(spec: GradeSpec): Dp = gradeDisplay().let { spec.
 internal fun rememberPressedGrade(): MutableState<Int?> = remember { mutableStateOf(null) }
 
 /**
- * Taps on the rating buttons, for the container of everything they lie on. Touches are left alone until a tap is
- * complete: scrolling and swiping that start on them still reach the card. On the buttons as drawn the container looks
- * at them before the content does, so a tap never reaches an image or a link behind them. In the invisible room
- * around them, it looks after the content: an image, a sound or a link there takes its own taps, and only a tap nobody
- * took counts for the button. [onTap] gets the button's position.
+ * A touch that began on button [index] of [bar], at [down]. It stays a tap for as long as the finger is on that button or
+ * in the room around it, however much it moves there. Once it has left, it is none any more, also not for the button it
+ * went to.
  */
-internal fun Modifier.gradeBarTaps(spec: GradeSpec, enabled: Boolean, pressed: MutableState<Int?>, onTap: (Int) -> Unit): Modifier = composed {
+internal class GradeTouch(private val bar: GradeGeometry, val index: Int, private val down: Offset, density: Density, private val slop: Float) {
+    private val left = Gestures.LEFT_SWIPE_DP * density.density
+    private val right = Gestures.RIGHT_SWIPE_DP * density.density
+
+    /** Whether the touch is still a tap with the finger [moved] from where it went down. */
+    fun staysOn(moved: Offset): Boolean {
+        // On a wide button a swipe fits in.
+        if (moved.x < -left || moved.x > right) return false
+        val at = down + moved
+        val over = bar.hit(at.x, at.y)
+        // A tap at the very edge may slip out a little, but not onto the next button.
+        return over == index || over == null && moved.getDistance() <= slop
+    }
+}
+
+/**
+ * Taps on the rating buttons, for the container of everything they lie on; see [GradeTouch] for what is a tap. Touches
+ * are left alone until a tap is complete: scrolling and swiping that start on them still reach the card. On the buttons
+ * as drawn the container looks at them before the content does, so a tap never reaches an image or a link behind them. In
+ * the invisible room around them, it looks after the content: an image, a sound or a link there takes its own taps,
+ * content that [scrolls] keeps doing so, and only a tap nobody took counts for the button. [onTap] gets the button's
+ * position. [onInterrupted]: the system took the touch while it was still a tap, as it does with every movement to the
+ * right for its back gesture.
+ */
+internal fun Modifier.gradeBarTaps(
+    spec: GradeSpec,
+    enabled: Boolean,
+    pressed: MutableState<Int?>,
+    scrolls: () -> Boolean = { false },
+    onInterrupted: (GradeTouch) -> Unit = {},
+    onTap: (Int) -> Unit,
+): Modifier = composed {
     val latestTap = rememberUpdatedState(onTap)
+    val latestInterrupted = rememberUpdatedState(onInterrupted)
+    val latestScrolls = rememberUpdatedState(scrolls)
     if (!enabled || spec.count == 0) return@composed this
     pointerInput(spec) {
+        val slop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val bar = gradeBarGeometry(spec, size.width.toFloat(), size.height.toFloat())
             val index = bar.hit(down.position.x, down.position.y) ?: return@awaitEachGesture
-            val pass = if (bar.drawnAt(down.position.x, down.position.y)) PointerEventPass.Initial else PointerEventPass.Final
-            if (pass == PointerEventPass.Final) {
+            val touch = GradeTouch(bar, index, down.position, this, slop)
+            val drawn = bar.drawnAt(down.position.x, down.position.y)
+            if (!drawn) {
                 // The same touch once more, after the content has seen it.
-                val seen = awaitPointerEvent(pass).changes.firstOrNull { it.id == down.id }
+                val seen = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
                 if (seen == null || seen.isConsumed) return@awaitEachGesture
             }
             pressed.value = index
             try {
                 while (true) {
-                    val event = awaitPointerEvent(pass)
-                    // A second finger, or the finger moved on: not a tap. A consumed change is a cancelled gesture, or
-                    // one the content has taken.
+                    val first = awaitPointerEvent(PointerEventPass.Initial)
+                    // Nobody has seen the event yet: consumed already means that the gesture was cancelled.
+                    if (first.changes.any { it.id == down.id && it.isConsumed }) {
+                        latestInterrupted.value(touch)
+                        break
+                    }
+                    val event = if (drawn) first else awaitPointerEvent(PointerEventPass.Final)
                     val change = event.changes.singleOrNull { it.id == down.id } ?: break
-                    if (event.changes.size > 1 || change.isConsumed) break
-                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                    // A second finger is no tap.
+                    if (event.changes.size > 1) break
+                    val moved = change.position - down.position
+                    if (!touch.staysOn(moved)) break
+                    // Taken by the content: a tap or a long press on it, or its text scrolls along. Text that fits on
+                    // the display takes the movement as well, but does nothing with it.
+                    if (change.isConsumed) {
+                        val sideways = Gestures.axis(moved.x, moved.y, slop) == Gestures.Axis.HORIZONTAL
+                        if (moved.getDistance() <= slop || !sideways && latestScrolls.value()) break
+                    }
                     if (!change.pressed) {
                         change.consume()
                         latestTap.value(index)
@@ -569,8 +614,8 @@ internal fun Modifier.gradeBarTaps(spec: GradeSpec, enabled: Boolean, pressed: M
  * Only draws and describes the buttons to screen readers; touches are taken by [gradeBarTaps] on the container.
  * [intervals] are in Anki's order (index = [Grade.ordinal]). [onRate] null: a preview. [showTapExtra] also draws the
  * otherwise invisible room around the buttons that takes taps (for its setting). [transparency] in percent fades the
- * buttons and their words alike, down to invisible; taps and screen readers still find them. The words then have an
- * outline against the card's text behind them, as on a bar that fades inwards.
+ * buttons and their words alike, down to invisible; taps and screen readers still find them. On a bar that fades
+ * inwards the words have an outline in their button's colour against the card's text behind them.
  */
 @Composable
 internal fun GradeBar(
@@ -679,9 +724,8 @@ internal fun GradeBar(
             }
             // One layer for areas and words, so that both fade alike.
             val layer = if (transparency > 0) Paint().apply { alpha = 1f - transparency / 100f } else null
-            val halo = if (transparency > 0 || mask != null) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
-            // In the button's own colour on a fading bar, where the background's would stand out as a dark patch.
-            val haloColors = buttons.indices.map { if (mask != null) colors[it] else scheme.background }
+            // In the button's own colour: the background's would stand out as a dark patch.
+            val halo = if (mask != null) Stroke(4.dp.toPx(), join = StrokeJoin.Round) else null
             onDrawBehind {
                 extraPaths.forEachIndexed { i, path ->
                     val hue = hues[buttons[i].ordinal]
@@ -696,7 +740,7 @@ internal fun GradeBar(
                         if (pressed.value == i && layer == null) drawPath(path, hues[buttons[i].ordinal].copy(alpha = 0.2f))
                     }
                     // All outlines first, so that none of them cuts into a neighbouring line.
-                    if (halo != null) texts.forEach { rotate(it.turn, it.pivot) { drawText(it.layout, haloColors[it.button], it.topLeft, drawStyle = halo) } }
+                    if (halo != null) texts.forEach { rotate(it.turn, it.pivot) { drawText(it.layout, colors[it.button], it.topLeft, drawStyle = halo) } }
                     // Fill has to be named: a layout keeps the style it was last drawn with.
                     texts.forEach { rotate(it.turn, it.pivot) { drawText(it.layout, topLeft = it.topLeft, drawStyle = Fill) } }
                     if (layer != null) canvas.restore()

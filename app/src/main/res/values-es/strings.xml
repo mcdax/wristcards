@@ -79,6 +79,7 @@
     <string name="buttons_position">Posición %1$d</string>
     <string name="buttons_all_off">Desactivar todos</string>
     <string name="cannot_rate">Así no puedes valorar: no hay botones y ni deslizar ni el doble toque valoran.</string>
+    <string name="set_show_time">Mostrar la hora arriba</string>
     <string name="set_keep_screen_on">Mantener pantalla activa</string>
     <string name="set_lock_orientation">Bloquear orientación</string>
     <string name="set_hide_status_bar">Ocultar barra de estado</string>
@@ -101,6 +102,7 @@
         <item quantity="many">%1$d de mazos</item>
         <item quantity="other">%1$d mazos</item>
     </plurals>
+    <string name="opt_extra_small">Muy pequeño</string>
     <string name="opt_small">Pequeño</string>
     <string name="opt_normal">Normal</string>
     <string name="opt_large">Grande</string>
@@ -169,6 +171,19 @@
     <string name="page_sync_summary">Cuenta, multimedia, datos</string>
     <string name="page_decks_summary">Leyenda, mazos vacíos, salir</string>
     <string name="set_scrollbar">Barra en tarjetas largas</string>
+    <string name="wizard_title">Configurar botones</string>
+    <string name="wizard_summary">Paso a paso</string>
+    <string name="wizard_step">Paso %1$d de %2$d</string>
+    <string name="wizard_next">Siguiente</string>
+    <string name="wizard_back">Atrás</string>
+    <string name="wizard_no_buttons">Ninguno, solo deslizar</string>
+    <string name="opt_extra_large">Muy grande</string>
+    <string name="wizard_look">Aspecto</string>
+    <string name="look_solid">Opaco</string>
+    <string name="look_slightly_see_through">Ligeramente translúcido</string>
+    <string name="look_see_through">Translúcido</string>
+    <string name="look_very_see_through">Muy translúcido</string>
+    <string name="wizard_custom">Personalizado</string>
     <string name="set_button_labels">Texto de los botones</string>
     <string name="labels_words_times">Palabras y tiempos</string>
     <string name="labels_words">Solo palabras</string>
@@ -197,20 +212,16 @@
     <string name="tip_swipe_body">o toca un botón</string>
     <string name="tip_swipe_left_spoken">Desliza a la izquierda: %1$s</string>
     <string name="tip_swipe_right_spoken">Desliza a la derecha: %1$s</string>
-    <string name="tip_undo_title">¿Calificado por error?</string>
-    <string name="tip_undo_body">Toca ↶ para deshacer</string>
-    <string name="tip_undo_spoken">Toca la flecha de deshacer abajo para anular la calificación</string>
     <string name="tip_back_title">Desliza desde el borde izquierdo para volver</string>
     <string name="tip_back_body">o pulsa el botón de retroceso</string>
-    <string name="tip_menu_title">Mantén pulsada la tarjeta para ver más</string>
-    <string name="tip_menu_body">Marcador, marcar, enterrar o suspender</string>
     <string name="tip_zoom_title">Toca la imagen para ampliarla</string>
     <string name="tip_zoom_body">luego gira la corona para hacer zoom</string>
     <string name="tip_buttons_title">Personaliza estos botones</string>
-    <string name="tip_buttons_body">Cuáles, orden, altura o ninguno</string>
+    <string name="tip_buttons_change">Puedes cambiarlo cuando quieras en %1$s</string>
     <string name="tip_complication_title">Tarjetas pendientes en tu esfera</string>
     <string name="tip_complication_body">Mantén pulsada la esfera › Editar › Wristcards</string>
     <string name="tip_got_it">Entendido</string>
+    <string name="done">Listo</string>
     <string name="set_show_tips">Volver a mostrar consejos</string>
     <string name="tips_reset_done">Los consejos se mostrarán de nuevo</string>
     <!-- Set up on phone -->

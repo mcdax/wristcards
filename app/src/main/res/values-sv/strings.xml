@@ -79,6 +79,7 @@
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">Alla av</string>
     <string name="cannot_rate">Så här kan du inte betygsätta: det finns inga knappar, och varken svep eller dubbeltryck betygsätter.</string>
+    <string name="set_show_time">Visa tiden överst</string>
     <string name="set_keep_screen_on">Behåll skärmen tänd</string>
     <string name="set_lock_orientation">Lås orientering</string>
     <string name="set_hide_status_bar">Dölj statusfältet</string>
@@ -100,6 +101,7 @@
         <item quantity="one">%1$d kortlek</item>
         <item quantity="other">%1$d kortlekar</item>
     </plurals>
+    <string name="opt_extra_small">Extra liten</string>
     <string name="opt_small">Liten</string>
     <string name="opt_normal">Normal</string>
     <string name="opt_large">Stor</string>
@@ -167,6 +169,19 @@
     <string name="page_sync_summary">Konto, media, mobil</string>
     <string name="page_decks_summary">Förklaring, tomma lekar, avsluta</string>
     <string name="set_scrollbar">Rullningslist på långa kort</string>
+    <string name="wizard_title">Ställ in knapparna</string>
+    <string name="wizard_summary">Steg för steg</string>
+    <string name="wizard_step">Steg %1$d av %2$d</string>
+    <string name="wizard_next">Nästa</string>
+    <string name="wizard_back">Tillbaka</string>
+    <string name="wizard_no_buttons">Inga, bara svep</string>
+    <string name="opt_extra_large">Extra stor</string>
+    <string name="wizard_look">Utseende</string>
+    <string name="look_solid">Täckande</string>
+    <string name="look_slightly_see_through">Lite genomskinliga</string>
+    <string name="look_see_through">Genomskinliga</string>
+    <string name="look_very_see_through">Mycket genomskinliga</string>
+    <string name="wizard_custom">Eget</string>
     <string name="set_button_labels">Text på knapparna</string>
     <string name="labels_words_times">Ord och tider</string>
     <string name="labels_words">Bara ord</string>
@@ -195,20 +210,16 @@
     <string name="tip_swipe_body">eller tryck på en knapp</string>
     <string name="tip_swipe_left_spoken">Svep åt vänster: %1$s</string>
     <string name="tip_swipe_right_spoken">Svep åt höger: %1$s</string>
-    <string name="tip_undo_title">Betygsatt av misstag?</string>
-    <string name="tip_undo_body">Tryck på ↶ för att ångra</string>
-    <string name="tip_undo_spoken">Tryck på ångra-pilen längst ned för att ta tillbaka betyget</string>
     <string name="tip_back_title">Svep från vänstra kanten för att gå tillbaka</string>
     <string name="tip_back_body">eller tryck på bakåtknappen</string>
-    <string name="tip_menu_title">Tryck länge på kortet för mer</string>
-    <string name="tip_menu_body">Flagga, markera, dölj eller lås</string>
     <string name="tip_zoom_title">Tryck på bilden för att förstora</string>
     <string name="tip_zoom_body">vrid sedan kronan för att zooma</string>
     <string name="tip_buttons_title">Anpassa knapparna</string>
-    <string name="tip_buttons_body">Vilka, ordning, höjd eller inga</string>
+    <string name="tip_buttons_change">Du kan ändra detta när som helst under %1$s</string>
     <string name="tip_complication_title">Kort att repetera på urtavlan</string>
     <string name="tip_complication_body">Tryck länge på urtavlan › Redigera › Wristcards</string>
     <string name="tip_got_it">Uppfattat</string>
+    <string name="done">Klar</string>
     <string name="set_show_tips">Visa tips igen</string>
     <string name="tips_reset_done">Tipsen visas igen</string>
     <!-- Set up on phone -->

@@ -26,9 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,7 +53,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -75,7 +71,6 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -88,20 +83,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
-import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -115,10 +104,13 @@ import kotlin.math.sin
 internal const val HINT_PREFS = "ui_hints"
 
 /** Touches starting this soon after a tip appears are swallowed without closing it (see TipOverlay). */
-private const val TIP_GRACE_MS = 400L
+internal const val TIP_GRACE_MS = 400L
 
 /** Height of a tip's button (its touch target plus the gap to the text). */
 private val TIP_BUTTON_HEIGHT = 44.dp
+
+/** Between a tip's text and the target below it. */
+private val TIP_GAP_ABOVE = 10.dp
 
 /** How long a chosen tip may wait for its target before the screen drops it (unseen). */
 internal const val TIP_LOST_MS = 600L
@@ -173,8 +165,6 @@ internal class TipStore private constructor(context: Context) {
 /** Names of the parts of a screen a tip points at ([tipTarget]). */
 internal object TipTargetKeys {
     const val DECK = "deck"
-    const val UNDO = "undo"
-    const val UNDO_NOTE = "undo_note"
     const val IMAGE = "image"
 }
 
@@ -269,8 +259,8 @@ private fun fitAspect(box: Rect, aspect: Float): Rect {
 internal class TipGeometry(val ring: Rect?, val text: Rect?, val anchor: Rect?, val round: Boolean, val phase: Float)
 
 /**
- * A tip to show: what it points at, its text and drawing. [highlight] is ringed, [sharp] kept sharp and undimmed
- * (both target keys, see [tipTarget]); the tip waits until they are laid out. [anchor] reserves an area of the
+ * A tip to show: what it points at, its text and drawing. [highlight] (a target key, see
+ * [tipTarget]) is ringed and kept sharp and undimmed; the tip waits until it is laid out. [anchor] reserves an area of the
  * screen (fractions of its height, top to bottom) for the [decoration] when there is no target. [cutout]: a shape
  * of the screen that stays sharp instead of a target. [onBack] null: the screen routes back itself (study view, see
  * ReviewScreen).
@@ -278,17 +268,15 @@ internal class TipGeometry(val ring: Rect?, val text: Rect?, val anchor: Rect?, 
 internal class TipFrame(
     val tip: Tip,
     val highlight: String? = null,
-    val sharp: String? = highlight,
     val corner: Dp = 16.dp,
     val strongDim: Boolean = false,
-    val gapAbove: Dp = 10.dp,
+    /** The tip is not about the card: it is hidden, or what the blur leaves of it looks like a smudge behind the text. */
+    val hideCard: Boolean = false,
     val anchor: ClosedFloatingPointRange<Float>? = null,
     val cutout: (androidx.compose.ui.unit.Density.(Size) -> Path)? = null,
     val onDismiss: () -> Unit,
     val onBack: (() -> Unit)? = onDismiss,
     val action: TipAction? = null,
-    /** What a long press anywhere on the tip does besides closing it. */
-    val onLongPress: () -> Unit = {},
     val decoration: DrawScope.(TipGeometry) -> Unit = {},
     val texts: @Composable ColumnScope.(phase: () -> Float) -> Unit,
 )
@@ -308,8 +296,7 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val origin = host?.takeIf { it.isAttached }?.localToRoot(Offset.Zero) ?: Offset.Zero
     val ringTarget = frame?.highlight?.let { targets[it] }
-    val sharpTarget = frame?.sharp?.let { targets[it] }
-    val showing = frame != null && (frame.highlight == null || ringTarget != null) && (frame.sharp == null || sharpTarget != null)
+    val showing = frame != null && (frame.highlight == null || ringTarget != null)
     // The screen routes its gestures and the crown by this, not by the tip it chose: a chosen tip waits for its
     // target and is not there until then.
     val latestOnShowing by androidx.compose.runtime.rememberUpdatedState(onShowing)
@@ -325,7 +312,7 @@ internal fun TipHost(targets: TipTargets, frame: TipFrame?, onShowing: (Boolean)
         // the target is smaller (tipLayout).
         var needed by remember(frame?.tip) { androidx.compose.runtime.mutableFloatStateOf(0f) }
         val layout = if (showing && frame != null) {
-            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), sharpTarget?.bounds?.translate(-origin), round, density, needed)
+            tipLayout(frame, area, ringTarget?.bounds?.translate(-origin), round, density, needed)
         } else null
         val sharp = layout?.let { l -> l.hole?.let { roundRectPath(it, corner) } ?: frame?.cutout?.invoke(density, area) }
         Box(
@@ -380,7 +367,6 @@ private fun tipLayout(
     frame: TipFrame,
     area: Size,
     ring: Rect?,
-    sharp: Rect?,
     round: Boolean,
     density: androidx.compose.ui.unit.Density,
     needed: Float,
@@ -396,21 +382,21 @@ private fun tipLayout(
         val edgeTop = if (round) height * 0.13f else 12.dp.toPx()
         val edgeBottom = if (round) height * 0.10f else 12.dp.toPx()
         val gap = 6.dp.toPx()
-        val pointed = if (ring != null && ringRect == null) null else (ringRect ?: sharp)
-        val (top, bottom) = Tips.textArea(pointed ?: anchor, edgeTop, height - edgeBottom, gap, frame.gapAbove.toPx())
+        val (top, bottom) = Tips.textArea(ringRect ?: anchor, edgeTop, height - edgeBottom, gap, TIP_GAP_ABOVE.toPx())
         // What the text and button need (measured; before the first measurement two lines and the button).
         val button = if (frame.action != null) TIP_BUTTON_HEIGHT.toPx() else 0f
         val need = if (needed > 0f) needed else 34.dp.toPx() + button
-        if (pointed != null && bottom - top < need) {
+        if (ringRect != null && bottom - top < need) {
             // No ring: nothing shows where the target is, so a tap only closes the tip (no hit).
             val (allTop, allBottom) = Tips.textArea(anchor, edgeTop, height - edgeBottom, gap)
             return TipLayout(null, null, null, anchor, allTop, allBottom)
         }
-        TipLayout(if (pointed == null) null else ringRect, if (pointed == null) null else sharp, ring, anchor, top, bottom)
+        TipLayout(ringRect, if (ringRect == null) null else ring, ring, anchor, top, bottom)
     }
 
 @Composable
 private fun TipOverlay(frame: TipFrame, layout: TipLayout, sharp: Path?, onTarget: (long: Boolean) -> Unit, onNeeded: (Float) -> Unit) {
+    HideClock()
     val c = LocalAnkiColors.current
     val density = LocalDensity.current
     val config = LocalConfiguration.current
@@ -419,6 +405,7 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, sharp: Path?, onTarge
     val cornerPx = with(density) { frame.corner.toPx() }
     // Android 11 has no blur behind the tip: a darker scrim keeps the text readable there.
     val dim = when {
+        frame.hideCard -> 1f
         frame.strongDim -> 0.84f
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> 0.62f
         else -> 0.82f
@@ -471,9 +458,7 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, sharp: Path?, onTarge
                     },
                     onLongPress = { at ->
                         if (latestHit?.contains(at) == true) latestTarget(true)
-                        val shown = latestFrame
-                        shown.onDismiss()
-                        shown.onLongPress()
+                        latestFrame.onDismiss()
                     },
                 )
             }
@@ -763,68 +748,7 @@ private fun SwipeArrows(left: Pair<String, Color>?, right: Pair<String, Color>?,
     }
 }
 
-/** Tip 3, after a rating: the rated note kept sharp, its undo ringed, a dashed arrow from the text to it. */
-@Composable
-internal fun undoTip(onDismiss: () -> Unit): TipFrame {
-    val c = LocalAnkiColors.current
-    val body = stringResource(R.string.tip_undo_body)
-    val spoken = stringResource(R.string.tip_undo_spoken)
-    val icon = painterResource(R.drawable.ic_undo)
-    return TipFrame(
-        tip = Tip.UNDO,
-        highlight = TipTargetKeys.UNDO,
-        sharp = TipTargetKeys.UNDO_NOTE,
-        corner = 16.dp,
-        gapAbove = 34.dp,
-        onDismiss = onDismiss,
-        onBack = null,
-        decoration = deco@{ g ->
-            val ring = g.ring ?: return@deco
-            val text = g.text ?: return@deco
-            if (text.bottom > ring.top) return@deco
-            val end = Offset(ring.center.x, ring.top - 5.dp.toPx())
-            val start = Offset(ring.center.x, text.bottom + 4.dp.toPx())
-            if (end.y - start.y < 12.dp.toPx()) return@deco
-            val headLength = 7.dp.toPx()
-            val path = Path().apply {
-                moveTo(start.x - 22.dp.toPx(), start.y)
-                cubicTo(end.x - 2.dp.toPx(), start.y, end.x, start.y, end.x, end.y - headLength)
-            }
-            drawPath(path, c.accent, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
-                cap = StrokeCap.Round))
-            drawPath(Path().apply {
-                moveTo(end.x, end.y)
-                lineTo(end.x - 4.5.dp.toPx(), end.y - headLength)
-                lineTo(end.x + 4.5.dp.toPx(), end.y - headLength)
-                close()
-            }, c.accent)
-        },
-        texts = {
-            TipTitle(stringResource(R.string.tip_undo_title))
-            // The undo arrow as the icon on the note, not as a glyph a screen reader would read out cryptically.
-            val parts = body.split('↶', limit = 2)
-            val text = buildAnnotatedString {
-                append(parts[0])
-                if (parts.size == 2) {
-                    appendInlineContent("undo", "↶")
-                    append(parts[1])
-                }
-            }
-            BasicText(
-                text,
-                style = TextStyle(color = Color(0xFFC4C4C4), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center),
-                inlineContent = mapOf(
-                    "undo" to InlineTextContent(Placeholder(1.2.em, 1.2.em, PlaceholderVerticalAlign.TextCenter)) {
-                        Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.fillMaxSize())
-                    },
-                ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = tipSide()).clearAndSetSemantics { contentDescription = spoken },
-            )
-        },
-    )
-}
-
-/** Tip 4, first study session: swipe in from the left edge, or the back button. */
+/** Tip 3, first study session: swipe in from the left edge, or the back button. */
 @Composable
 internal fun backTip(onDismiss: () -> Unit): TipFrame {
     val c = LocalAnkiColors.current
@@ -871,21 +795,6 @@ internal fun backTip(onDismiss: () -> Unit): TipFrame {
     )
 }
 
-/** Tip 8, question side: a finger resting on the card. Doing it right there closes the tip and opens the menu. */
-@Composable
-internal fun menuTip(onDismiss: () -> Unit, onOpenMenu: () -> Unit) = TipFrame(
-    tip = Tip.MENU,
-    anchor = 0.16f..0.42f,
-    onDismiss = onDismiss,
-    onBack = null,
-    onLongPress = onOpenMenu,
-    decoration = deco@{ g -> g.anchor?.let { drawTouch(it.center, g.phase, rings = 2) } },
-    texts = {
-        TipTitle(stringResource(R.string.tip_menu_title))
-        TipLine(stringResource(R.string.tip_menu_body))
-    },
-)
-
 /** Left edge of a round display at height [y]. */
 private fun edgeX(y: Float, width: Float, height: Float): Float {
     val r = minOf(width, height) / 2
@@ -893,7 +802,7 @@ private fun edgeX(y: Float, width: Float, height: Float): Float {
     return width / 2 - kotlin.math.sqrt(r * r - dy * dy)
 }
 
-/** Tip 5, an answer with a zoomable image: the image ringed, a finger on it, the crown turning. */
+/** Tip 4, an answer with a zoomable image: the image ringed, a finger on it, the crown turning. */
 @Composable
 internal fun zoomTip(onDismiss: () -> Unit): TipFrame {
     val c = LocalAnkiColors.current
@@ -926,7 +835,7 @@ internal fun zoomTip(onDismiss: () -> Unit): TipFrame {
     )
 }
 
-/** Tip 6, Wear OS deck list after a sync: the due count as a complication would show it. */
+/** Tip 5, Wear OS deck list after a sync: the due count as a complication would show it. */
 @Composable
 internal fun complicationTip(due: Int, onDismiss: () -> Unit): TipFrame {
     val c = LocalAnkiColors.current
@@ -953,21 +862,20 @@ internal fun complicationTip(due: Int, onDismiss: () -> Unit): TipFrame {
     )
 }
 
-/** Tip 7, answer side: the rating buttons of [spec] stay sharp, with where to set them up above them. */
+/** Tip 6, answer side: the rating buttons of [spec] stay sharp, with where to set them up above them. */
 @Composable
 internal fun buttonsTip(spec: GradeSpec, onDismiss: () -> Unit): TipFrame {
     val where = stringResource(R.string.tip_settings_path, stringResource(R.string.settings), stringResource(R.string.page_rating))
     return TipFrame(
         tip = Tip.BUTTONS,
+        hideCard = true,
         anchor = (1f - gradeBarClearance(spec).value / LocalConfiguration.current.screenHeightDp)..1f,
         cutout = { size -> gradeBarGeometry(spec, size.width, size.height).outline() },
         onDismiss = onDismiss,
         onBack = null,
         texts = {
             TipTitle(stringResource(R.string.tip_buttons_title))
-            // Where before what: with a large font on a small display the last line may have to be scrolled to.
-            TipLine(where)
-            TipLine(stringResource(R.string.tip_buttons_body), small = true)
+            TipLine(stringResource(R.string.tip_buttons_change, where))
         },
     )
 }

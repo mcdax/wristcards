@@ -3,6 +3,7 @@ package de.mcdax.wristcards
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.roundToIntRect
 import org.junit.Assert.assertEquals
@@ -20,9 +21,9 @@ import kotlin.math.sqrt
 class GradeBarTest {
     private val roundSizes = listOf(192f, 227f, 260f)
     private val flatSizes = listOf(180f to 180f, 201f to 238f, 227f to 227f)
-    private val heights = listOf(24, 35, 46)
+    private val heights = listOf(20, 24, AppSettings().gradeBarHeight, 35, 46)
 
-    private val extras = listOf(0, 1, 12, 24)
+    private val extras = listOf(0, 1, 12, GRADE_TAP_EXTRAS.last)
 
     private fun bar(width: Float, height: Float, round: Boolean, count: Int, thickness: Int, extra: Int = 0) =
         GradeBarGeometry(width, height, round, count, thickness.toFloat(), extra.toFloat(), GRADE_NODE_DEPTH)
@@ -76,7 +77,7 @@ class GradeBarTest {
     }
 
     @Test fun `along the round bar every tap hits exactly one button, in order from the left`() {
-        for (bar in bars(extra = 24).filter { it.round }) for (fromEdge in listOf(0f, 12f, 23f, 47f)) {
+        for (bar in bars(extra = GRADE_TAP_EXTRAS.last).filter { it.round }) for (fromEdge in listOf(0f, 12f, 19f, bar.thickness + 23f)) {
             var last = 0
             var angle = -61.9f
             while (angle < 62f) {
@@ -114,6 +115,8 @@ class GradeBarTest {
     @Test fun `on round displays the tap area also grows beyond both ends of the arc`() {
         for (extra in extras) for (bar in bars(extra).filter { it.round }) for (fromEdge in listOf(1f, bar.thickness - 0.5f, bar.thickness + extra - 0.5f)) {
             val r = bar.width / 2 - fromEdge
+            // So close to the center everything at this depth is within the tap area.
+            if (r <= extra + 0.3f) continue
             // As many dp at every depth: the limit runs parallel to the end of the bar.
             fun angle(beyond: Float) = 62f + Math.toDegrees(asin(beyond / r.toDouble())).toFloat()
             for ((side, button) in listOf(-1 to 0, 1 to bar.count - 1)) {
@@ -128,7 +131,7 @@ class GradeBarTest {
 
     /** The drawn bar takes a tap before the card, the room above it only a tap nothing on the card took. */
     @Test fun `only the drawn bar takes taps before the card does`() {
-        for (bar in bars(extra = 24)) {
+        for (bar in bars(extra = GRADE_TAP_EXTRAS.last)) {
             fun point(fromEdge: Float) = if (bar.round) bar.at(5f, fromEdge) else Offset(5f, bar.height - fromEdge)
             for (fromEdge in listOf(0.5f, 12f, bar.thickness - 0.5f)) {
                 val p = point(fromEdge)
@@ -202,7 +205,7 @@ class GradeBarTest {
     }
 
     @Test fun `a larger tap area does not change what screen readers get`() {
-        for ((plain, larger) in bars().zip(bars(extra = 24))) for (i in 0 until plain.count) {
+        for ((plain, larger) in bars().zip(bars(extra = GRADE_TAP_EXTRAS.last))) for (i in 0 until plain.count) {
             assertEquals(plain.name, plain.nodeBounds(i), larger.nodeBounds(i))
         }
     }
@@ -216,7 +219,7 @@ class GradeBarTest {
                 val name = "${bar.name} button $i: $node"
                 assertEquals(name, i, bar.hit(node.exactCenter()))
                 assertTrue(name, bar.drawnAt(node.exactCenter().x, node.exactCenter().y))
-                assertTrue(name, node.width >= 32 * density && node.height >= 45 * density)
+                assertTrue(name, node.width >= 32 * density && node.height >= minOf(45f, h * 1.9f - 1) * density)
                 for (other in nodes.drop(i + 1)) assertTrue("$name, $other", !node.overlaps(other))
             }
         }
@@ -229,7 +232,8 @@ class GradeBarTest {
         listOf(Size(word.length * em * 13f * fontScale, 13f * fontScale), Size(4 * 0.55f * 11f * fontScale, 11f * fontScale))
 
     @Test fun `labels stay inside their button at every size, count and font size`() {
-        for (bar in bars()) for (fontScale in listOf(1f, 1.3f)) for (word in listOf("Easy", "Again", "Schwer", "Повторить")) {
+        // On a ring only symbols stand upright (the words are bent, see below), so its thinnest bars need no room for words.
+        for (bar in bars().filter { !it.bendsLabels || it.thickness >= 24 }) for (fontScale in listOf(1f, 1.3f)) for (word in words) {
             for (i in 0 until bar.count) {
                 val lines = label(word, fontScale)
                 val scale = bar.labelScale(i, lines, 1.5f)
@@ -282,7 +286,7 @@ class GradeBarTest {
 
     @Test fun `labels are readable at the default height`() {
         for (size in roundSizes) for (i in 0..3) {
-            val scale = bar(size, size, true, 4, 35).labelScale(i, label("Again", 1f), 1.5f)
+            val scale = bar(size, size, true, 4, AppSettings().gradeBarHeight).arcLabelScale(i, label("Again", 1f), 1.5f)
             assertTrue("$size button $i: ${13 * scale}", 13 * scale >= 8f)
         }
     }
@@ -315,5 +319,48 @@ class GradeBarTest {
         assertTrue(gradeBarTop(192, GradeBarSpec(4, 24, true)) < gradeBarTop(192, GradeBarSpec(4, 46, true)))
         assertEquals(0f, gradeBarTop(192, GradeBarSpec(0, 46, true)), 0f)
         assertEquals(0f, gradeBarTop(192, GradeBarSpec(0, 46, false)), 0f)
+    }
+
+    private fun touch(bar: GradeBarGeometry, down: Offset) =
+        GradeTouch(bar, bar.hit(down)!!, down, Density(1f), slop = 8f)
+
+    @Test fun `a finger may move on its button and in the room around it`() {
+        val bar = bar(227f, 227f, true, 4, 30, extra = 14)
+        val down = bar.at(15f, 15f)
+        val touch = touch(bar, down)
+        assertEquals(2, touch.index)
+        for (angle in listOf(1f, 15f, 30f)) for (fromEdge in listOf(1f, 15f, 29f, 31f, 43f)) {
+            assertTrue("$angle degrees, $fromEdge dp", touch.staysOn(bar.at(angle, fromEdge) - down))
+        }
+    }
+
+    @Test fun `a finger that leaves its button is no tap, also not on the next one`() {
+        val bar = bar(227f, 227f, true, 4, 30, extra = 14)
+        val down = bar.at(15f, 15f)
+        val touch = touch(bar, down)
+        for (to in listOf(bar.at(-2f, 15f), bar.at(33f, 15f), bar.at(15f, 46f), bar.at(-2f, 40f))) {
+            assertFalse("$to", touch.staysOn(to - down))
+        }
+        // However close: the next button never counts as this one.
+        val edge = bar.at(0.5f, 15f)
+        assertFalse(touch(bar, edge).staysOn(bar.at(-0.5f, 15f) - edge))
+    }
+
+    @Test fun `a tap at the edge may slip out a little`() {
+        val bar = bar(227f, 227f, true, 4, 30, extra = 14)
+        val down = bar.at(15f, 42f)
+        val touch = touch(bar, down)
+        assertTrue(touch.staysOn(bar.at(15f, 48f) - down))
+        assertFalse(touch.staysOn(bar.at(15f, 52f) - down))
+    }
+
+    @Test fun `a swipe on a wide button is no tap`() {
+        val bar = bar(227f, 227f, false, 1, 30, extra = 14)
+        val left = touch(bar, Offset(200f, 215f))
+        assertTrue(left.staysOn(Offset(-Gestures.LEFT_SWIPE_DP.toFloat(), 0f)))
+        assertFalse(left.staysOn(Offset(-Gestures.LEFT_SWIPE_DP - 1f, 0f)))
+        val right = touch(bar, Offset(20f, 215f))
+        assertTrue(right.staysOn(Offset(Gestures.RIGHT_SWIPE_DP.toFloat(), 0f)))
+        assertFalse(right.staysOn(Offset(Gestures.RIGHT_SWIPE_DP + 1f, 0f)))
     }
 }

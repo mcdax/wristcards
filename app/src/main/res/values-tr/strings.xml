@@ -79,6 +79,7 @@
     <string name="buttons_position">Konum %1$d</string>
     <string name="buttons_all_off">Tümünü kapat</string>
     <string name="cannot_rate">Bu şekilde puan veremezsiniz: düğme yok, kaydırma ve çift dokunma da puanlamıyor.</string>
+    <string name="set_show_time">Saati üstte göster</string>
     <string name="set_keep_screen_on">Ekranı açık tut</string>
     <string name="set_lock_orientation">Yönü kilitle</string>
     <string name="set_hide_status_bar">Durum çubuğunu gizle</string>
@@ -100,6 +101,7 @@
         <item quantity="one">%1$d deste</item>
         <item quantity="other">%1$d deste</item>
     </plurals>
+    <string name="opt_extra_small">Çok küçük</string>
     <string name="opt_small">Küçük</string>
     <string name="opt_normal">Normal</string>
     <string name="opt_large">Büyük</string>
@@ -167,6 +169,19 @@
     <string name="page_sync_summary">Hesap, medya, hücresel</string>
     <string name="page_decks_summary">Açıklama, boş desteler, çıkış</string>
     <string name="set_scrollbar">Uzun kartlarda kaydırma çubuğu</string>
+    <string name="wizard_title">Düğmeleri ayarla</string>
+    <string name="wizard_summary">Adım adım</string>
+    <string name="wizard_step">Adım %1$d/%2$d</string>
+    <string name="wizard_next">İleri</string>
+    <string name="wizard_back">Geri</string>
+    <string name="wizard_no_buttons">Yok, yalnızca kaydırma</string>
+    <string name="opt_extra_large">Çok büyük</string>
+    <string name="wizard_look">Görünüm</string>
+    <string name="look_solid">Opak</string>
+    <string name="look_slightly_see_through">Hafif saydam</string>
+    <string name="look_see_through">Yarı saydam</string>
+    <string name="look_very_see_through">Çok saydam</string>
+    <string name="wizard_custom">Özel</string>
     <string name="set_button_labels">Düğme yazıları</string>
     <string name="labels_words_times">Kelimeler ve süreler</string>
     <string name="labels_words">Yalnızca kelimeler</string>
@@ -195,20 +210,16 @@
     <string name="tip_swipe_body">veya bir düğmeye dokunun</string>
     <string name="tip_swipe_left_spoken">Sola kaydırın: %1$s</string>
     <string name="tip_swipe_right_spoken">Sağa kaydırın: %1$s</string>
-    <string name="tip_undo_title">Yanlışlıkla mı puanladınız?</string>
-    <string name="tip_undo_body">Geri almak için ↶ simgesine dokunun</string>
-    <string name="tip_undo_spoken">Puanı geri almak için alttaki geri alma okuna dokunun</string>
     <string name="tip_back_title">Geri dönmek için sol kenardan kaydırın</string>
     <string name="tip_back_body">veya geri düğmesine basın</string>
-    <string name="tip_menu_title">Daha fazlası için karta uzun basın</string>
-    <string name="tip_menu_body">Bayrak, işaretle, göm veya askıya al</string>
     <string name="tip_zoom_title">Büyütmek için resme dokunun</string>
     <string name="tip_zoom_body">ardından yakınlaştırmak için kurmayı çevirin</string>
     <string name="tip_buttons_title">Bu düğmeleri özelleştirin</string>
-    <string name="tip_buttons_body">Hangileri, sıra, yükseklik veya hiçbiri</string>
+    <string name="tip_buttons_change">İstediğin zaman değiştirebilirsin: %1$s</string>
     <string name="tip_complication_title">Kadranınızda tekrar edilecek kartlar</string>
     <string name="tip_complication_body">Kadrana uzun basın › Düzenle › Wristcards</string>
     <string name="tip_got_it">Anladım</string>
+    <string name="done">Bitti</string>
     <string name="set_show_tips">İpuçlarını yeniden göster</string>
     <string name="tips_reset_done">İpuçları yeniden gösterilecek</string>
     <!-- Set up on phone -->

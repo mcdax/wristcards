@@ -102,6 +102,10 @@ internal class CardMenuLayout(width: Float, height: Float) {
         if (index < 2) -UPPER_ROW * scale else LOWER_ROW * scale,
     )
 
+    /** Diameter of the undo button, and its centre: at the top, between the two buttons of the upper row. */
+    val undo = if (large) 44f else if (radius >= 95f) 40f else 36f
+    val undoCentre = centre - Offset(0f, height / 2 - UNDO_MARGIN - undo / 2)
+
     /** Room for a label under its button: up to its neighbour, and what the round edge leaves below the lower row. */
     val labelWidth: Float = run {
         val bottom = LOWER_ROW * scale + button / 2 + LABEL_HEIGHT
@@ -136,11 +140,13 @@ internal class CardMenuLayout(width: Float, height: Float) {
         private const val UPPER_ROW = 48f
         private const val LOWER_ROW = 33f
         private const val LABEL_MARGIN = 3f
+        private const val UNDO_MARGIN = 4f
     }
 }
 
 /**
  * Menu of the card shown, over the whole display: flag, mark, bury, suspend. Flag leads on to the ring of colors.
+ * [onUndo] takes back the last rating, bury or suspend, i.e. that of the card before; null = nothing to undo, no button.
  * Back goes from the ring to the menu and from there to the card, and so does a tap beside the buttons. [openedBy]:
  * down time of the touch that opened the menu and may still be on the screen (0 = none); a swipe it turns into does
  * not close the menu again.
@@ -153,8 +159,10 @@ internal fun CardMenu(
     onFlag: (Int) -> Unit,
     onMark: (Boolean) -> Unit,
     onRemove: (Removal) -> Unit,
+    onUndo: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
+    HideClock()
     var picking by remember { mutableStateOf(false) }
     fun back() = if (picking) picking = false else onClose()
     val latestBack by rememberUpdatedState({ back() })
@@ -185,7 +193,7 @@ internal fun CardMenu(
             },
     ) {
         val layout = remember(maxWidth, maxHeight) { CardMenuLayout(maxWidth.value, maxHeight.value) }
-        if (picking) FlagRing(layout, flag, onFlag) else MenuButtons(layout, flag, marked, { picking = true }, onMark, onRemove)
+        if (picking) FlagRing(layout, flag, onFlag) else MenuButtons(layout, flag, marked, { picking = true }, onMark, onRemove, onUndo)
     }
 }
 
@@ -197,6 +205,7 @@ private fun MenuButtons(
     onFlag: () -> Unit,
     onMark: (Boolean) -> Unit,
     onRemove: (Removal) -> Unit,
+    onUndo: (() -> Unit)?,
 ) {
     val color = CardFlag.of(flag)
     val labels = listOf(
@@ -212,6 +221,12 @@ private fun MenuButtons(
     MenuButton(layout, 1, R.drawable.ic_mark, labels[1], size, MARKED_COLOR.takeIf { marked }) { onMark(!marked) }
     MenuButton(layout, 2, R.drawable.ic_bury, labels[2], size) { onRemove(Removal.BURY) }
     MenuButton(layout, 3, R.drawable.ic_suspend, labels[3], size) { onRemove(Removal.SUSPEND) }
+    // Without a word below it, for which there is no room. After the others, so that it takes the taps where their
+    // corners reach under it.
+    if (onUndo != null) RoundIcon(
+        layout.undoCentre, layout.undo, R.drawable.ic_undo, 20f,
+        fill = BUTTON_COLOR, tint = ICON_COLOR, description = stringResource(R.string.undo), onClick = onUndo,
+    )
 }
 
 /** One of the four: the round button with its [label] below; both take the tap. [active]: color of a state that is on. */
@@ -330,7 +345,7 @@ private fun RoundIcon(
     fill: Color,
     tint: Color,
     description: String,
-    selected: Boolean,
+    selected: Boolean? = null,
     onClick: () -> Unit,
 ) {
     Box(
@@ -343,7 +358,7 @@ private fun RoundIcon(
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = description
-                this.selected = selected
+                if (selected != null) this.selected = selected
             },
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(iconSize.dp))

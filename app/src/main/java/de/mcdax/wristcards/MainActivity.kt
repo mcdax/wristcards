@@ -38,14 +38,14 @@ class MainActivity : ComponentActivity() {
         // The study view handles each touch only once, so passing the event on to the card does no harm.
         val left = onLeftSwipe
         if (ev.actionMasked == android.view.MotionEvent.ACTION_UP && ev.downTime == lastTouchDownTime && left != null &&
-            Gestures.isLeftSwipe(ev.x - lastTouchDownX, ev.y - lastTouchDownY, 80 * resources.displayMetrics.density)
+            Gestures.isLeftSwipe(ev.x - lastTouchDownX, ev.y - lastTouchDownY, Gestures.LEFT_SWIPE_DP * resources.displayMetrics.density)
         ) left(ev.x - lastTouchDownX)
         // Here instead of in the card: very fast swipes arrive without intermediate points and would look like a tap there.
         // If the system intercepts the gesture, no ACTION_UP arrives; then the PredictiveBackHandler reports it.
         val handler = onRightSwipe
         val dx = ev.x - lastTouchDownX
         if (ev.actionMasked == android.view.MotionEvent.ACTION_UP && ev.downTime == lastTouchDownTime && handler != null &&
-            Gestures.isRightSwipe(dx, ev.y - lastTouchDownY, 50 * resources.displayMetrics.density)
+            Gestures.isRightSwipe(dx, ev.y - lastTouchDownY, Gestures.RIGHT_SWIPE_DP * resources.displayMetrics.density)
         ) {
             val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
             super.dispatchTouchEvent(cancel)
@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
         val previewCard = debugIntent?.getLongExtra("card", 0L)?.takeIf { it != 0L }
         // For screenshots: --ez conflict true shows the full-sync conflict prompt without a server.
         if (debugIntent?.getBooleanExtra("conflict", false) == true) SyncController.previewConflictOnStart = true
+        // For screenshots: --es clock 10:09 shows that time at the top instead of the current one.
+        FixedTime.time = debugIntent?.getStringExtra("clock")
         // For screenshots: --ei barHeight 24, --ei tapExtra 12, --es gradeButtons AGAIN,GOOD (or none) and --ez swipes false show the
         // rating bar that way until the app is closed, without storing it (withDebugExtras). --ez roundButtons true shows
         // the round buttons instead, --ei roundSize 40, --ei roundDistance 4 and --ei roundTapExtra 4 how,
@@ -197,7 +199,7 @@ internal inline fun debugLog(tag: String, message: () -> String) {
 
 /** Start point of the last touch in pixels. */
 internal var lastTouchDownX = 0f
-private var lastTouchDownY = 0f
+internal var lastTouchDownY = 0f
 internal var lastTouchDownTime = 0L
 
 /** Set by the study view: right swipe that the app itself gets to see. */

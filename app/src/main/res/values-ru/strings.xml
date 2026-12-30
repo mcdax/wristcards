@@ -79,6 +79,7 @@
     <string name="buttons_position">Позиция %1$d</string>
     <string name="buttons_all_off">Выключить все</string>
     <string name="cannot_rate">Так оценивать нельзя: кнопок нет, а свайпы и двойное нажатие не ставят оценку.</string>
+    <string name="set_show_time">Показывать время вверху</string>
     <string name="set_keep_screen_on">Не гасить экран</string>
     <string name="set_lock_orientation">Фиксировать ориентацию</string>
     <string name="set_hide_status_bar">Скрыть строку состояния</string>
@@ -102,6 +103,7 @@
         <item quantity="many">%1$d колод</item>
         <item quantity="other">%1$d колоды</item>
     </plurals>
+    <string name="opt_extra_small">Очень мелкий</string>
     <string name="opt_small">Мелкий</string>
     <string name="opt_normal">Обычный</string>
     <string name="opt_large">Крупный</string>
@@ -173,6 +175,19 @@
     <string name="page_sync_summary">Аккаунт, медиа, сеть</string>
     <string name="page_decks_summary">Легенда, пустые колоды, выход</string>
     <string name="set_scrollbar">Полоса на длинных карточках</string>
+    <string name="wizard_title">Настроить кнопки</string>
+    <string name="wizard_summary">Шаг за шагом</string>
+    <string name="wizard_step">Шаг %1$d из %2$d</string>
+    <string name="wizard_next">Далее</string>
+    <string name="wizard_back">Назад</string>
+    <string name="wizard_no_buttons">Без кнопок, только свайпы</string>
+    <string name="opt_extra_large">Очень крупный</string>
+    <string name="wizard_look">Внешний вид</string>
+    <string name="look_solid">Непрозрачные</string>
+    <string name="look_slightly_see_through">Слегка прозрачные</string>
+    <string name="look_see_through">Полупрозрачные</string>
+    <string name="look_very_see_through">Очень прозрачные</string>
+    <string name="wizard_custom">Свой вариант</string>
     <string name="set_button_labels">Подписи кнопок</string>
     <string name="labels_words_times">Слова и время</string>
     <string name="labels_words">Только слова</string>
@@ -201,20 +216,16 @@
     <string name="tip_swipe_body">или нажмите кнопку</string>
     <string name="tip_swipe_left_spoken">Смахните влево: %1$s</string>
     <string name="tip_swipe_right_spoken">Смахните вправо: %1$s</string>
-    <string name="tip_undo_title">Оценили по ошибке?</string>
-    <string name="tip_undo_body">Нажмите ↶, чтобы отменить</string>
-    <string name="tip_undo_spoken">Нажмите стрелку отмены внизу, чтобы отменить оценку</string>
     <string name="tip_back_title">Свайп от левого края — назад</string>
     <string name="tip_back_body">или нажмите кнопку «Назад»</string>
-    <string name="tip_menu_title">Долгое нажатие на карточку открывает меню</string>
-    <string name="tip_menu_body">Флажок, отметить, отложить, исключить</string>
     <string name="tip_zoom_title">Нажмите на картинку, чтобы увеличить</string>
     <string name="tip_zoom_body">затем вращайте колёсико для масштаба</string>
     <string name="tip_buttons_title">Настройте эти кнопки</string>
-    <string name="tip_buttons_body">Какие, порядок, высота или без них</string>
+    <string name="tip_buttons_change">Можно изменить в любое время: %1$s</string>
     <string name="tip_complication_title">Карточки к повторению на циферблате</string>
     <string name="tip_complication_body">Долгое нажатие на циферблат › Изменить › Wristcards</string>
     <string name="tip_got_it">Понятно</string>
+    <string name="done">Готово</string>
     <string name="set_show_tips">Показать подсказки снова</string>
     <string name="tips_reset_done">Подсказки появятся снова</string>
     <!-- Set up on phone -->

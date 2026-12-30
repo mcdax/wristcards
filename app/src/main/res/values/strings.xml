@@ -91,6 +91,7 @@
     <string name="buttons_position">Position %1$d</string>
     <string name="buttons_all_off">All off</string>
     <string name="cannot_rate">You can\'t rate like this: there are no buttons, and neither swiping nor double tapping rates.</string>
+    <string name="set_show_time">Show the time at the top</string>
     <string name="set_keep_screen_on">Keep screen on</string>
     <string name="set_lock_orientation">Lock orientation</string>
     <string name="set_hide_status_bar">Hide status bar</string>
@@ -112,6 +113,7 @@
         <item quantity="one">%1$d deck</item>
         <item quantity="other">%1$d decks</item>
     </plurals>
+    <string name="opt_extra_small">Extra small</string>
     <string name="opt_small">Small</string>
     <string name="opt_normal">Normal</string>
     <string name="opt_large">Large</string>
@@ -180,6 +182,19 @@
     <string name="page_decks_summary">Legend, empty decks, exit</string>
     <string name="set_scrollbar">Scrollbar on long cards</string>
     <!-- What is on the rating buttons, as a choice; times = when the card comes back, e.g. 10m or 5d -->
+    <string name="wizard_title">Set up buttons</string>
+    <string name="wizard_summary">Step by step</string>
+    <string name="wizard_step">Step %1$d of %2$d</string>
+    <string name="wizard_next">Next</string>
+    <string name="wizard_back">Back</string>
+    <string name="wizard_no_buttons">None, swipe only</string>
+    <string name="opt_extra_large">Extra large</string>
+    <string name="wizard_look">Look</string>
+    <string name="look_solid">Solid</string>
+    <string name="look_slightly_see_through">Slightly see-through</string>
+    <string name="look_see_through">See-through</string>
+    <string name="look_very_see_through">Very see-through</string>
+    <string name="wizard_custom">Custom</string>
     <string name="set_button_labels">Button labels</string>
     <string name="labels_words_times">Words and times</string>
     <string name="labels_words">Words only</string>
@@ -213,20 +228,17 @@
     <string name="tip_swipe_left_spoken">Swipe left: %1$s</string>
     <string name="tip_swipe_right_spoken">Swipe right: %1$s</string>
     <string name="tip_settings_path" translatable="false">%1$s › %2$s</string>
-    <string name="tip_undo_title">Graded by mistake?</string>
-    <string name="tip_undo_body">Tap ↶ to undo</string>
-    <string name="tip_undo_spoken">Tap the undo arrow at the bottom to take back the rating</string>
     <string name="tip_back_title">Swipe from the left edge to go back</string>
     <string name="tip_back_body">or press the back button</string>
-    <string name="tip_menu_title">Long-press the card for more</string>
-    <string name="tip_menu_body">Flag, mark, bury or suspend it</string>
     <string name="tip_zoom_title">Tap image to enlarge</string>
     <string name="tip_zoom_body">then turn the crown to zoom</string>
     <string name="tip_buttons_title">Customize these buttons</string>
-    <string name="tip_buttons_body">Which ones, order, height, or none</string>
+    <!-- %1$s: where, e.g. Settings › Rating -->
+    <string name="tip_buttons_change">You can change this any time under %1$s</string>
     <string name="tip_complication_title">Due cards on your watch face</string>
     <string name="tip_complication_body">Long-press the watch face › Edit › Wristcards</string>
     <string name="tip_got_it">Got it</string>
+    <string name="done">Done</string>
     <string name="set_show_tips">Show tips again</string>
     <string name="tips_reset_done">Tips will show again</string>
     <!-- Set up on phone -->

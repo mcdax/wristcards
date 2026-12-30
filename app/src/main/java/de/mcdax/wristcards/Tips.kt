@@ -7,24 +7,23 @@ import kotlin.math.sqrt
 /**
  * One-time tips of the intro mode (issue #71). [key] is what is stored for a seen tip; never change it, or users
  * see the tip again. A later release adds a tip with a new key, and existing users see only that one once.
+ * "undo" and "menu" were tips up to 1.2.0: do not use these keys for something else.
  */
 internal enum class Tip(val key: String) {
     /** Deck list, the very first tip: tap a deck, long-press to pin or hide; offers "Skip all tips". */
     DECKS("decks"),
     /** Answer side: swipe to grade, labelled with the swipe actions set under Settings › Rating. */
     SWIPE("swipe"),
-    /** After a rating: the rated note's undo. */
-    UNDO("undo"),
     /** Question side of the first study session: swipe from the left edge or press back to go back. */
     BACK("back"),
-    /** Question side after the tips above: long-press the card for its menu. */
-    MENU("menu"),
     /** Answer side with a zoomable image: tap it to enlarge, then the crown zooms. */
     ZOOM("zoom"),
     /** Answer side after the swipe tip: the rating buttons can be set up under Settings › Rating. */
     BUTTONS("buttons"),
     /** Deck list on Wear OS, after the first successful sync: the watch-face complication. */
     COMPLICATION("complication"),
+    /** The first question of all: the assistant for the buttons, over the whole display ([FirstButtonWizard]). */
+    WIZARD("wizard"),
 }
 
 /** What a gesture on a screen with a tip would do; the tip decides whether it happens (see [Tips.performs]). */
@@ -42,8 +41,11 @@ internal object Tips {
     /** Keys to store for [seen]. */
     fun keys(seen: Set<Tip>): Set<String> = seen.mapTo(HashSet()) { it.key }
 
-    /** "Skip all tips": every tip of this release counts as seen. */
-    fun skipAll(seen: Set<Tip>): Set<Tip> = seen + Tip.entries
+    /**
+     * "Skip all tips": every tip of this release counts as seen. Not the button assistant: it is no tip but asks how
+     * the buttons should be, and everyone gets it once.
+     */
+    fun skipAll(seen: Set<Tip>): Set<Tip> = seen + (Tip.entries - Tip.WIZARD)
 
     /**
      * Tip for the deck list. [hasDeck]: at least one deck row to point at. [watch]: the device has watch faces
@@ -56,16 +58,12 @@ internal object Tips {
         else -> null
     }
 
-    /**
-     * Tip for the question side. [undoShown]: the note of the previous rating with its undo is on screen (it only
-     * appears when the rated note is switched on).
-     */
-    fun question(seen: Set<Tip>, undoShown: Boolean, tipInVisit: Boolean): Tip? = when {
+    /** Tip for the question side. */
+    fun question(seen: Set<Tip>, tipInVisit: Boolean): Tip? = when {
         tipInVisit -> null
-        // The note goes away after a few seconds, the way back stays: undo first.
-        undoShown && Tip.UNDO !in seen -> Tip.UNDO
+        // First, so the buttons are set up before they are needed.
+        Tip.WIZARD !in seen -> Tip.WIZARD
         Tip.BACK !in seen -> Tip.BACK
-        Tip.MENU !in seen -> Tip.MENU
         else -> null
     }
 

@@ -28,13 +28,13 @@ enum class Grade { AGAIN, HARD, GOOD, EASY }
 enum class GradeStyle { BAR, ROUND }
 
 /** Height of the rating bar in dp, see [AppSettings.gradeBarHeight]. */
-internal val GRADE_BAR_HEIGHTS = 24..46
+internal val GRADE_BAR_HEIGHTS = 20..46
 
 /** Room above the rating bar that takes taps for its buttons, in dp, see [AppSettings.gradeTapExtra]. */
-internal val GRADE_TAP_EXTRAS = 0..24
+internal val GRADE_TAP_EXTRAS = 0..32
 
 /** Size of the round rating buttons in dp, see [AppSettings.roundButtonSize]. The display may not have room for the largest. */
-internal val ROUND_BUTTON_SIZES = 32..60
+internal val ROUND_BUTTON_SIZES = 28..60
 
 /** Distance of the round rating buttons to the edge in dp, see [AppSettings.roundButtonDistance]. At 0 they touch it. */
 internal val ROUND_BUTTON_DISTANCES = 0..24
@@ -58,19 +58,18 @@ data class AppSettings(
     // Swipe left = Again, right = Good
     val swipeLeft: SwipeAction = SwipeAction.AGAIN,
     val swipeRight: SwipeAction = SwipeAction.GOOD,
-    // Short overlay after every rating, with undo
-    // Seconds the rating toast with undo stays visible; 0 = off.
-    val ratedNoteSeconds: Int = 3,
+    // Seconds the short overlay with undo stays after a rating; 0 = off. Undo is in the card menu as well.
+    val ratedNoteSeconds: Int = 1,
     // Rating a double tap on the answer gives; NONE = taps are not watched at all
     val doubleTap: SwipeAction = SwipeAction.NONE,
     // Rating buttons from left to right, each at most once; empty = no rating bar
     val gradeButtons: List<Grade> = Grade.entries,
     // Height of the rating bar in dp, within GRADE_BAR_HEIGHTS
-    val gradeBarHeight: Int = 35,
+    val gradeBarHeight: Int = 30,
     // How many dp around the bar as drawn taps still count for its buttons, within GRADE_TAP_EXTRAS
-    val gradeTapExtra: Int = 0,
+    val gradeTapExtra: Int = 14,
     // How far the card shows through the bar, in percent, within GRADE_TRANSPARENCIES
-    val gradeBarTransparency: Int = 0,
+    val gradeBarTransparency: Int = 10,
     // Over how much of its height the bar's colour runs out towards the card, in percent, within GRADE_BAR_FADES.
     // At 0 it ends at an edge.
     val gradeBarFade: Int = 0,
@@ -91,6 +90,8 @@ data class AppSettings(
     val showButtonSymbols: Boolean = true,
     // Bar at the edge when the card is longer than the screen
     val showScrollbar: Boolean = true,
+    // The time at the top edge of every screen (Clock.kt)
+    val showTime: Boolean = true,
     val keepScreenOn: Boolean = true,
     // Keep the current orientation (including the user's own rotation) even when system auto-rotate is on;
     // off = follow the system setting
@@ -194,6 +195,7 @@ internal fun writeSettings(p: SharedPreferences, s: AppSettings) {
         .putBoolean("showButtonSymbols", s.showButtonSymbols)
         .putBoolean("showScrollbar", s.showScrollbar)
         .putBoolean("showLegend", s.showLegend)
+        .putBoolean("showTime", s.showTime)
         .putBoolean("keepScreenOn", s.keepScreenOn)
         .putBoolean("lockOrientation", s.lockOrientation)
         .putBoolean("hideStatusBar", s.hideStatusBar)
@@ -257,6 +259,7 @@ internal fun readSettings(p: SharedPreferences): AppSettings {
         showButtonSymbols = p.getBoolean("showButtonSymbols", d.showButtonSymbols),
         showScrollbar = p.getBoolean("showScrollbar", d.showScrollbar),
         showLegend = p.getBoolean("showLegend", d.showLegend),
+        showTime = p.getBoolean("showTime", d.showTime),
         keepScreenOn = p.getBoolean("keepScreenOn", d.keepScreenOn),
         // 1.0.2 had "autoRotate" (off = locked) and saved it for everyone who changed any setting; not migrated,
         // so everyone starts with the new default: follow the system.
