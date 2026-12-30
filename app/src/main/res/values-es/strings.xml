@@ -175,7 +175,9 @@
     <string name="labels_times">Solo tiempos</string>
     <string name="labels_symbols">Símbolos</string>
     <string name="labels_none">Solo colores</string>
+    <string name="labels_none_fading">Solo colores, difuminados</string>
     <string name="labels_question">¿Qué quieres ver en los botones?</string>
+    <string name="labels_change_later">Puedes cambiarlo cuando quieras en %1$s</string>
     <string name="set_legend">Leyenda sobre los mazos</string>
     <string name="open_failed">No se pudo abrir la colección</string>
     <string name="load_failed">No se pudo cargar la tarjeta</string>

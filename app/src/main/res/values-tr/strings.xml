@@ -173,7 +173,9 @@
     <string name="labels_times">Yalnızca süreler</string>
     <string name="labels_symbols">Simgeler</string>
     <string name="labels_none">Yalnızca renkler</string>
+    <string name="labels_none_fading">Yalnızca renkler, solan</string>
     <string name="labels_question">Düğmelerde ne görünsün?</string>
+    <string name="labels_change_later">İstediğin zaman değiştirebilirsin: %1$s</string>
     <string name="set_legend">Destelerin üstünde açıklama</string>
     <string name="open_failed">Koleksiyon açılamadı</string>
     <string name="load_failed">Kart yüklenemedi</string>

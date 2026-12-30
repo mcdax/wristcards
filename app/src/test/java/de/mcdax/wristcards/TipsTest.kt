@@ -78,17 +78,20 @@ class TipsTest {
         assertFalse(s.asksForLabels(enough - 1))
         assertFalse(s.copy(gradeBarHeight = 35).asksForLabels(enough))
         assertFalse(s.copy(gradeStyle = GradeStyle.ROUND).asksForLabels(enough))
+        assertFalse(s.copy(gradeBarFade = 40).asksForLabels(enough))
         assertFalse(s.copy(gradeButtons = emptyList()).asksForLabels(enough))
         GradeLabel.entries.filter { it != GradeLabel.WORD_AND_TIME }.forEach { assertFalse(s.withGradeLabel(it).asksForLabels(enough)) }
     }
 
-    @Test fun `the bar is lower with one thing on the buttons`() {
-        GradeLabel.entries.forEach { label ->
-            val s = AppSettings().withLabelsAnswer(GradeLabel.TIME).withLabelsAnswer(label)
-            assertEquals(label, s.gradeLabel)
-            assertEquals(if (label == GradeLabel.WORD_AND_TIME) 30 else 26, s.gradeBarHeight)
+    @Test fun `each answer sets the labels, the height that fits them and the fade`() {
+        LABELS_ANSWERS.forEach { answer ->
+            // Whatever was tried before leaves nothing behind.
+            val s = AppSettings().withLabelsAnswer(LABELS_ANSWERS.last()).withLabelsAnswer(answer)
+            assertEquals(answer, LabelsAnswer(s.gradeLabel, s.gradeBarFade))
+            assertEquals(if (answer.label == GradeLabel.WORD_AND_TIME) 30 else 26, s.gradeBarHeight)
         }
-        assertEquals(AppSettings(), AppSettings().withLabelsAnswer(GradeLabel.WORD).withLabelsAnswer(GradeLabel.WORD_AND_TIME))
+        assertEquals(AppSettings(), AppSettings().withLabelsAnswer(LABELS_ANSWERS.last()).withLabelsAnswer(LABELS_ANSWERS.first()))
+        assertEquals(LABELS_ANSWERS.size, LABELS_ANSWERS.toSet().size)
     }
 
     @Test fun `one tip per question side`() {

@@ -967,12 +967,12 @@ LABELS_QUESTION = r"^What should the buttons show"
 
 
 def labels_question():
-    # After ten ratings the app asks once what the buttons should show; the bar's height follows from the answer.
+    # After three ratings the app asks once what the buttons should show; the bar's height follows from the answer.
     above_bar = (0.2, 0.62)
     try:
-        # Not yet counted enough: the tenth rating brings the question, ahead of the next card.
+        # Not yet counted enough: the third rating brings the question, ahead of the next card.
         set_settings()
-        set_tips(unseen=("labels",), ratings=9)
+        set_tips(unseen=("labels",), ratings=2)
         start("Spanish")
         wait_for(r".")
         absent(LABELS_QUESTION, seconds=2)
@@ -982,11 +982,16 @@ def labels_question():
         tap(scroll_to(r"^Times only$", band=above_bar))
         expect_stored('<int name="gradeBarHeight" value="26" />')
         expect_stored('<boolean name="showButtonLabels" value="false" />')
+        # The last answer: no labels, and the colours fade.
+        tap(scroll_to(r"^Colors only, fading$", band=above_bar))
+        expect_stored('<int name="gradeBarFade" value="80" />')
+        expect_stored('<boolean name="showIntervals" value="false" />')
         # The page stays open to compare; the answer of before brings its height back.
         for _ in range(3):
             sh(f"input swipe {SIZE // 2} {SIZE // 4} {SIZE // 2} {int(SIZE * 0.6)} 300")
         tap(scroll_to(r"^Words and times$", band=above_bar))
         expect_stored('<int name="gradeBarHeight" value="30" />')
+        expect_stored('<int name="gradeBarFade" value="0" />')
         tap(scroll_to(r"^Done$", band=above_bar))
         absent(LABELS_QUESTION, seconds=2)
         # Asked once only, also with the bar as it came.
@@ -2388,7 +2393,7 @@ step("phone setup: the code leads to a setup page that answers", with_relay(phon
 step("phone setup: on the same Wi-Fi the watch takes the message itself", with_relay(phone_setup_on_wifi))
 step("first tip appears on a fresh start and not again once closed", tips_first_once)
 step("a tap on a tip only closes it, nothing below is touched", tip_tap_stays_on_tip)
-step("after ten ratings the app asks once what the buttons should show", labels_question)
+step("after three ratings the app asks once what the buttons should show", labels_question)
 step("\"Show tips again\" brings the tips back", tips_shown_again)
 step("no swipe tip when both swipes are off", no_swipe_tip_without_swipes)
 step("swiping on the swipe tip grades exactly once", swipe_on_swipe_tip_grades_once)

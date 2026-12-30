@@ -179,7 +179,9 @@
     <string name="labels_times">Лише час</string>
     <string name="labels_symbols">Символи</string>
     <string name="labels_none">Лише кольори</string>
+    <string name="labels_none_fading">Лише кольори, зі згасанням</string>
     <string name="labels_question">Що показувати на кнопках?</string>
+    <string name="labels_change_later">Можна змінити будь-коли: %1$s</string>
     <string name="set_legend">Легенда над колодами</string>
     <string name="open_failed">Не вдалося відкрити колекцію</string>
     <string name="load_failed">Не вдалося завантажити картку</string>

@@ -179,7 +179,9 @@
     <string name="labels_times">Только время</string>
     <string name="labels_symbols">Символы</string>
     <string name="labels_none">Только цвета</string>
+    <string name="labels_none_fading">Только цвета, с затуханием</string>
     <string name="labels_question">Что показывать на кнопках?</string>
+    <string name="labels_change_later">Можно изменить в любое время: %1$s</string>
     <string name="set_legend">Легенда над колодами</string>
     <string name="open_failed">Не удалось открыть коллекцию</string>
     <string name="load_failed">Не удалось загрузить карточку</string>

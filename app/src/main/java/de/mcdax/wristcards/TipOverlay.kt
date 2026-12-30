@@ -293,6 +293,8 @@ internal class TipFrame(
     val sharp: String? = highlight,
     val corner: Dp = 16.dp,
     val strongDim: Boolean = false,
+    /** The tip is not about the card: it is hidden, or what the blur leaves of it looks like a smudge behind the text. */
+    val hideCard: Boolean = false,
     val gapAbove: Dp = 10.dp,
     val anchor: ClosedFloatingPointRange<Float>? = null,
     val cutout: (androidx.compose.ui.unit.Density.(Size) -> Path)? = null,
@@ -431,6 +433,7 @@ private fun TipOverlay(frame: TipFrame, layout: TipLayout, sharp: Path?, onTarge
     val cornerPx = with(density) { frame.corner.toPx() }
     // Android 11 has no blur behind the tip: a darker scrim keeps the text readable there.
     val dim = when {
+        frame.hideCard -> 1f
         frame.strongDim -> 0.84f
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> 0.62f
         else -> 0.82f
@@ -971,6 +974,7 @@ internal fun buttonsTip(spec: GradeSpec, onDismiss: () -> Unit): TipFrame {
     val where = stringResource(R.string.tip_settings_path, stringResource(R.string.settings), stringResource(R.string.page_rating))
     return TipFrame(
         tip = Tip.BUTTONS,
+        hideCard = true,
         anchor = (1f - gradeBarClearance(spec).value / LocalConfiguration.current.screenHeightDp)..1f,
         cutout = { size -> gradeBarGeometry(spec, size.width, size.height).outline() },
         onDismiss = onDismiss,

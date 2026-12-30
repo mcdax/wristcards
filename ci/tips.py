@@ -15,7 +15,7 @@ def hints_xml(unseen=(), reveals_seen=False, synced=False, ratings=None):
     first cards is over too. synced: a sync has worked (the complication tip waits for one). ratings: cards
     rated so far; by default enough for the question what the buttons should show, if "labels" is unseen."""
     if ratings is None:
-        ratings = 10 if "labels" in unseen else 0
+        ratings = 3 if "labels" in unseen else 0
     seen = "".join(f"<string>{t}</string>" for t in TIPS if t not in unseen)
     return ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
             f"<set name=\"tipsSeen\">{seen}</set>"

@@ -170,7 +170,9 @@
     <string name="labels_times">僅間隔</string>
     <string name="labels_symbols">符號</string>
     <string name="labels_none">僅顏色</string>
+    <string name="labels_none_fading">僅顏色，漸隱</string>
     <string name="labels_question">按鈕上要顯示什麼？</string>
+    <string name="labels_change_later">可隨時在「%1$s」中變更</string>
     <string name="set_legend">牌組上方顯示圖例</string>
     <string name="open_failed">無法開啟收藏</string>
     <string name="load_failed">無法載入卡片</string>

@@ -32,25 +32,33 @@ import androidx.wear.compose.material3.Text
 // The one question about the rating bar (issue #134): after a few cards the app asks once what the buttons should show.
 // The bar's height follows from the answer.
 
-/** Ratings on this device before the question comes: by then the user has seen the buttons a few times. */
-internal const val RATINGS_BEFORE_LABELS_QUESTION = 10
+/** Ratings on this device before the question comes: by then the user has seen the buttons, and the first tips are over. */
+internal const val RATINGS_BEFORE_LABELS_QUESTION = 3
 
 /** Height of the bar (dp) with a single line on the buttons, or none. Words and times need the default height. */
 internal const val ONE_LINE_BAR_HEIGHT = 26
 
-/** These settings with the answer [label]: what is on the buttons, and the height that fits it. */
-internal fun AppSettings.withLabelsAnswer(label: GradeLabel): AppSettings = withGradeLabel(label).copy(
-    gradeBarHeight = if (label == GradeLabel.WORD_AND_TIME) AppSettings().gradeBarHeight else ONE_LINE_BAR_HEIGHT,
+/** An answer: what is on the buttons, and how strongly their colour fades towards the card (percent). */
+internal data class LabelsAnswer(val label: GradeLabel, val fade: Int = 0)
+
+/** All answers: every label, and the bare colours a second time, fading. */
+internal val LABELS_ANSWERS = GradeLabel.entries.map { LabelsAnswer(it) } + LabelsAnswer(GradeLabel.NONE, fade = 80)
+
+/** These settings with [answer], and the height that fits it. */
+internal fun AppSettings.withLabelsAnswer(answer: LabelsAnswer): AppSettings = withGradeLabel(answer.label).copy(
+    gradeBarHeight = if (answer.label == GradeLabel.WORD_AND_TIME) AppSettings().gradeBarHeight else ONE_LINE_BAR_HEIGHT,
+    gradeBarFade = answer.fade,
 )
 
 /**
- * Whether to ask, after [ratings] ratings: only while the bar is as it came. Whoever has changed its labels, height or
- * style has found the settings, and an answer would overwrite that choice.
+ * Whether to ask, after [ratings] ratings: only while the bar is as it came. Whoever has changed its labels, height, fade
+ * or style has found the settings, and an answer would overwrite that choice.
  */
 internal fun AppSettings.asksForLabels(ratings: Int): Boolean {
     val default = AppSettings()
     return ratings >= RATINGS_BEFORE_LABELS_QUESTION && gradeButtons.isNotEmpty() &&
-        gradeStyle == default.gradeStyle && gradeLabel == default.gradeLabel && gradeBarHeight == default.gradeBarHeight
+        gradeStyle == default.gradeStyle && gradeLabel == default.gradeLabel &&
+        gradeBarHeight == default.gradeBarHeight && gradeBarFade == default.gradeBarFade
 }
 
 /**
@@ -92,23 +100,24 @@ internal fun LabelsQuestion(ratedAt: Long, onClose: () -> Unit) {
     ) {
         PreviewList(s) {
             item { Header(R.string.labels_question) }
-            items(GradeLabel.entries, key = { it.name }) { label ->
+            item {
+                val where = stringResource(R.string.tip_settings_path, stringResource(R.string.settings), stringResource(R.string.page_rating))
+                ListText(
+                    stringResource(R.string.labels_change_later, where),
+                    color = c.textDim,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+            items(LABELS_ANSWERS, key = { "${it.label.name} ${it.fade}" }) { answer ->
                 RadioButton(
-                    selected = s.gradeLabel == label,
-                    onSelect = { store.update { it.withLabelsAnswer(label) } },
+                    selected = answer == LabelsAnswer(s.gradeLabel, s.gradeBarFade),
+                    onSelect = { store.update { it.withLabelsAnswer(answer) } },
                     colors = radioColors(),
                     modifier = itemModifier().fillMaxWidth(),
                     transformation = itemTransformation(),
-                    label = { Text(stringResource(label.label)) },
-                )
-            }
-            item {
-                ListText(
-                    stringResource(R.string.tip_settings_path, stringResource(R.string.settings), stringResource(R.string.page_rating)),
-                    color = c.textDim,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    label = { Text(stringResource(if (answer.fade > 0) R.string.labels_none_fading else answer.label.label), maxLines = Int.MAX_VALUE) },
                 )
             }
             item {

@@ -175,7 +175,9 @@
     <string name="labels_times">Délais seuls</string>
     <string name="labels_symbols">Symboles</string>
     <string name="labels_none">Couleurs seules</string>
+    <string name="labels_none_fading">Couleurs seules, en fondu</string>
     <string name="labels_question">Que voulez-vous sur les boutons ?</string>
+    <string name="labels_change_later">Modifiable à tout moment dans %1$s</string>
     <string name="set_legend">Légende au-dessus</string>
     <string name="open_failed">Impossible d\'ouvrir la collection</string>
     <string name="load_failed">Impossible de charger la carte</string>

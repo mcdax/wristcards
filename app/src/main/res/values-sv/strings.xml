@@ -173,7 +173,9 @@
     <string name="labels_times">Bara tider</string>
     <string name="labels_symbols">Symboler</string>
     <string name="labels_none">Bara färger</string>
+    <string name="labels_none_fading">Bara färger, tonas ut</string>
     <string name="labels_question">Vad ska stå på knapparna?</string>
+    <string name="labels_change_later">Du kan ändra detta när som helst under %1$s</string>
     <string name="set_legend">Förklaring ovanför lekar</string>
     <string name="open_failed">Samlingen kunde inte öppnas</string>
     <string name="load_failed">Kortet kunde inte laddas</string>
