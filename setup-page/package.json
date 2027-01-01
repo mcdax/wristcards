@@ -17,5 +17,10 @@
     "@playwright/test": "1.66.1",
     "esbuild": "0.28.2",
     "wrangler": "4.176.1"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "^8.23.4"
+    }
   }
 }
